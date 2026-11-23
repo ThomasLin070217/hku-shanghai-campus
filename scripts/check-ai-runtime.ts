@@ -157,7 +157,7 @@ test('pathfind: detour around B04 from north side',()=>{
  return{length:r.length,points:r.path.length,visited:r.visited};
 });
 test('pathfind: climbs the auditorium stair (0.17 m treads)',()=>{
- const from=posAt(4,-20),to=posAt(4,-52);
+ const from=posAt(4,-26),to=posAt(4,-52);
  const r=findPath(world,from,to);
  assert.ok(r.ok,'stair path reachable');
  const end=r.path.at(-1)!;

@@ -1,11 +1,12 @@
 import './opening/game-shell.css';
 
 const params = new URLSearchParams(location.search);
+const review = import.meta.env.MODE === 'review';
 const entry = params.get('experience') ??
-  (import.meta.env.MODE === 'playtest' ? 'levels' : 'opening');
+  (review || params.get('tools') === '1' || params.has('view') ? 'opening' : 'levels');
 // Player shell: the opening page also hosts the campus authoring chrome. Strip
 // it for players; `?tools=1` and the review build keep the full tooling.
-const gameShell = entry === 'opening' && params.get('tools') !== '1' && import.meta.env.MODE !== 'review';
+const gameShell = entry === 'opening' && params.get('tools') !== '1' && !review;
 if (gameShell) document.body.classList.add('game-shell');
 if ((import.meta.env.DEV || import.meta.env.MODE === 'review') && entry === 'macbook-lab') {
   void import('./review/macbookLab');

@@ -5,7 +5,6 @@ import {DEFAULT_SETTINGS} from '../gameplay/save';
 import {setHidden, setText} from '../ui/dom';
 import {createLocalAgent} from './agent';
 import {createMacBookExperience} from './macbook';
-import {bindBackupRelay} from './backupRelay';
 import {OPENING_CAPTURE_DAMAGE} from './runtime';
 import {createVitalsHud} from '../ui/vitals';
 
@@ -163,7 +162,7 @@ export function createOpeningUI(
   const epilogueContinue = makeButton(T.epilogue.continue, 'primary', () => hideEpilogue(true));
   epilogueContinue.dataset.autofocus = 'true';
   const epilogueReplay = makeButton(T.epilogue.replay, 'secondary', () => {
-    hideEpilogue(true);
+    hideEpilogue(false);
     actions.action('restart');
   });
   epilogueActions.append(epilogueContinue, epilogueReplay);
@@ -546,40 +545,13 @@ export function createOpeningUI(
   function completeDialog(): HTMLElement {
     const shell = dialogShell('complete');
     shell.classList.add('opening-handoff-dialog');
-    shell.append(head(T.complete.eyebrow, T.complete.title, true));
+    shell.append(head('CDS-1', 'CPU 01 ONLINE', true));
     const body = node('div', 'opening-dialog-body');
-    body.append(brandLockup(), node('p', 'opening-copy', T.complete.body));
-    const facts = node('dl', 'opening-complete-facts');
-    for (const [label, value] of T.complete.facts) {
-      const row = node('div', 'opening-complete-fact');
-      row.append(node('dt', '', label), node('dd', '', value));
-      facts.append(row);
-    }
-    body.append(facts, node('p', 'opening-endofslice', T.game.endOfSlice), node('p', 'opening-muted', T.complete.note));
-    const other = node('details', 'opening-other-slices');
-    const otherRow = node('div', 'opening-other-slices-row');
-    otherRow.append(
-      makeButton('L001 lawn encounter', 'secondary', () => {
-        location.assign('?experience=lion-boss');
-      }),
-      makeButton('Sports hall encounter', 'secondary', () => {
-        location.assign('?experience=sports-hall');
-      }),
-    );
-    other.append(node('summary', '', 'Other playable encounters'), otherRow);
-    body.append(other);
+    body.append(brandLockup(), node('p', 'opening-copy', 'The CDS-1 node is online. Head to the Sports Hall and help the students trapped inside.'));
     shell.append(body);
-    const close = makeButton(T.complete.close, 'primary', requestClose);
-    close.dataset.autofocus = 'true';
-    // B4 handoff: the chapter's recovery procedure pairs this MacBook with the
-    // backup supercomputer before the lawn entry carries the save forward.
-    const lawn = makeButton('Play L001 lawn encounter', 'secondary', () => {
-      location.assign('?experience=lion-boss');
-    });
-    lawn.disabled = true;
-    body.append(bindBackupRelay(device.instanceId(), () => { lawn.disabled = false; }));
-    const replay = makeButton(T.epilogue.replay, 'secondary', () => actions.action('restart'));
-    shell.append(actionRow(close, lawn, replay));
+    const next = makeButton('Continue to Sports Hall Rescue', 'primary', () => location.assign('?experience=sports-hall'));
+    next.dataset.autofocus = 'true';
+    shell.append(actionRow(next, makeButton('Return to campus', 'secondary', requestClose)));
     return shell;
   }
 
@@ -820,6 +792,7 @@ export function createOpeningUI(
     warningFillEl.style.width = Math.max(6, Math.round(level * 100)) + '%';
   }
 
+  let handoffShown = false;
   let epilogueVisible = false;
   let epilogueSeen = false;
   let epilogueDismissed = false;
@@ -840,7 +813,7 @@ export function createOpeningUI(
     epilogue.hidden = true;
     stage.classList.remove('opening-epilogue-active');
     document.body.classList.remove('opening-epilogue-active');
-    document.querySelector<HTMLElement>('.stage canvas')?.focus({ preventScroll: true });
+    if(dismiss)actions.action('resume_after_handoff');
   }
 
   function updateCinema(view: OpeningView): void {
@@ -873,9 +846,11 @@ export function createOpeningUI(
   }
   function update(view: OpeningView): void {
     currentView=view;
-    // The handoff epilogue appears once, after the completion modal is closed.
-    if (view.story.stage === 'complete' && !view.modal) showEpilogue();
+    // Show the chapter recap after the player closes the post-puzzle briefing.
+    if (view.modal === 'complete') handoffShown = true;
+    if (view.story.stage === 'complete' && handoffShown && !view.modal) showEpilogue();
     else if (view.story.stage !== 'complete') {
+      handoffShown = false;
       if (epilogueVisible) hideEpilogue(false);
       epilogueSeen = false;
       epilogueDismissed = false;

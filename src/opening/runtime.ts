@@ -7,6 +7,8 @@
  * later chapters can reuse the heart contract without rewriting the story reducer.
  */
 
+import {parseCds1KeyboardProgress,type Cds1KeyboardProgress} from '../gameplay/cds1KeyboardProgress';
+
 export const OPENING_MAX_HEARTS=10;
 export const OPENING_CAPTURE_DAMAGE=2;
 export const OPENING_RESPAWN_GRACE_SECONDS=2.6;
@@ -21,6 +23,7 @@ export interface OpeningRuntime{
  agent_chat_unlocked:boolean;
  go_to_building4_objective_unlocked:boolean;
  staff_task_received:boolean;
+ cds1Keyboard:Cds1KeyboardProgress;
 }
 
 export function createOpeningRuntime():OpeningRuntime{
@@ -34,6 +37,7 @@ export function createOpeningRuntime():OpeningRuntime{
   agent_chat_unlocked:false,
   go_to_building4_objective_unlocked:false,
   staff_task_received:false,
+  cds1Keyboard:{seated:[],online:false},
  };
 }
 
@@ -48,6 +52,8 @@ export function validOpeningRuntime(raw:unknown):OpeningRuntime|null{
  for(const key of ['curtain_deployed','robot_chase_started','agent_chat_unlocked','go_to_building4_objective_unlocked','staff_task_received'] as const){
   if(typeof r[key]!=='boolean')return null;
  }
+ const cds1Keyboard=r.cds1Keyboard===undefined?{seated:[],online:false}:parseCds1KeyboardProgress(r.cds1Keyboard);
+ if(!cds1Keyboard)return null;
  return{
   schemaVersion:1,hearts,maxHearts:OPENING_MAX_HEARTS,catches,
   curtain_deployed:r.curtain_deployed as boolean,
@@ -55,6 +61,7 @@ export function validOpeningRuntime(raw:unknown):OpeningRuntime|null{
   agent_chat_unlocked:r.agent_chat_unlocked as boolean,
   go_to_building4_objective_unlocked:r.go_to_building4_objective_unlocked as boolean,
   staff_task_received:r.staff_task_received as boolean,
+  cds1Keyboard,
  };
 }
 

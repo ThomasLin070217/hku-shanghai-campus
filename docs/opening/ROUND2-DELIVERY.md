@@ -40,7 +40,7 @@ already had `invitation_read=true`; `Restart opening` also clears the guard.
 | --- | --- | --- |
 | Shuttle | Small shuttle body parallel to the R009 road, four wheels with hubs, front/rear glazing, north passenger door + two steps, road-side `HKU SHUTTLE` sign, interior seats, head/tail lamps and destination board. | `src/opening/world.ts`, `spatialLayout.ts`, `navigation.ts` |
 | Invitation | Rebuilt as a formal HKU High Table card: paper texture, green/gold rules, crest, serif typography, date/time/venue/dress grid, wax seal, Accept / Read later. Auto-presents once on the shuttle and records `invitation_read`. | `src/opening/ui.ts`, `opening.css`, `content/opening/en.ts` |
-| Atmosphere | Animated bright afternoon → cold lockdown: sky/background, hemisphere/sun/fill, fog, exposure, red emergency beacons, shader curtain on all four sides plus a dark energy ceiling. Low electrical drone and cue set. | `src/opening/atmosphere.ts`, `src/gameplay/audio.ts` |
+| Atmosphere | Animated bright afternoon → cold lockdown: sky/background, hemisphere/sun/fill, fog, exposure, red emergency beacons, and a 170 m shader-drawn energy dome with a red wireframe cage that descends over the whole campus. The dome is sized so every authored roof stays inside it (no flat ceiling slicing the towers). Low electrical drone and cue set. | `src/opening/atmosphere.ts`, `src/gameplay/audio.ts` |
 | Robots | Eight units on eight authored patrol loops across the B5 / B6 / B4 opening area. Each keeps the proven single-robot contract (scan → confirm → chase → search → capture), with a capped visual sector rate for the fleet and a red beacon light for readability. | `src/opening/robot.ts`, `robots.ts`, `spatialLayout.ts` |
 | Hearts | Reusable 10-heart runtime, −2 per capture, 0 = failed run, checkpoint recovery restores 10 hearts. Pixel-heart HUD, low-heart pulse, blackout capture screen, game-over screen. | `src/opening/runtime.ts`, `ui.ts`, `opening.css`, `persistence.ts` |
 | MacBook | Original macOS-style desktop: menu bar, wallpaper, desktop icons, traffic-light windows, dock, Finder, Campus Map, Terminal, About, invitation preview, dark/red incident wallpaper. | `src/opening/macbook.ts`, `opening.css` |
@@ -98,17 +98,13 @@ snapshot and the save.
 
 The assistant (`岚 · LAN`) first talks to the loopback LLM bridge, then falls back to the
 built-in recovery core. The repository never holds an API key; the bridge reads it from
-the local `.env`. The lawn's Vibe Console uses the same model connection
-(`src/opening/modelTransport.ts`); see [LLM endpoint setup](../LLM-ENDPOINT.md).
+the local `.env`.
 
 ```js
 // optional, in the browser devtools of the game page
 localStorage['hku.opening.agent.endpoint'] = 'http://127.0.0.1:8790/api/chat'; // local bridge
 localStorage['hku.opening.agent.model']    = 'deepseek-flash';                // label only; the bridge picks the model
 localStorage['hku.opening.agent.offline']  = '1';  // force the built-in core
-// or a locally installed Ollama model instead of the bridge:
-// localStorage['hku.opening.agent.endpoint'] = 'http://127.0.0.1:11434/api/chat';
-// localStorage['hku.opening.agent.model']    = 'deepseek-r1:8b';
 ```
 
 The character sheet lives in `src/opening/persona.ts`: who 岚 is, how it speaks, what it

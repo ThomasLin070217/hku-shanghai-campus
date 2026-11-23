@@ -55,4 +55,12 @@ for(const flag of ['curtain_deployed','robot_chase_started','agent_chat_unlocked
  assert.equal(validOpeningRuntime({...initial,[flag]:'true'}),null,`${flag} must be boolean`);
  assert.ok(validOpeningRuntime({...initial,[flag]:true}),`${flag}=true is valid`);
 }
+const {cds1Keyboard: _legacyField, ...legacyRuntime} = initial;
+assert.deepEqual(validOpeningRuntime(legacyRuntime)?.cds1Keyboard, {seated:[],online:false});
+for (const cds1Keyboard of [{seated:['I','L'],online:false}, {seated:[...'ILOVECDS'],online:true}]) {
+ assert.deepEqual(validOpeningRuntime({...initial,cds1Keyboard})?.cds1Keyboard,cds1Keyboard);
+}
+for (const cds1Keyboard of [{seated:['I'],online:true},{seated:['I','I'],online:false},{seated:['J'],online:false}]) {
+ assert.equal(validOpeningRuntime({...initial,cds1Keyboard}),null);
+}
 console.log('PASS opening survival runtime: 10 hearts, −2 per capture, zero-heart failure, heal, story sync and strict validation');

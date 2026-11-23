@@ -6,7 +6,7 @@
   "entities": [
     {
       "id": "A001",
-      "name": "Campus ground",
+      "name": "校园地面",
       "kind": "area",
       "parentId": "SITE-G-ac84348072bc",
       "buildingId": null,
@@ -77,7 +77,7 @@
     },
     {
       "id": "A002",
-      "name": "Roads and paving",
+      "name": "道路与铺装",
       "kind": "area",
       "parentId": "SITE-G-ac84348072bc",
       "buildingId": null,
@@ -2056,7 +2056,7 @@
     },
     {
       "id": "A003",
-      "name": "Base planting",
+      "name": "基础绿化",
       "kind": "area",
       "parentId": "SITE-G-ac84348072bc",
       "buildingId": null,
@@ -12459,7 +12459,7 @@
     },
     {
       "id": "A004",
-      "name": "Sunken courtyard",
+      "name": "下沉庭院",
       "kind": "area",
       "parentId": "SITE-G-3104754a5c99",
       "buildingId": null,
@@ -12566,7 +12566,7 @@
     },
     {
       "id": "A005",
-      "name": "Auditorium grand stair",
+      "name": "礼堂大阶梯",
       "kind": "area",
       "parentId": "SITE-G-3104754a5c99",
       "buildingId": null,
@@ -17425,7 +17425,7 @@
     },
     {
       "id": "A006",
-      "name": "Oculus pavilion",
+      "name": "圆形天窗连廊",
       "kind": "area",
       "parentId": "SITE-G-3104754a5c99",
       "buildingId": null,
@@ -21131,7 +21131,7 @@
     },
     {
       "id": "A007",
-      "name": "CDS-1 entrance forecourt",
+      "name": "CDS-1 入口广场",
       "kind": "area",
       "parentId": "SITE-G-ac84348072bc",
       "buildingId": null,
@@ -50362,7 +50362,7 @@
     },
     {
       "id": "A008",
-      "name": "Video-confirmed exterior details",
+      "name": "视频确认的室外细节",
       "kind": "area",
       "parentId": "SITE-G-ac84348072bc",
       "buildingId": null,
@@ -55328,7 +55328,7 @@
     },
     {
       "id": "A009",
-      "name": "Nov 13 observed details",
+      "name": "11月13日实景细节",
       "kind": "area",
       "parentId": "SITE-G-ac84348072bc",
       "buildingId": null,
@@ -56011,7 +56011,7 @@
     },
     {
       "id": "A010",
-      "name": "Nov 14 observed details",
+      "name": "11月14日实景细节",
       "kind": "area",
       "parentId": "SITE-G-ac84348072bc",
       "buildingId": null,
@@ -58782,7 +58782,7 @@
     },
     {
       "id": "A011",
-      "name": "Courtyard twin curved stairs and glass guard",
+      "name": "庭院双弧楼梯与玻璃围护",
       "kind": "area",
       "parentId": "A004",
       "buildingId": null,
@@ -97337,7 +97337,7 @@
     },
     {
       "id": "A013",
-      "name": "Exploration boundary",
+      "name": "探索边界",
       "kind": "area",
       "parentId": "SITE-G-ac84348072bc",
       "buildingId": null,
@@ -99388,7 +99388,7 @@
     },
     {
       "id": "A014",
-      "name": "North sports area",
+      "name": "北侧运动区",
       "kind": "area",
       "parentId": "CAMPUS",
       "buildingId": null,
@@ -99423,7 +99423,7 @@
     },
     {
       "id": "A014-G-0af0db62ac83",
-      "name": "Basketball court",
+      "name": "篮球场",
       "kind": "group",
       "parentId": "A014-G-d441abf09f03",
       "buildingId": null,
@@ -138828,7 +138828,7 @@
     },
     {
       "id": "A016",
-      "name": "Curved east walk",
+      "name": "东侧弧形步道",
       "kind": "area",
       "parentId": "SITE-G-3104754a5c99",
       "buildingId": null,
@@ -145415,7 +145415,7 @@
     },
     {
       "id": "B01",
-      "name": "Building 1 · West north tower",
+      "name": "1号楼 · 西侧北塔",
       "kind": "building",
       "parentId": "SITE-G-6581e740d734",
       "buildingId": "B01",
@@ -145450,7 +145450,7 @@
     },
     {
       "id": "B01-BODY",
-      "name": "B01 Main body",
+      "name": "B01 主体",
       "kind": "group",
       "parentId": "B01",
       "buildingId": "B01",
@@ -145485,7 +145485,7 @@
     },
     {
       "id": "B01-ENTRY",
-      "name": "B01 Entrance",
+      "name": "B01 入口",
       "kind": "group",
       "parentId": "B01",
       "buildingId": "B01",
@@ -145520,7 +145520,7 @@
     },
     {
       "id": "B01-FRAME",
-      "name": "B01 Columns and frames",
+      "name": "B01 立柱与框架",
       "kind": "group",
       "parentId": "B01",
       "buildingId": "B01",
@@ -146325,7 +146325,7 @@
     },
     {
       "id": "B01-GLASS",
-      "name": "B01 Glass",
+      "name": "B01 玻璃",
       "kind": "group",
       "parentId": "B01",
       "buildingId": "B01",
@@ -219152,7 +219152,7 @@
     },
     {
       "id": "B01-ROOF",
-      "name": "B01 Roof",
+      "name": "B01 屋顶",
       "kind": "group",
       "parentId": "B01",
       "buildingId": "B01",
@@ -219187,7 +219187,7 @@
     },
     {
       "id": "B02",
-      "name": "Building 2 · West south tower",
+      "name": "2号楼 · 西侧南塔",
       "kind": "building",
       "parentId": "SITE-G-6581e740d734",
       "buildingId": "B02",
@@ -219222,7 +219222,7 @@
     },
     {
       "id": "B02-BODY",
-      "name": "B02 Main body",
+      "name": "B02 主体",
       "kind": "group",
       "parentId": "B02",
       "buildingId": "B02",
@@ -219257,7 +219257,7 @@
     },
     {
       "id": "B02-ENTRY",
-      "name": "B02 Entrance",
+      "name": "B02 入口",
       "kind": "group",
       "parentId": "B02",
       "buildingId": "B02",
@@ -219292,7 +219292,7 @@
     },
     {
       "id": "B02-FRAME",
-      "name": "B02 Columns and frames",
+      "name": "B02 立柱与框架",
       "kind": "group",
       "parentId": "B02",
       "buildingId": "B02",
@@ -220097,7 +220097,7 @@
     },
     {
       "id": "B02-GLASS",
-      "name": "B02 Glass",
+      "name": "B02 玻璃",
       "kind": "group",
       "parentId": "B02",
       "buildingId": "B02",
@@ -286156,7 +286156,7 @@
     },
     {
       "id": "B02-ROOF",
-      "name": "B02 Roof",
+      "name": "B02 屋顶",
       "kind": "group",
       "parentId": "B02",
       "buildingId": "B02",
@@ -286191,7 +286191,7 @@
     },
     {
       "id": "B03",
-      "name": "CDS-2 · Building 3",
+      "name": "CDS-2 · 3号楼",
       "kind": "building",
       "parentId": "SITE-G-6581e740d734",
       "buildingId": "B03",
@@ -286226,7 +286226,7 @@
     },
     {
       "id": "B03-BANDS",
-      "name": "B03 Floor bands",
+      "name": "B03 楼层分隔",
       "kind": "group",
       "parentId": "B03",
       "buildingId": "B03",
@@ -286261,7 +286261,7 @@
     },
     {
       "id": "B03-BODY",
-      "name": "B03 Main body",
+      "name": "B03 主体",
       "kind": "group",
       "parentId": "B03",
       "buildingId": "B03",
@@ -286296,7 +286296,7 @@
     },
     {
       "id": "B03-ENTRY",
-      "name": "B03 Entrance",
+      "name": "B03 入口",
       "kind": "group",
       "parentId": "B03",
       "buildingId": "B03",
@@ -286331,7 +286331,7 @@
     },
     {
       "id": "B03-FRAME",
-      "name": "B03 Columns and fins",
+      "name": "B03 立柱与竖框",
       "kind": "group",
       "parentId": "B03",
       "buildingId": "B03",
@@ -287731,7 +287731,7 @@
     },
     {
       "id": "B03-GLASS",
-      "name": "B03 Glass",
+      "name": "B03 玻璃",
       "kind": "group",
       "parentId": "B03",
       "buildingId": "B03",
@@ -427302,7 +427302,7 @@
     },
     {
       "id": "B03-ROOF",
-      "name": "B03 Roof",
+      "name": "B03 屋顶",
       "kind": "group",
       "parentId": "B03",
       "buildingId": "B03",
@@ -427337,7 +427337,7 @@
     },
     {
       "id": "B04",
-      "name": "CDS-1 · Building 4",
+      "name": "CDS-1 · 4号楼",
       "kind": "building",
       "parentId": "SITE-G-6581e740d734",
       "buildingId": "B04",
@@ -427372,7 +427372,7 @@
     },
     {
       "id": "B04-BANDS",
-      "name": "B04 Floor bands",
+      "name": "B04 楼层分隔",
       "kind": "group",
       "parentId": "B04",
       "buildingId": "B04",
@@ -427407,7 +427407,7 @@
     },
     {
       "id": "B04-BODY",
-      "name": "B04 Main body",
+      "name": "B04 主体",
       "kind": "group",
       "parentId": "B04",
       "buildingId": "B04",
@@ -427442,7 +427442,7 @@
     },
     {
       "id": "B04-CANOPY",
-      "name": "B04 Canopy",
+      "name": "B04 雨棚",
       "kind": "group",
       "parentId": "B04",
       "buildingId": "B04",
@@ -427477,7 +427477,7 @@
     },
     {
       "id": "B04-ENTRY",
-      "name": "B04 Entrance",
+      "name": "B04 入口",
       "kind": "group",
       "parentId": "B04",
       "buildingId": "B04",
@@ -427512,7 +427512,7 @@
     },
     {
       "id": "B04-FRAME",
-      "name": "B04 Columns and fins",
+      "name": "B04 立柱与竖框",
       "kind": "group",
       "parentId": "B04",
       "buildingId": "B04",
@@ -429087,7 +429087,7 @@
     },
     {
       "id": "B04-GLASS",
-      "name": "B04 Glass",
+      "name": "B04 玻璃",
       "kind": "group",
       "parentId": "B04",
       "buildingId": "B04",
@@ -572474,7 +572474,7 @@
     },
     {
       "id": "B04-ROOF",
-      "name": "B04 Roof",
+      "name": "B04 屋顶",
       "kind": "group",
       "parentId": "B04",
       "buildingId": "B04",
@@ -572509,7 +572509,7 @@
     },
     {
       "id": "B04-SIGN",
-      "name": "B04 Signage",
+      "name": "B04 标识",
       "kind": "group",
       "parentId": "B04",
       "buildingId": "B04",
@@ -572544,7 +572544,7 @@
     },
     {
       "id": "B05",
-      "name": "Building 5 · Student activities",
+      "name": "5号楼 · 学生活动",
       "kind": "building",
       "parentId": "SITE-G-6581e740d734",
       "buildingId": "B05",
@@ -572579,7 +572579,7 @@
     },
     {
       "id": "B05-BODY",
-      "name": "B05 Main body",
+      "name": "B05 主体",
       "kind": "group",
       "parentId": "B05",
       "buildingId": "B05",
@@ -573279,7 +573279,7 @@
     },
     {
       "id": "B05-GLASS",
-      "name": "B05 Glass",
+      "name": "B05 玻璃",
       "kind": "group",
       "parentId": "B05",
       "buildingId": "B05",
@@ -600782,7 +600782,7 @@
     },
     {
       "id": "B05-ROOF",
-      "name": "B05 Roof",
+      "name": "B05 屋顶",
       "kind": "group",
       "parentId": "B05",
       "buildingId": "B05",
@@ -600817,7 +600817,7 @@
     },
     {
       "id": "B06",
-      "name": "Building 6 · Auditorium",
+      "name": "6号楼 · 礼堂",
       "kind": "building",
       "parentId": "SITE-G-6581e740d734",
       "buildingId": "B06",
@@ -600852,7 +600852,7 @@
     },
     {
       "id": "B06-BODY",
-      "name": "B06 Main body",
+      "name": "B06 主体",
       "kind": "group",
       "parentId": "B06",
       "buildingId": "B06",
@@ -600887,7 +600887,7 @@
     },
     {
       "id": "B06-ENTRY",
-      "name": "B06 Entrance",
+      "name": "B06 入口",
       "kind": "group",
       "parentId": "B06",
       "buildingId": "B06",
@@ -601937,7 +601937,7 @@
     },
     {
       "id": "B06-GLASS",
-      "name": "B06 Glass",
+      "name": "B06 玻璃",
       "kind": "group",
       "parentId": "B06",
       "buildingId": "B06",
@@ -618892,7 +618892,7 @@
     },
     {
       "id": "B06-ROOF",
-      "name": "B06 Roof",
+      "name": "B06 屋顶",
       "kind": "group",
       "parentId": "B06",
       "buildingId": "B06",
@@ -618927,7 +618927,7 @@
     },
     {
       "id": "B07",
-      "name": "Building 7 · Northwest support building",
+      "name": "7号楼 · 西北配套楼",
       "kind": "building",
       "parentId": "SITE-G-6581e740d734",
       "buildingId": "B07",
@@ -618962,7 +618962,7 @@
     },
     {
       "id": "B07-BODY",
-      "name": "B07 Main body",
+      "name": "B07 主体",
       "kind": "group",
       "parentId": "B07",
       "buildingId": "B07",
@@ -619662,7 +619662,7 @@
     },
     {
       "id": "B07-GLASS",
-      "name": "B07 Glass",
+      "name": "B07 玻璃",
       "kind": "group",
       "parentId": "B07",
       "buildingId": "B07",
@@ -647165,7 +647165,7 @@
     },
     {
       "id": "B07-ROOF",
-      "name": "B07 Roof",
+      "name": "B07 屋顶",
       "kind": "group",
       "parentId": "B07",
       "buildingId": "B07",
@@ -647235,7 +647235,7 @@
     },
     {
       "id": "L001",
-      "name": "Entrance lion and plinth",
+      "name": "入口狮子与底座",
       "kind": "area",
       "parentId": "A009",
       "buildingId": null,
@@ -651193,7 +651193,7 @@
     },
     {
       "id": "L002",
-      "name": "Reference planting layers",
+      "name": "实景补充绿化",
       "kind": "area",
       "parentId": "SITE-G-ac84348072bc",
       "buildingId": null,
@@ -664866,7 +664866,7 @@
     },
     {
       "id": "R007",
-      "name": "South lawn west walk",
+      "name": "南草坪西侧步道",
       "kind": "road",
       "parentId": "A002",
       "buildingId": null,
@@ -664937,7 +664937,7 @@
     },
     {
       "id": "R008",
-      "name": "South lawn east walk",
+      "name": "南草坪东侧步道",
       "kind": "road",
       "parentId": "A002",
       "buildingId": null,
@@ -665008,7 +665008,7 @@
     },
     {
       "id": "R009",
-      "name": "CDS-1 front arrival lane",
+      "name": "CDS-1 门前到达车道",
       "kind": "road",
       "parentId": "A007",
       "buildingId": null,
@@ -668641,7 +668641,7 @@
     },
     {
       "id": "R012",
-      "name": "West raised walkway (elevated)",
+      "name": "西侧架空步道（高架）",
       "kind": "road",
       "parentId": "SITE-G-3104754a5c99",
       "buildingId": null,
@@ -675154,7 +675154,7 @@
     },
     {
       "id": "R013",
-      "name": "Auditorium west link deck (elevated)",
+      "name": "礼堂西侧连接平台（高架）",
       "kind": "road",
       "parentId": "SITE-G-3104754a5c99",
       "buildingId": null,
@@ -675225,7 +675225,7 @@
     },
     {
       "id": "R014",
-      "name": "Auditorium east link deck (elevated)",
+      "name": "礼堂东侧连接平台（高架）",
       "kind": "road",
       "parentId": "SITE-G-3104754a5c99",
       "buildingId": null,
@@ -675296,7 +675296,7 @@
     },
     {
       "id": "S001",
-      "name": "School of Computing and Data Science monument",
+      "name": "计算与数据科学学院石牌",
       "kind": "area",
       "parentId": "A008",
       "buildingId": null,
@@ -675511,7 +675511,7 @@
     },
     {
       "id": "S001-TEXT",
-      "name": "Monument lettering and crest",
+      "name": "学院石牌黑字与校徽",
       "kind": "area",
       "parentId": "S001",
       "buildingId": null,

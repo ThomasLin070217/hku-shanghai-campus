@@ -2,7 +2,7 @@
 
 **[打开校园试玩](https://hku-l001-lawn-playtest.ctw557923.chatgpt.site/)**，可用电脑浏览器直接选择校园开场、体育馆营救、草坪狮子 L001 或校园巡检。帧率偏低时可在选关页勾选「低画质模式」。
 
-本地运行 `npm run play` 后，访问 `/?experience=levels` 选关。公开试玩使用 `npm run build:playtest` 生成的 `dist-playtest/`。MacBook 已改成 macOS 桌面 + Harness 风格本地 AI：菜单栏、Finder、Dock、Preview、Maps、Terminal，支持语音输入/朗读；草坪战斗中不再有技能工作台。
+本地运行 `npm run play` 后，打开首页即可选关。游戏中按 Esc 暂停并返回选关。公开试玩使用 `npm run build:playtest` 生成的 `dist-playtest/`。MacBook 已改成 macOS 桌面 + Harness 风格本地 AI：菜单栏、Finder、Dock、Preview、Maps、Terminal，支持语音输入/朗读；草坪战斗中不再有技能工作台。
 
 **L001 狮子模型更新：** 依据新增正面、侧面和背面照片重建坐姿狮子，补齐后鬃、青绿袍摆、白袖口、爪面标记与尾巴。模型本体暂定 6.5 m，尺寸为游戏比例估算。模型与碰撞使用同一尺度。
 

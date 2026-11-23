@@ -59,7 +59,7 @@
   "parameters": [
     {
       "id": "B01",
-      "label": "Building 1 · West north tower",
+      "label": "1号楼 · 西侧北塔",
       "kind": "frameTower",
       "x": -58,
       "z": -2,
@@ -75,7 +75,7 @@
     },
     {
       "id": "B02",
-      "label": "Building 2 · West south tower",
+      "label": "2号楼 · 西侧南塔",
       "kind": "frameTower",
       "x": -58,
       "z": 70,
@@ -91,7 +91,7 @@
     },
     {
       "id": "B03",
-      "label": "CDS-2 · Building 3",
+      "label": "CDS-2 · 3号楼",
       "kind": "bandTower",
       "x": 58,
       "z": 70,
@@ -107,7 +107,7 @@
     },
     {
       "id": "B04",
-      "label": "CDS-1 · Building 4",
+      "label": "CDS-1 · 4号楼",
       "kind": "bandTower",
       "x": 58,
       "z": -2,
@@ -123,7 +123,7 @@
     },
     {
       "id": "B05",
-      "label": "Building 5 · Student activities",
+      "label": "5号楼 · 学生活动",
       "kind": "amenities",
       "x": 58,
       "z": -70,
@@ -139,7 +139,7 @@
     },
     {
       "id": "B06",
-      "label": "Building 6 · Auditorium",
+      "label": "6号楼 · 礼堂",
       "kind": "auditorium",
       "x": 0,
       "z": -70,
@@ -155,7 +155,7 @@
     },
     {
       "id": "B07",
-      "label": "Building 7 · Northwest support building",
+      "label": "7号楼 · 西北配套楼",
       "kind": "amenities",
       "x": -58,
       "z": -70,
@@ -188,7 +188,7 @@
   },
   "assets": {
     "HKU-Shanghai-Campus": {
-      "bytes": 19419316,
+      "bytes": 19419056,
       "before": {
         "triangles": 202946,
         "meshes": 1117,
@@ -230,7 +230,7 @@
       "reload": "passed"
     },
     "HKU-Shanghai-Opening": {
-      "bytes": 22458480,
+      "bytes": 22458216,
       "before": {
         "triangles": 224530,
         "meshes": 1771,
@@ -272,7 +272,7 @@
       "reload": "passed"
     },
     "HKU-Shanghai-Campus-no-ground": {
-      "bytes": 14963484,
+      "bytes": 14963228,
       "before": {
         "triangles": 144245,
         "meshes": 1036,
@@ -314,7 +314,7 @@
       "reload": "passed"
     },
     "buildings/B01": {
-      "bytes": 1315328,
+      "bytes": 1315296,
       "before": {
         "triangles": 10674,
         "meshes": 76,
@@ -356,7 +356,7 @@
       "reload": "passed"
     },
     "buildings/B02": {
-      "bytes": 1207772,
+      "bytes": 1207736,
       "before": {
         "triangles": 9778,
         "meshes": 76,
@@ -398,7 +398,7 @@
       "reload": "passed"
     },
     "buildings/B03": {
-      "bytes": 3587680,
+      "bytes": 3587668,
       "before": {
         "triangles": 32622,
         "meshes": 135,
@@ -440,7 +440,7 @@
       "reload": "passed"
     },
     "buildings/B04": {
-      "bytes": 4271688,
+      "bytes": 4271676,
       "before": {
         "triangles": 39442,
         "meshes": 167,
@@ -482,7 +482,7 @@
       "reload": "passed"
     },
     "buildings/B05": {
-      "bytes": 663808,
+      "bytes": 663784,
       "before": {
         "triangles": 5576,
         "meshes": 63,
@@ -524,7 +524,7 @@
       "reload": "passed"
     },
     "buildings/B06": {
-      "bytes": 665384,
+      "bytes": 665364,
       "before": {
         "triangles": 6551,
         "meshes": 88,
@@ -566,7 +566,7 @@
       "reload": "passed"
     },
     "buildings/B07": {
-      "bytes": 658460,
+      "bytes": 658428,
       "before": {
         "triangles": 5576,
         "meshes": 63,
@@ -650,7 +650,7 @@
       "reload": "passed"
     },
     "B05-4F-Stepped-Lounge": {
-      "bytes": 384220,
+      "bytes": 384216,
       "before": {
         "triangles": 4080,
         "meshes": 20,
@@ -692,7 +692,7 @@
       "reload": "passed"
     },
     "CDS1-Observed-Lobby": {
-      "bytes": 309072,
+      "bytes": 309076,
       "before": {
         "triangles": 2874,
         "meshes": 33,
@@ -776,7 +776,7 @@
       "reload": "passed"
     },
     "Observed-Keyboard-Wall-Lounge": {
-      "bytes": 4709460,
+      "bytes": 4709432,
       "before": {
         "triangles": 51180,
         "meshes": 359,
@@ -860,7 +860,7 @@
       "reload": "passed"
     },
     "Observed-Ring-Display-Room": {
-      "bytes": 1027820,
+      "bytes": 1027824,
       "before": {
         "triangles": 10796,
         "meshes": 31,

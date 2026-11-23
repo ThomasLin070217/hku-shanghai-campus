@@ -7,31 +7,48 @@ import {buildObservedInterior} from './model/observedInteriors';
 import {buildObservedFeatureRoom, keyboardKeycaps, flipWallTiles} from './model/observedFeatureRooms';
 import {disposeAsset} from './model/buildCampus';
 import {exportGLB, download} from './viewer/export';
+import {CDS1_KEYBOARD_CHANNEL, CDS1_KEYBOARD_KEYS, parseCds1KeyboardProgress, type Cds1KeyboardProgress} from './gameplay/cds1KeyboardProgress';
+import './opening/cds1Interior.css';
+
+const search = new URLSearchParams(location.search);
+const missionMode = search.get('experience') === 'cds1' && window.parent !== window;
+if (missionMode) {
+  document.body.classList.add('cds1-mission');
+  document.documentElement.lang = 'en';
+}
+let missionAudioLevel = 1;
+
+function reportProgress(online: boolean) {
+  if (!missionMode) return;
+  const seated = caps.filter(cap => cap.phrase && cap.puzzle !== 'floor').map(cap => String(cap.group.userData.label));
+  window.parent.postMessage({channel: CDS1_KEYBOARD_CHANNEL, type: 'progress', progress: {seated, online}}, location.origin);
+}
+
 
 const rooms = {
   lobby: {
     build: () => buildObservedInterior('lobby'),
-    note: 'CDS-1 lobby · gates, cool vertical screen and warm white doorframe lights refined against the 16 Nov photo.',
+    note: 'CDS-1 门厅 · 按 11 月 16 日照片细化闸机、冷色竖屏及暖白门框灯。',
     overview: [20, 17, 25], front: [0, 1.64, .60], target: [0, 1.2, -4.9],
   },
   floor13: {
     build: () => buildObservedInterior('floor13'),
-    note: 'IMG_4347 04:49–05:00 · 13th-floor grey lift lobby, wood pantry cabinet, microwave, long table and round pendant light.',
+    note: 'IMG_4347 04:49–05:00 · 13 层灰色电梯厅、木色茶水柜、微波炉、长桌与圆吊灯。',
     overview: [20, 17, 25], front: [0, 1.64, 11], target: [1, 1.2, 0],
   },
   keyboard: {
     build: () => buildObservedFeatureRoom('keyboard'),
-    note: 'Shot 15–16 Nov · blue round keys, curved sofa, wood steps and slatted corridor. Building and floor still to be confirmed.',
+    note: '11 月 15–16 日实拍 · 蓝底圆键、弧形沙发、木阶及格栅走廊。楼栋和楼层尚待核对。',
     overview: [12.6, 10.2, 17.6], front: [.38, 2.57, 6.32], target: [.42, 1.27, 2.78],
   },
   flipWall: {
     build: () => buildObservedFeatureRoom('flipWall'),
-    note: 'Shot 15 Nov · two-tone flip tiles spell HKU; wall frame, panel seams and curved ceiling light slot kept. Building and floor still to be confirmed.',
+    note: '11 月 15 日实拍 · 走廊两色翻板拼成 HKU，保留墙框、板缝和弧形顶灯槽。楼栋和楼层尚待核对。',
     overview: [7.8, 4.5, 7.8], front: [.30, 2.05, 5.5], target: [.30, 1.80, -.75],
   },
   ringDisplay: {
     build: () => buildObservedFeatureRoom('ringDisplay'),
-    note: 'Shot 16 Nov · inward-tilted ring screen, red inset brick, tables and chairs, lift on the back wall. Building and floor still to be confirmed.',
+    note: '11 月 16 日实拍 · 内倾环形屏、红色嵌砖、桌椅与后墙电梯。楼栋和楼层尚待核对。',
     overview: [9.7, 7.4, 11.7], front: [.9, 1.67, 6.3], target: [0, 2.68, -2.3],
   },
 };
@@ -60,9 +77,9 @@ composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new T.Vector2(1, 1), .30, .50, .92);
 composer.addPass(bloom);
 
-let kind: Room = 'lobby';
-const initialRoom = new URLSearchParams(location.search).get('room') as Room | null;
-if (initialRoom && initialRoom in rooms) kind = initialRoom;
+let kind: Room = missionMode ? 'keyboard' : 'lobby';
+const initialRoom = search.get('room') as Room | null;
+if (!missionMode && initialRoom && Object.hasOwn(rooms, initialRoom)) kind = initialRoom;
 let asset = rooms[kind].build();
 scene.add(asset);
 type View = 'overview' | 'front' | 'corridor' | 'keys' | 'stool' | 'flip' | 'reveal';
@@ -167,7 +184,7 @@ function updateCapButtons() {
   for (const button of capButtons) button.hidden = !visible;
   const phrase = caps.filter(cap => cap.phrase);
   const out = phrase.filter(cap => !cap.attached).length;
-  document.querySelector('#detachPhrase')!.textContent = phrase.length > 0 && out === phrase.length ? 'Reattach I LOVE CDS' : 'Remove I LOVE CDS';
+  document.querySelector('#detachPhrase')!.textContent = phrase.length > 0 && out === phrase.length ? '装回 I LOVE CDS' : '拆下 I LOVE CDS';
 }
 
 let puzzleActive = false;
@@ -179,6 +196,13 @@ let flashTimer: number | null = null;
 let chimeLight: T.PointLight | null = null;
 let keyboardLight: T.PointLight | null = null;
 let enterPressedAt = -Infinity;
+const confirmPuzzle = document.createElement('button');
+confirmPuzzle.id = 'puzzle-confirm';
+confirmPuzzle.type = 'button';
+confirmPuzzle.hidden = true;
+confirmPuzzle.textContent = 'Start CPU 01';
+confirmPuzzle.onclick = () => startFinale();
+if (missionMode) document.querySelector('.puzzle-left')!.append(confirmPuzzle);
 
 function hidePuzzleHud() {
   document.querySelector<HTMLElement>('#puzzle-hud')!.hidden = true;
@@ -189,9 +213,10 @@ function showPuzzleHud() {
 function updatePuzzleHud() {
   const hud = document.querySelector<HTMLElement>('#puzzle-hud')!;
   document.querySelector('#puzzle-input')!.textContent = typed || '—';
-  document.querySelector('#puzzle-status')!.textContent = puzzleState === 'online' ? 'CDS-1 ONLINE' : puzzleInserted === 8 ? 'All keys seated · Press Enter' : `${puzzleInserted} / 8 seated`;
+  document.querySelector('#puzzle-status')!.textContent = puzzleState === 'online' ? 'CDS-1 ONLINE' : puzzleInserted === CDS1_KEYBOARD_KEYS.length ? 'All keys seated · Press Enter' : `${puzzleInserted} / 8 seated`;
   document.querySelector('#cpu-status')!.textContent = puzzleState === 'online' ? 'CPU 01 · ONLINE' : 'CPU 01 · OFFLINE';
   hud.classList.toggle('online', puzzleState === 'online');
+  confirmPuzzle.hidden = puzzleState !== 'ready';
 }
 function stopKeyboardPuzzle() {
   puzzleActive = false;
@@ -206,13 +231,13 @@ function stopKeyboardPuzzle() {
   hidePuzzleHud();
   resetCpuMap();
   updateCapButtons();
-  if (kind === 'keyboard') document.querySelector('#note')!.textContent = rooms.keyboard.note + ' Click Keyboard Wall to begin; you can also remove a keycap to inspect its structure. The eight gold keys spell I LOVE CDS.';
+  if (kind === 'keyboard') document.querySelector('#note')!.textContent = rooms.keyboard.note + ' 点击「键盘谜题」开始；也可以拆下键帽查看结构。金色的是 I LOVE CDS 的 8 个谜题键。';
 }
 function resetCpuMap() {
   document.querySelector('#puzzle-hud')?.classList.remove('online');
   for (const node of Array.from(document.querySelectorAll('[data-cpu]'))) node.classList.remove('online');
 }
-function startPuzzle() {
+function startPuzzle(progress?: Cds1KeyboardProgress) {
   if (kind !== 'keyboard' || !caps.length) return;
   stopKeyboardPuzzle();
   setAllCaps(true);
@@ -224,7 +249,9 @@ function startPuzzle() {
   const xs = [-2.9, -2.0, -1.1, -.2, .7, 1.6, 2.5, 3.3];
   const zs = [1.55, 1.72, 1.48, 1.68, 1.52, 1.75, 1.50, 1.66];
   phrase.forEach((cap, index) => {
-    cap.puzzle = 'floor';
+    cap.puzzle = progress?.seated.includes(cap.group.userData.label) ? 'seated' : 'floor';
+    cap.seatedAt = performance.now() - 450;
+    if (cap.puzzle === 'seated') puzzleInserted++;
     cap.lit = false;
     cap.yaw = (index % 2 ? 1 : -1) * (.35 + index * .04);
     cap.scatter.set(xs[index] ?? 0, -1.405, zs[index] ?? 3.1);
@@ -238,10 +265,14 @@ function startPuzzle() {
   keyboardLight = new T.PointLight(0x9dffd0, 0, 10, 2);
   keyboardLight.position.set(.48, 2.8, -2.4);
   scene.add(keyboardLight);
-  document.querySelector('#note')!.textContent = 'Keyboard Wall: type I LOVE CDS following the Mac prompt, or click the gold keys on the floor; press Enter to boot once all are back.';
+  document.querySelector('#note')!.textContent = '键盘谜题：按 Mac 提示输入 I LOVE CDS，或点击地上金色键；全部归位后按 Enter 开机。';
   for (const id of ['#detachPhrase', '#detachV', '#attachAll', '#puzzleStart']) document.querySelector<HTMLButtonElement>(id)!.hidden = true;
   document.querySelector<HTMLButtonElement>('#puzzleReset')!.hidden = false;
-  playSfx('tick');
+  if (progress?.online) {
+    puzzleState = 'online';
+    setCpuOnline();
+    updatePuzzleHud();
+  } else if (!missionMode) playSfx('tick');
 }
 function resetPuzzle() {
   stopKeyboardPuzzle();
@@ -255,12 +286,13 @@ function insertCap(cap: Cap) {
   cap.flyStart = performance.now();
   cap.yaw = cap.group.rotation.y;
   playSfx('insert');
+  reportProgress(false);
 }
 function typeLetter(letter: string) {
   if (!puzzleActive || (puzzleState !== 'collect' && puzzleState !== 'ready')) return;
   const key = letter.toUpperCase();
   if (!/^[A-Z]$/.test(key)) return;
-  typed += key;
+  typed = (typed + key).slice(-CDS1_KEYBOARD_KEYS.length);
   const cap = caps.find(item => item.phrase && item.puzzle === 'floor' && item.group.userData.label === key);
   if (cap) insertCap(cap);
   updatePuzzleHud();
@@ -319,7 +351,7 @@ function updatePuzzleCaps(now: number) {
     }
   }
   const enter = caps.find(cap => cap.enter);
-  if (puzzleInserted === 8 && enter && puzzleState !== 'flash' && puzzleState !== 'online') {
+  if (puzzleInserted === CDS1_KEYBOARD_KEYS.length && enter && puzzleState !== 'flash' && puzzleState !== 'online') {
     if (enter.glow) {
       enter.glow.emissive.setHex(0x4aa3ff);
       enter.glow.emissiveIntensity = .8 + .2 * Math.sin(now * .006);
@@ -329,6 +361,10 @@ function updatePuzzleCaps(now: number) {
   }
   if (puzzleState === 'flash') {
     const elapsed = (now - flashStart) / 1000;
+    if (elapsed >= 3) {
+      finishPuzzle();
+      return;
+    }
     const rate = 4 + elapsed * 7;
     const globalOn = Math.sin(elapsed * rate * Math.PI * 2) > 0;
     for (const cap of caps) {
@@ -365,8 +401,10 @@ function setCpuOnline() {
   document.querySelector('#puzzle-hud')!.classList.add('online');
   const cpu = document.querySelector('#cpu1');
   cpu?.classList.add('online');
-  const nodes = Array.from(document.querySelectorAll('[data-cpu]'));
-  nodes.forEach((node, index) => window.setTimeout(() => { if (puzzleState === 'online') node.classList.add('online'); }, index * 160));
+  if (!missionMode) {
+    const nodes = Array.from(document.querySelectorAll('[data-cpu]'));
+    nodes.forEach((node, index) => window.setTimeout(() => { if (puzzleState === 'online') node.classList.add('online'); }, index * 160));
+  }
   if (!chimeLight) {
     chimeLight = new T.PointLight(0x6dffb0, 0, 12, 2);
     chimeLight.position.set(0, 3.4, -1);
@@ -379,20 +417,21 @@ function setCpuOnline() {
   window.setTimeout(() => flash?.classList.remove('show'), 420);
 }
 function startFinale() {
-  if (!puzzleActive || puzzleInserted !== 8 || puzzleState !== 'ready') return;
+  if (!puzzleActive || puzzleInserted !== CDS1_KEYBOARD_KEYS.length || puzzleState !== 'ready') return;
   puzzleState = 'flash';
   flashStart = performance.now();
   enterPressedAt = performance.now();
   updatePuzzleHud();
   playSfx('unlock');
   flashBeeps(0);
-  flashTimer = window.setTimeout(() => {
-    if (kind !== 'keyboard') return;
-    puzzleState = 'online';
-    setCpuOnline();
-    updatePuzzleHud();
-    playSfx('chime');
-  }, 3000);
+}
+function finishPuzzle() {
+  if (flashTimer !== null) { clearTimeout(flashTimer); flashTimer = null; }
+  puzzleState = 'online';
+  setCpuOnline();
+  updatePuzzleHud();
+  playSfx('chime');
+  reportProgress(true);
 }
 
 type Tile = {group: T.Group; row: number; column: number; current: number; from: number; target: number; start: number; duration: number; outline: T.LineSegments | null};
@@ -439,7 +478,7 @@ function collectTiles() {
   if (flipHinge) flipHinge.rotation.y = 0;
   if (powerLight) powerLight.intensity = 0;
   if (workLight) workLight.intensity = 0;
-  document.querySelector('#flipDemo')!.textContent = 'Flip demo';
+  document.querySelector('#flipDemo')!.textContent = '翻板演示';
   document.querySelector('#flip-check')!.classList.remove('show');
   updateSelectionUI();
 }
@@ -453,7 +492,7 @@ function setAllTiles(target: number) {
   for (const tile of tiles) scheduleTile(tile, target, tile.column * .035 + tile.row * .008);
   flipOut = target > Math.PI / 2;
   clearSelection();
-  document.querySelector('#flipDemo')!.textContent = flipOut ? 'Back to front' : 'Flip demo';
+  document.querySelector('#flipDemo')!.textContent = flipOut ? '翻回正面' : '翻板演示';
 }
 function flipAll() {
   setAllTiles(flipOut ? 0 : Math.PI);
@@ -475,9 +514,9 @@ function updateSelectionUI() {
   for (const tile of tiles) if (tile.outline) tile.outline.visible = selectedTiles.has(tile);
   const count = selectedTiles.size;
   const button = document.querySelector<HTMLButtonElement>('#flipSelected')!;
-  button.textContent = `Flip selected (${count})`;
+  button.textContent = `翻转选中 (${count})`;
   button.disabled = count === 0;
-  document.querySelector('#selection-count')!.textContent = `Selected ${count} / ${tiles.length}`;
+  document.querySelector('#selection-count')!.textContent = `已选 ${count} / ${tiles.length}`;
 }
 function clearSelection() {
   selectedTiles.clear();
@@ -577,7 +616,7 @@ function resetWall() {
   }
   flipOut = false;
   clearSelection();
-  document.querySelector('#flipDemo')!.textContent = 'Flip demo';
+  document.querySelector('#flipDemo')!.textContent = '翻板演示';
   document.querySelector('#flip-check')!.classList.remove('show');
   view('flip');
 }
@@ -610,6 +649,8 @@ function audio(): AudioContext {
   return audioCtx;
 }
 function beep(freq: number, duration: number, type: OscillatorType = 'sine', gain = .06, delay = 0, slideTo?: number) {
+  gain *= missionAudioLevel;
+  if (gain <= 0) return;
   const ctx = audio(), start = ctx.currentTime + delay;
   const osc = ctx.createOscillator(), amp = ctx.createGain();
   osc.type = type;
@@ -623,6 +664,8 @@ function beep(freq: number, duration: number, type: OscillatorType = 'sine', gai
   osc.stop(start + duration + .03);
 }
 function noiseBurst(duration = .18, gain = .05, delay = 0) {
+  gain *= missionAudioLevel;
+  if (gain <= 0) return;
   const ctx = audio(), start = ctx.currentTime + delay, frames = Math.floor(ctx.sampleRate * duration);
   const buffer = ctx.createBuffer(1, frames, ctx.sampleRate), data = buffer.getChannelData(0);
   for (let i = 0; i < frames; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / frames);
@@ -634,8 +677,9 @@ function noiseBurst(duration = .18, gain = .05, delay = 0) {
   source.start(start);
 }
 function playSfx(kind: 'tick' | 'success' | 'unlock' | 'power' | 'insert' | 'chime') {
+  if (missionAudioLevel <= 0) return;
   try {
-    audio().resume();
+    void audio().resume().catch(() => {});
     if (kind === 'tick') beep(1400, .035, 'square', .022);
     if (kind === 'insert') { beep(760, .055, 'square', .028); noiseBurst(.03, .015); }
     if (kind === 'success') { beep(660, .14, 'sine', .07); beep(990, .22, 'sine', .07, .12); }
@@ -658,8 +702,14 @@ function view(mode:View='overview') {
     camera.position.set(.30, 2.22, 4.15);
     controls.target.set(.30, 1.98, -1.85);
   }else if(mode==='keys'){
-    camera.position.set(.48, 2.86, 3.85);
-    controls.target.set(.48, 2.54, -3.70);
+    if (missionMode) {
+      camera.position.set(.28, 3.45, 3.5);
+      controls.target.set(.28, 1.4, -3.1);
+      camera.position.sub(controls.target).multiplyScalar(Math.max(1, 1.48 / camera.aspect)).add(controls.target);
+    } else {
+      camera.position.set(.48, 2.86, 3.85);
+      controls.target.set(.48, 2.54, -3.70);
+    }
   }else if(mode==='corridor'){
     camera.position.set(-3.65,1.66,11.3);
     controls.target.set(-3.34,1.73,-1);
@@ -697,7 +747,7 @@ function select(next: Room) {
   corridorButton.hidden=kind!=='keyboard';
   const flipButtons = ['#flipView', '#flipDemo', '#flipSelected', '#reveal', '#resetWall'].map(id => document.querySelector<HTMLButtonElement>(id)!);
   for (const button of flipButtons) button.hidden = kind !== 'flipWall';
-  document.querySelector('#note')!.textContent = rooms[kind].note + (kind==='keyboard'?' Click Keyboard Wall to begin; you can also remove a keycap to inspect its structure. The eight gold keys spell I LOVE CDS.':kind==='flipWall'?' Click a tile to select, Shift to extend, Cmd/Ctrl to add; double-click to flip one; Space flips the selection; Verify and power on runs the whole sequence.':'');
+  document.querySelector('#note')!.textContent = rooms[kind].note + (kind==='keyboard'?' 点击「键盘谜题」开始；也可以拆下键帽查看结构。金色的是 I LOVE CDS 的 8 个谜题键。':kind==='flipWall'?' 点击选板，Shift 连选，Cmd/Ctrl 点选；双击单块翻；Space 翻转选中；「验证并开启电源」跑完整流程。':'');
   for (const button of roomButtons) {
     const selected = button.dataset.room === kind;
     button.classList.toggle('active', selected);
@@ -756,7 +806,8 @@ renderer.domElement.addEventListener('pointerup', event => {
   const cap = caps.find(item => item.group === node);
   if (cap) {
     if (kind === 'keyboard' && puzzleActive) {
-      if (cap.phrase && cap.puzzle === 'floor') insertCap(cap);
+      if (cap.enter) startFinale();
+      else if (cap.phrase && cap.puzzle === 'floor') insertCap(cap);
       return;
     }
     setCap(cap, !cap.attached);
@@ -779,7 +830,7 @@ window.addEventListener('keydown', event => {
   if (event.key === 'Enter') { event.preventDefault(); revealWall(); }
 });
 window.addEventListener('keydown', event => {
-  if (kind !== 'keyboard' || !puzzleActive) return;
+  if (kind !== 'keyboard' || !puzzleActive || event.repeat || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
   const target = event.target as HTMLElement | null;
   if (target && target.closest('input,textarea,select')) return;
   if (event.key === 'Enter') { event.preventDefault(); startFinale(); return; }
@@ -832,6 +883,18 @@ function resize() {
 new ResizeObserver(resize).observe(host);
 resize();
 select(kind);
+if (missionMode) {
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent || event.origin !== location.origin) return;
+    const message = event.data;
+    if (message?.channel !== CDS1_KEYBOARD_CHANNEL || message.type !== 'start' || puzzleActive) return;
+    const progress = parseCds1KeyboardProgress(message.progress);
+    if (!progress) return;
+    missionAudioLevel = typeof message.audioLevel === 'number' ? T.MathUtils.clamp(message.audioLevel, 0, 1) : 1;
+    startPuzzle(progress);
+  });
+  window.parent.postMessage({channel: CDS1_KEYBOARD_CHANNEL, type: 'ready'}, location.origin);
+}
 const clock = new T.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), .05);

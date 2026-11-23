@@ -63,3 +63,10 @@ body.game-shell .shell-hint {
   color: #2f5546;
   background: #e7ecdc;
 }
+
+.pause-card .pause-levels-link {
+  display: block;
+  padding: 10px 12px;
+  color: #173e31;
+  text-align: center;
+}

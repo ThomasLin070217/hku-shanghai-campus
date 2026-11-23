@@ -1,5 +1,5 @@
 {
-  "date": "2026-11-21T07:50:52.039Z",
+  "date": "2026-11-21T09:32:26.976Z",
   "results": [
     {
       "name": "walk/run/diagonal; fixed simulation at 30,60,144 render FPS",
@@ -59,8 +59,8 @@
       "detail": {
         "stairs": [
           4,
-          0.09,
-          -22.399999999999807
+          0.05,
+          -23.808333333333245
         ],
         "high": [
           11,

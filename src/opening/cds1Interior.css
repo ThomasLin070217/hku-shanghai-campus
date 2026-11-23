@@ -1,0 +1,8 @@
+body.cds1-mission { margin: 0; overflow: hidden; }
+.cds1-mission > :not(#stage) { display: none; }
+.cds1-mission #stage { height: 100dvh; min-height: 0; }
+.cds1-mission #puzzle-hud { width: min(430px, calc(100% - 24px)); top: 12px; right: 12px; }
+.cds1-mission #puzzle-confirm { margin-top: 8px; padding: 3px 10px; cursor: pointer; }
+@media (max-width: 720px) {
+  .cds1-mission #puzzle-hud { top: auto; bottom: 12px; }
+}

@@ -23,7 +23,7 @@ npm run play
 
 ## 给游戏 Agent：在线读状态和操作
 
-先启动 `npm run play`，打开 http://127.0.0.1:5184/。HTTP 服务在 127.0.0.1:8788。
+先启动 `npm run play`，在 http://127.0.0.1:5184/ 选择关卡。要直接进入带场景编号工具的开场，打开 http://127.0.0.1:5184/?experience=opening&tools=1。HTTP 服务在 127.0.0.1:8788。
 
 ```sh
 npm run agent -- capabilities

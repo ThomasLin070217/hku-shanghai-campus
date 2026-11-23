@@ -95,7 +95,7 @@ export function createNavigation(specs:BuildingSpec[],s:SiteParameters,opening=f
  const planted=landscapeLayout(specs,s);for(const bed of planted.beds)if(bed.kerb)box(bed.id,bed.x,bed.z,bed.w,bed.d,bed.y+bed.kerb,bed.y);for(const tree of planted.trees)circle(tree.id,tree.x,tree.z,.13,tree.y+tree.height*.8);
  // A012 corridor and support collisions retired by the 2026-11-20 user correction.
  const link=linkLayout(specs);
- for(const side of [-1,1]){box('side-passage-planter',link.x+side*(link.width/2+1.6),link.z,1.2,3.4,.65);for(const z of [-20,-6])circle('north-green-link-tree',side*10.5,z,.12,4.2);}
+ for(const side of [-1,1])box('side-passage-planter',link.x+side*(link.width/2+1.6),link.z,1.2,3.4,.65);
  if(opening){openingObstacles(obstacles);box('opening-stair-passage-ceiling',SP.x,SP.z,SP.width,SP.depth,4.2,SP.clearHeight);}
  const meshes=obstacles.map(o=>{const mesh=new T.Mesh(new T.BoxGeometry(o.w,o.top-o.bottom,o.d));mesh.name=o.name;mesh.position.set(o.x,(o.top+o.bottom)/2,o.z);mesh.rotation.y=o.angle;mesh.updateMatrixWorld();return mesh;});
  function support(x:number,z:number,y:number):number|null{
@@ -116,7 +116,7 @@ export function createNavigation(specs:BuildingSpec[],s:SiteParameters,opening=f
   }
   if(opening&&Math.abs(x)<SP.width/2&&Math.abs(z-SP.z)<SP.depth/2&&y<SP.clearHeight-.2)h=0;
   if(Math.abs(x)<15&&z>=-52.7&&z< -51.4)h=5.1;
-  if(Math.abs(x)<14&&z>53&&z<93)h=Math.max(h,.13);if(Math.abs(x)>2&&Math.abs(x)<13&&z> -24.5&&z<.5)h=Math.max(h,.09);
+  if(Math.abs(x)<14&&z>10&&z<94)h=Math.max(h,.13);
   if(Math.abs(x)<s.sportsWidth/2&&Math.abs(z-s.sportsZ)<s.sportsDepth/2)h=.14;
   if(Math.abs(x-SPORTS_HALL.x)<SPORTS_HALL.width/2-.09&&Math.abs(z-s.sportsZ)<SPORTS_HALL.depth/2-.09)h=Math.max(h,SPORTS_HALL.floorTop);
   if(((x>27.5&&x<78.5)||(x> -27&&x<17))&&Math.abs(z-s.sportsZ)<12.5)h=.19;
