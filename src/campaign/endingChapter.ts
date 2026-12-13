@@ -142,7 +142,7 @@ const ENDING_CSS=`
 body:has(#ending-credits) #pause-panel{display:none}
 body:has(#ending-credits) #ending-overlay{display:none}
 body:has(#ending-credits) :is(.opening-hud,.opening-hearts,.opening-mapcard,#inventory-hud,.stage-bottom,.shell-hint,.shell-chapters,.stage-top){display:none}
-#ending-credits-card{text-align:center;padding:40px 46px;max-width:min(560px,90vw)}
+#ending-credits-card{box-sizing:border-box;max-height:100dvh;overflow:auto;text-align:center;padding:40px 46px;max-width:min(560px,90vw)}
 #ending-credits-card .ending-kicker{margin:0 0 18px;font:600 11px/1.2 ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;letter-spacing:.26em;color:#74e6b4}
 #ending-credits-card h2{margin:0;font:400 clamp(40px,7vw,64px)/1.02 Georgia,"Times New Roman",serif;letter-spacing:.01em}
 #ending-credits-card .ending-subtitle{margin:10px 0 0;font:600 12px/1.2 ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;letter-spacing:.24em;color:#74e6b4;text-transform:uppercase}
@@ -156,6 +156,15 @@ body:has(#ending-credits) :is(.opening-hud,.opening-hearts,.opening-mapcard,#inv
 #ending-credits-card .ending-actions #ending-play-again:hover{color:#04120c}
 @keyframes ending-line{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @keyframes ending-blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+@media(max-width:640px){#ending-overlay .ending-screen{padding:24px 20px;min-height:46vh}#ending-credits-card{padding:28px 22px}}
+@media(max-height:540px){
+ #ending-credits-card{padding:14px 20px}
+ #ending-credits-card h2{font-size:34px}
+ #ending-credits-card .ending-kicker{margin-bottom:8px}
+ #ending-credits-card blockquote{margin:10px auto;font-size:16px;line-height:1.3}
+ #ending-credits-card .ending-label{margin-top:12px;padding-top:10px}
+ #ending-credits-card .ending-team,#ending-credits-card .ending-actions{margin-top:12px}
+}
 @media(max-width:640px){#ending-overlay .ending-screen{padding:24px 20px;min-height:46vh}#ending-credits-card{padding:28px 22px}}
 `;
 
@@ -188,10 +197,13 @@ export function createEndingChapter():Chapter{
   game.cameraLift=ENDING_CRANE_METRES*t*t*(3-2*t);
  }
 
+ function ensureStyles(){
+  if(document.getElementById(STYLE_ID))return;
+  const style=document.createElement('style');style.id=STYLE_ID;style.textContent=ENDING_CSS;document.head.append(style);
+ }
  function dom(){
   if(typeof document==='undefined')return;
-  document.getElementById(STYLE_ID)?.remove();
-  const style=document.createElement('style');style.id=STYLE_ID;style.textContent=ENDING_CSS;document.head.append(style);
+  ensureStyles();
   overlay=document.createElement('div');overlay.id='ending-overlay';
   overlay.innerHTML='<div class="ending-mac"><div class="ending-screen"><div class="ending-camera"></div><p class="ending-head"><span>BOOT SEQUENCE</span><span>B04 · CDS-1</span></p><ul class="ending-lines"></ul></div><div class="ending-base"></div><div class="ending-notch"></div></div><p class="ending-barrier" aria-live="polite"></p>';
   lines=overlay.querySelector('.ending-lines');
@@ -234,6 +246,7 @@ export function createEndingChapter():Chapter{
   if(creditsStarted)return;
   creditsStarted=true;
   if(typeof document!=='undefined'&&!credits){
+   ensureStyles();
    credits=document.createElement('div');credits.id='ending-credits';credits.innerHTML=creditsMarkup();
    document.body.append(credits);
    requestAnimationFrame(()=>credits?.classList.add('show'));
