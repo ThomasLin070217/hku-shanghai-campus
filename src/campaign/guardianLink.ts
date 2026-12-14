@@ -25,12 +25,24 @@ export function traceCircuit(tiles:readonly number[]){
  return {live,connected:live.has(5)&&!!(tiles[5]&E)};
 }
 
+// Offline, deliberately finite intent compiler. No source string is stored or run.
+// The ability only handles a matching observed pose; it cannot touch relay progress.
+export type ResponseCue='swipeWarn'|'pulseWarn';
+export function compileRefrain(words:string):ResponseCue|null{
+ const s=words.trim().toLowerCase().replace(/[.,!?，。！？]/g,'').replace(/\s+/g,' ');
+ if(/^(settle the sweep|calm the sweep|play music on sweep|横扫时播放音乐|安抚横扫)$/.test(s))return 'swipeWarn';
+ if(/^(calm the pulse|settle the pulse|play music on pulse|震地时播放音乐|安抚震地)$/.test(s))return 'pulseWarn';
+ return null;
+}
+
 // A field repair belongs to this run's MacBook, just like the B4 keycaps.
 // Keep the original milestone key readable by older builds. Store an unfinished
 // board separately; charge timing and held input never survive a reload.
 export function createGuardianLink(deviceId:string){
  const key='hku.lawn.relays.v1.'+deviceId;
  let progress=0;
+ const heard=new Set<ResponseCue>();
+ let refrain:ResponseCue|null=null;
  try{
   const value=Number(localStorage.getItem(key));
   if(deviceId&&Number.isInteger(value)&&value>=0&&value<=4)progress=value;
@@ -62,6 +74,14 @@ export function createGuardianLink(deviceId:string){
   }catch{/* session only */}
  }
  return {
+  hear(cue:ResponseCue){heard.add(cue);},
+  heard(cue:ResponseCue){return heard.has(cue);},
+  compile(words:string){
+   const cue=compileRefrain(words);
+   if(!cue||!heard.has(cue))return false;
+   refrain=cue;return true;
+  },
+  get refrain(){return refrain;},
   get count(){return Math.floor(progress/2);},
   get armed(){return progress%2===1;},
   get relay(){return RELAYS[Math.floor(progress/2)]??null;},

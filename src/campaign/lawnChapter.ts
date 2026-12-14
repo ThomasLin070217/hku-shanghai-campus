@@ -110,19 +110,32 @@ export function createLawnChapter():Chapter{
  }
  function fieldHint(){
   const s=combat!.state,p=game().body.position,relay=link!.relay;
+  if(s.phase==='calmed')return 'Listening… · '+Math.ceil(s.remaining)+' s to reposition';
+  if(s.phase==='swipeWarn'||s.phase==='pulseWarn'){
+   if(link!.refrain===s.phase&&combat!.calmCooldown<=0)return 'Q   /   Play your chime now';
+   return s.phase==='swipeWarn'?'Sweep · Step behind the amber fan':'Pulse · Clear the violet circle';
+  }
   if(s.target==='signal')return 'Signal locked · L001 redirected';
   if(link!.count===2&&canSubmit(s)){
    if(distanceToNode(p)>SUBMIT_RADIUS)return 'Run to the green power ring · '+Math.ceil(s.remaining)+' s';
    return s.submit?'Disconnecting · '+Math.round(s.submit*100)+'%':'Hold F to release the east door';
   }
-  if(s.phase==='charge')return 'Step out of the red lane';
+  if(s.phase==='charge'||s.phase==='chargeWarn'&&relay&&!link!.armed)return 'Charge · Sidestep the red lane';
+  if(s.phase==='swipeRecover'||s.phase==='pulseRecover')return 'C   /   Teach your MacBook the pattern';
   if(relay&&!link!.armed)return 'C   /   Route the '+relay.name.toLowerCase()+' beacon on your MacBook';
   if(s.phase==='chargeWarn')return relay?'Q   /   Redirect to '+relay.name+' now':'Q   /   Reopen the shutdown window';
   if(atMaintenance(p))return 'Leave the shelter · Approach L001';
   if(s.phase==='alert'||s.phase==='chase')return 'Wait for the red lane, then press Q';
   return 'Draw L001 toward the power ring';
  }
+ let note=0,noteDelay=0;
  function interrupt(){
+  const phase=combat!.state.phase;
+  if((phase==='swipeWarn'||phase==='pulseWarn')&&link!.refrain===phase){
+   if(!combat!.calm()){ctx!.notify('Chime recharging · '+Math.ceil(combat!.calmCooldown)+' s');return false;}
+   note=3;noteDelay=0;
+   return true;
+  }
   const relay=link!.relay;
   if(relay){
    if(!link!.armed||!combat!.redirect(relay,link!.count===1)){ctx!.notify(fieldHint());return false;}
@@ -144,7 +157,7 @@ export function createLawnChapter():Chapter{
    ctx=c;
    // A run already past the lawn (resume or checkpoint) keeps the guardian shut down.
    const done=stageIndex(c.stage())>stageIndex('lawn')||hasCorePowerCut(c.deviceId());
-   combat=createCombat(done?1:0);finished=done;started=done;
+   combat=createCombat(done?1:0,true);finished=done;started=done;
    // The opening campus model always carries L001 (check:campaign-lawn); a bare root or an explorer
    // without navigation (host and sports checks) runs the rules only.
    if(c.root().getObjectByName(NOV13.lion.id)&&c.explorer.world){visuals=createBossScene(c.root(),c.explorer.world,c.scene);visuals.render(combat.state,0);}
@@ -181,7 +194,15 @@ export function createLawnChapter():Chapter{
      lionSound('boss_damage');
      if(link!.hit())ctx.notify(link!.count===1?'West feed down. Press C to connect the east beacon.':'Both feeds down. Release the lock at the green ring.');
     }
-    if(phase!==combat.state.phase&&combat.state.phase==='chargeWarn')lionSound('boss_attack_windup');
+    const after=combat.state.phase;
+    if(phase!==after){
+     if(after==='swipeWarn'||after==='pulseWarn')link!.hear(after);
+     if(after==='chargeWarn'||after==='swipeWarn'||after==='pulseWarn')lionSound('boss_attack_windup');
+    }
+    if(note>0){
+     noteDelay-=dt;
+     if(noteDelay<=0){lionSound('guardian_chime_'+note);note--;noteDelay+=.21;}
+    }
     const moved=Math.hypot(combat.state.lion.x-x,combat.state.lion.z-z);
     if(moved<2)stride+=moved;
     if(stride>=2.65){stride%=2.65;lionSound('boss_footstep');}
@@ -228,7 +249,7 @@ export function createLawnChapter():Chapter{
    events?.abort();events=null;
    if(bed)ctx?.stopMusic?.();bed="";
    releaseCamera();prompt?.dispose();prompt=null;
-   relays?.dispose();relays=null;link=null;clock=0;
+   relays?.dispose();relays=null;link=null;clock=note=noteDelay=0;
    visuals?.dispose();visuals=null;
    ctx=null;combat=null;holding=false;started=false;finished=false;localHearts=OPENING_MAX_HEARTS;
   },

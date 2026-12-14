@@ -24,7 +24,7 @@ export type LionBoneName =
 
 export type LionClipName =
   | 'seated' | 'awaken' | 'idle' | 'walk' | 'run'
-  | 'chargeWarn' | 'charge' | 'swipeWarn' | 'stunned' | 'shutdown';
+  | 'chargeWarn' | 'charge' | 'swipeWarn' | 'pulseWarn' | 'stunned' | 'shutdown';
 
 export const LION_BONE_NAMES: readonly LionBoneName[] = [
   'root', 'hips', 'spine', 'chest', 'neck', 'head',
@@ -35,7 +35,7 @@ export const LION_BONE_NAMES: readonly LionBoneName[] = [
 
 export const LION_CLIP_NAMES: readonly LionClipName[] = [
   'seated', 'awaken', 'idle', 'walk', 'run',
-  'chargeWarn', 'charge', 'swipeWarn', 'stunned', 'shutdown',
+  'chargeWarn', 'charge', 'swipeWarn', 'pulseWarn', 'stunned', 'shutdown',
 ];
 
 /** One-shot clips are clamped; everything else loops. */
@@ -436,7 +436,15 @@ function buildClips(): Record<LionClipName, T.AnimationClip> {
   clips.run = sampledClip('run', RUN_SECONDS, 48, runPose);
   clips.chargeWarn = sampledClip('chargeWarn', 1, 24, chargeWarnPose);
   clips.charge = sampledClip('charge', .82, 24, chargePose);
-  clips.swipeWarn = sampledClip('swipeWarn', 1.05, 24, swipeWarnPose);
+  clips.swipeWarn = sampledClip('swipeWarn', 1.4, 24, swipeWarnPose);
+  clips.pulseWarn = sampledClip('pulseWarn', 1.95, 36, t=>{
+    const lift=Math.sin(Math.PI*Math.min(t*1.04,1))**.45;
+    return mergePose(STAND,{bones:{
+      chest:[-.18*lift,0,0],head:[-.21*lift,0,0],
+      upperArmL:[.90*lift,0,-.54*lift],upperArmR:[.90*lift,0,.54*lift],
+      foreArmL:[-.42*lift,0,0],foreArmR:[-.42*lift,0,0],
+    }});
+  });
   clips.stunned = sampledClip('stunned', 1.2, 24, stunnedPose);
   // Two-stage stand. Stage 1 (.0–.35 s) lifts the hips to standing height with the legs still at
   // identity, so both paws leave the ground immediately and can never be pushed through it.
@@ -709,7 +717,8 @@ export function createLionRig(body: T.Object3D): LionRig {
     switch (state.phase) {
       case 'awakening': return 'awaken';
       case 'complete': return 'shutdown';
-      case 'stunned': return 'stunned';
+      case 'pulseWarn': return 'pulseWarn';
+      case 'calmed': case 'stunned': return 'stunned';
       case 'chargeWarn': return 'chargeWarn';
       case 'charge': return 'charge';
       case 'swipeWarn': return 'swipeWarn';

@@ -169,6 +169,11 @@ await group('Q while typing in a HUD text field does not interrupt the charge',(
   assert.equal(consoleLink.count,1);
   for(const i of [2,3,4,5,5,6,6])consoleLink.turn(i);
   assert.ok(consoleLink.send());
+  for(let i=0;i<30/dt&&lawn.state().phase!=='swipeWarn';i++)idle(1);
+  assert.equal(lawn.state().phase,'swipeWarn');
+  assert.ok(consoleLink.compile('Settle the sweep'));
+  assert.equal(q(new FakeElement(false)),true);
+  assert.equal(lawn.state().phase,'calmed');
   for(let i=0;i<30/dt&&lawn.state().phase!=='chargeWarn';i++)idle(1);
   assert.equal(lawn.state().phase,'chargeWarn');
   assert.equal(q(new FakeElement(false)),true);

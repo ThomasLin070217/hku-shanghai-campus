@@ -18,6 +18,7 @@ function group(name:string,fn:()=>void):void{
 group('guidance follows the next corner and finds the path again after a detour',()=>{
  const route=[[0,0],[0,-20],[20,-20]];
  assert.deepEqual(nextWaypoint(route,0,-8),[0,-20]);
+ assert.deepEqual(nextWaypoint([[1,87],[24,87],[24,-106]],-2,82),[1,87],'leave the ring via shelter before going east');
  assert.deepEqual(nextWaypoint(route,0,-19),[20,-20]);
  assert.deepEqual(nextWaypoint(route,10,-9),[0,-9]);
  assert.deepEqual(nextWaypoint(route,18,-20),[20,-20]);

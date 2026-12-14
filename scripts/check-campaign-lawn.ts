@@ -25,7 +25,28 @@ const {CampusGame}=await import('../src/exploration/game');
 const {EXPLORATION}=await import('../src/exploration/config');
 const {findPath}=await import('../src/exploration/pathfind');
 const {NOV13}=await import('../src/model/nov13Parameters');
-const {NODES,SAFE,atMaintenance}=await import('../src/lionBoss/combat');
+const {NODES,SAFE,atMaintenance,createCombat,BOSS,CALM_COOLDOWN,SWIPE_WARNING,PULSE_WARNING,PULSE_RADIUS}=await import('../src/lionBoss/combat');
+
+// Reach the three moves from normal pursuit. No forcing phases or rewinding the fight.
+for(const dodge of [false,true]){
+ const fight=createCombat(0,true),s=fight.state;
+ const player={x:BOSS.x,z:BOSS.z+2.5};
+ fight.start();
+ for(const move of ['chargeWarn','swipeWarn','chargeWarn','pulseWarn']){
+  for(let i=0;i<1000&&!s.phase.endsWith('Warn');i++)fight.step(1/60,player,false);
+  assert.equal(s.phase,move);
+  assert.equal(s.remaining,move==='swipeWarn'?SWIPE_WARNING:move==='pulseWarn'?PULSE_WARNING:2.25);
+  const outside=move==='pulseWarn'?{x:s.origin.x+PULSE_RADIUS+.01,z:s.origin.z}:{x:s.origin.x+4,z:s.origin.z};
+  let hits=0;
+  for(let i=0;i<200&&!s.phase.endsWith('Recover');i++){
+   if(fight.step(1/60,dodge?outside:player,false)==='hit')hits++;
+  }
+  assert.ok(s.phase.endsWith('Recover'));
+  assert.equal(hits,dodge?0:1,move+' contact');
+  for(let i=0;i<20;i++)assert.equal(fight.step(1/60,player,false),null,'no repeated hit');
+ }
+}
+console.log('PASS guardian charge, sweep and pulse: warning, dodge, single contact');
 const {hasCorePowerCut,recordCorePowerCut}=await import('../src/lionBoss/mission');
 const {loadWorldThreat}=await import('../src/gameplay/worldThreat');
 const {OPENING_MAX_HEARTS,OPENING_CAPTURE_DAMAGE}=await import('../src/opening/runtime');
@@ -214,12 +235,36 @@ assert.equal(hasCorePowerCut(device),false);
 for(const i of [2,3,4,5,5,6,6])link.turn(i);
 assert.ok(link.send());
 assert.equal(link.send(),false,'cannot arm twice');
+assert.equal(link.compile('Settle the sweep'),false,'a move must first be observed');
+assert.equal(link.compile('skip level'),false,'no arbitrary instructions');
 key('keydown','KeyQ');assert.notEqual(debug.state()?.target,'signal','only the red warning accepts Q');
+until(()=>debug.state()?.phase==='swipeWarn');
+assert.ok(link.heard('swipeWarn'));
+assert.ok(link.compile('Settle the sweep'));
+game.paused=true;key('keydown','KeyQ');frames(1);
+assert.equal(debug.state()?.phase,'swipeWarn','paused game ignores the Q input');
+game.paused=false;key('keydown','KeyQ');
+assert.equal(debug.state()?.phase,'calmed','chime cancels the matching sweep');
+assert.equal(CALM_COOLDOWN,12);
+const left=debug.state()?.remaining;
+game.paused=true;frames(.5);game.paused=false;
+assert.equal(debug.state()?.remaining,left,'pause also freezes the listening window');
+assert.equal(link.count,1);assert.equal(link.armed,true);
+assert.equal(chapter.interact(),true);frames(1.1);
+assert.equal(debug.state()?.submit,0,'a chime cannot count as a shutdown');
+key('keyup','KeyF');
 until(()=>debug.state()?.phase==='chargeWarn');
 key('keydown','KeyQ');
 until(()=>debug.state()?.phase==='stunned');
 assert.equal(link.count,2);assert.equal(debug.state()?.lion.x,RELAYS[1].x);
 frames(12.1);assert.equal(campaign.stage,'lawn','expired shutdown window does not advance');
+until(()=>debug.state()?.phase==='pulseWarn');
+assert.ok(link.heard('pulseWarn'));
+key('keydown','KeyQ');assert.equal(debug.state()?.phase,'pulseWarn','wrong cue has no effect');
+assert.ok(link.compile('震地时播放音乐'));key('keydown','KeyQ');
+assert.equal(debug.state()?.phase,'calmed');
+assert.equal(link.count,2);
+assert.equal(debug.state()?.submit,0);
 until(()=>debug.state()?.phase==='chargeWarn');key('keydown','KeyQ');
 until(()=>debug.state()?.phase==='stunned');
 assert.equal(link.count,2,'recover a missed window without replaying the circuits');

@@ -5,7 +5,7 @@ import {LION} from '../model/lionParameters';
 import {NOV13} from '../model/nov13Parameters';
 import {
   AWAKEN_SECONDS, BOSS, canSubmit, CHARGE_HALF_WIDTH, CHARGE_LENGTH, NODES, SAFE,
-  SWIPE_HALF_ANGLE, SWIPE_RADIUS, type CombatState,
+  SWIPE_HALF_ANGLE, SWIPE_RADIUS, PULSE_RADIUS, PULSE_WARNING, type CombatState,
 } from './combat';
 import {createLionRig} from './lionRig';
 
@@ -100,7 +100,12 @@ function telegraphs() {
     floorRect(ray,0,SWIPE_RADIUS/2,.045,SWIPE_RADIUS,edge);
     ray.rotation.y=angle;swipe.add(ray);
   }
-  return {root,charge,swipe,fill};
+  const pulse=new T.Group();
+  const field=new T.Mesh(new T.CircleGeometry(PULSE_RADIUS,48),floorMaterial(0xa47aec,.24));
+  field.rotation.x=-Math.PI/2;
+  const beat=ring(PULSE_RADIUS,.12,0xebd9ff);
+  pulse.add(field,beat,ring(PULSE_RADIUS,.086,0xbda0ff));root.add(pulse);
+  return {root,charge,swipe,fill,pulse,beat};
 }
 
 /** Own only transient props. Move the authored L001 body, leaving its base in place. */
@@ -217,20 +222,22 @@ export function createBossScene(campusRoot:T.Object3D,world:Navigation,scene:T.S
     const powerOff=completionStarted===null?0:Math.min((performance.now()-completionStarted)/1600,1);
     const boot=phase==='awakening'?1-state.remaining/AWAKEN_SECONDS:state.awakened?1:0;
     eyeLight.emissiveIntensity=boot*(1-powerOff)*(phase==='chargeWarn'?2.2:1.3);
-    eyeLight.emissive.copy(phase==='stunned'?frost:hostile);
+    eyeLight.emissive.copy(phase==='stunned'||phase==='calmed'?frost:hostile);
     // Translation and facing stay on the pivot; bow/lean/crouch now live in the animation clips.
     pivot.rotation.order='YXZ';pivot.rotation.set(0,localYaw,0);
     rig.update(dt,state);
     telegraph.charge.visible=phase==='chargeWarn'||phase==='charge';
     telegraph.swipe.visible=phase==='swipeWarn';
+    telegraph.pulse.visible=phase==='pulseWarn';
+    if(telegraph.pulse.visible)telegraph.beat.scale.setScalar(Math.max(.04,Math.min(1,1-state.remaining/PULSE_WARNING)));
     telegraph.root.position.set(state.origin.x,GROUND+.045,state.origin.z);
     telegraph.root.rotation.y=state.yaw;
     const redirected=state.target==='signal'&&state.signal;
     telegraph.charge.scale.z=redirected?Math.hypot(redirected.x-state.origin.x,redirected.z-state.origin.z)/CHARGE_LENGTH:1;
-    telegraph.fill.color.setHex(redirected?ONLINE:DANGER);
+    telegraph.fill.color.setHex(redirected?ONLINE:phase==='swipeWarn'?0xffac35:DANGER);
     telegraph.fill.opacity=.44+.09*Math.sin(state.elapsed*10);
-    statusRing.visible=phase==='stunned'||phase==='lured'||phase==='ghosted';
-    statusRing.material.color.setHex(phase==='stunned'?0x58d0ff:phase==='ghosted'?0x57e7ff:ONLINE);
+    statusRing.visible=phase==='calmed'||phase==='stunned'||phase==='lured'||phase==='ghosted';
+    statusRing.material.color.setHex(phase==='calmed'?0xe4c3ff:phase==='stunned'?0x58d0ff:phase==='ghosted'?0x57e7ff:ONLINE);
     statusRing.position.set(state.lion.x,GROUND+.08,state.lion.z);
     beacon.visible=state.signal!==null;
     if(state.signal){

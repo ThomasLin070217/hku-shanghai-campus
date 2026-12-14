@@ -170,7 +170,11 @@ if(openingMode){
   openPanel:id=>{dragControls=document.pointerLockElement!==viewer.renderer.domElement;explorer.openPanel(id==='computer'||id==='settings'?id:'door');},
   closePanel:()=>explorer.closePanel(),resume:()=>dragControls?explorer.enterCompat():explorer.enter(),
   onRelease:()=>experience.audio.story?.ending(),
-  sound:(id,[x,y,z])=>experience.audio.story?.cue(id,{x,y,z}),
+  sound:(id,[x,y,z])=>{
+   if(id==='guardian_chime_3'||id==='guardian_chime_2'||id==='guardian_chime_1'){
+    experience.audio.beep(id.endsWith('3')?659.26:id.endsWith('2')?493.88:392,.78,.12,'sine');
+   }else experience.audio.story?.cue(id,{x,y,z});
+  },
   card:showChapterCard,hearts:(experience as {hearts?:HeartsChannel}).hearts,
   // Loop cues take over the story bus's bed, so the campaign never stacks two musics.
   // One-shots (a victory stinger) ride the shared music bus, which survives the ending's

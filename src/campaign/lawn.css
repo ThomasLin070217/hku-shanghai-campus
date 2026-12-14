@@ -24,3 +24,9 @@ body[data-guardian=field] :is(.opening-prompt,.story-guide,.stage-bottom,.openin
  .lawn-feed[data-mode=field]{top:auto;bottom:16%;width:94%}
  .lawn-feed[data-mode=intro]{background:linear-gradient(0deg,#011616,transparent 64%)}
 }
+
+.lawn-feed[data-move=swipeWarn].warning{background:#412709ec}
+.lawn-feed[data-move=pulseWarn].warning{background:#332353ee}
+.lawn-feed[data-move=pulseWarn].warning :is(small,strong){color:#f1deff}
+.lawn-feed[data-move=pulseWarn].warning i{background:#e1bfff}
+.lawn-feed[data-move=calmed]{background:#252342ed}

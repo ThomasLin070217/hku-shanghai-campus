@@ -160,10 +160,10 @@ export class CampusAudio {
   * player's effects volume and mute apply — the private `AudioContext` it replaces played
   * straight to `destination` and ignored both (S-31).
   */
- beep(hz:number,duration=.13,gain=.05){
+ beep(hz:number,duration=.13,gain=.05,voice:OscillatorType='square'){
   const c=this.context;if(!c||this.disposed||c.state!=='running')return;
   const t=c.currentTime,osc=c.createOscillator(),level=c.createGain();
-  osc.type='square';osc.frequency.value=hz;
+  osc.type=voice;osc.frequency.value=hz;
   level.gain.setValueAtTime(.0001,t);
   level.gain.exponentialRampToValueAtTime(Math.max(.0002,gain),t+.012);
   level.gain.exponentialRampToValueAtTime(.0001,t+duration);

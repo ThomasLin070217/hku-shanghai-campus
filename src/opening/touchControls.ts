@@ -281,11 +281,11 @@ export function createTouchControls(explorer: TouchExplorer): TouchControls | nu
   function syncFocus(): void {
     const focused = document.body.hasAttribute('data-campaign-focus');
     const guardian=document.body.dataset.guardian==='field';
-    buttons.jump.textContent=guardian?'REDIRECT':'JUMP';
+    buttons.jump.textContent=guardian?(document.body.hasAttribute('data-chime')?'CHIME':'REDIRECT'):'JUMP';
     interact.textContent = guardian&&!focused?'HOLD':focused ? 'BACK' : 'USE';
   }
   const focusObserver = new MutationObserver(syncFocus);
-  focusObserver.observe(document.body, {attributes: true, attributeFilter: ['data-campaign-focus','data-guardian']});
+  focusObserver.observe(document.body, {attributes: true, attributeFilter: ['data-campaign-focus','data-guardian','data-chime']});
   syncFocus();
 
   // ------------------------------------------------------- Portrait rotate.

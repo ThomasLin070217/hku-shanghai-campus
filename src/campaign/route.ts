@@ -18,6 +18,9 @@ export function nextWaypoint(route:Route,x:number,z:number){
   const u=ax+t*dx,v=az+t*dz,d=(x-u)**2+(z-v)**2;
   if(d<=best){best=d;index=i;px=u;pz=v;}
  }
+ // Do not cut the first corner when starting behind the path. In particular,
+ // the power ring to east-door diagonal clips a tree just south of the lawn.
+ if(index===1&&best>4&&px===route[0][0]&&pz===route[0][1])return route[0];
  if(best>36&&route.length>1)return [px,pz];
  while(index<route.length-1&&Math.hypot(route[index][0]-x,route[index][1]-z)<2)index++;
  return route[index];

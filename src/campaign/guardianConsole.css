@@ -25,3 +25,15 @@
  .guardian-copy{flex:none}.guardian-copy h2{margin:4px 0}.guardian-copy p{margin:6px 0}
  .guardian-board div{width:clamp(144px,23vh,220px)}
 }
+
+.guardian-console{background:radial-gradient(ellipse at 25% 52%,#233746,#0c131d 76%)}
+.guardian-console .guardian-studio,.guardian-console .guardian-again,.refrain-choices button{background:#263b4b;color:#fff2dc}
+.guardian-console .refrain-editor{max-width:380px;flex-basis:370px}
+.refrain-choices{display:flex;gap:6px;margin-bottom:9px}
+.refrain-choices button:disabled{opacity:.66}
+.guardian-console .refrain-editor label{display:block;color:#ffd794;font:600 12px/1.4 monospace}
+.guardian-console .refrain-editor input{display:block;width:100%;box-sizing:border-box;background:#0b131e;color:#fff;border:1px solid #9fb3cc6e;padding:9px;margin:4px 0 8px;font:15px/1.3 monospace}
+.refrain-editor output{display:block;min-height:2.55em;font:13px/1.28 monospace;color:#a4eedb}
+.guardian-console .guardian-compile{background:#ffca79;color:#151e28}
+.guardian-console .guardian-compile:disabled{opacity:.55}
+@media(max-width:620px){.guardian-console .refrain-editor{flex:0 0 auto;width:100%}}

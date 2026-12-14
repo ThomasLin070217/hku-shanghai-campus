@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {LION} from '../model/lionParameters';
-import {BOSS,CHARGE_WARNING,type CombatState} from '../lionBoss/combat';
+import {BOSS,CHARGE_WARNING,SWIPE_WARNING,PULSE_WARNING,type CombatState} from '../lionBoss/combat';
 import {RELAYS,type GuardianLink} from './guardianLink';
 
 export const INTRO_SECONDS=13;
@@ -8,7 +8,7 @@ export const WAKE_AT=4;
 const shots=[
  {at:0,tag:'SOUTH LAWN    /    L001',title:'The Lawn Guardian',line:'L001 used to guide us out during fire drills.'},
  {at:WAKE_AT,tag:'COORDINATOR    /    SPORTS HALL',title:'100 students inside',line:'Now it’s keeping the east door locked. Both power feeds run through the lion.'},
- {at:8,tag:'B4    /    MACBOOK LINK',title:'Turn its charge against the lock',line:'C opens Guardian Link on your MacBook. Arm a beacon, then press Q on the red warning. Repeat for the other feed.'},
+ {at:8,tag:'B4    /    MACBOOK LINK',title:'Turn its charge against the lock',line:'C opens Guardian Link. Arm both beacons in turn. Press Q on a red lane. Record a fan or circle to code a chime.'},
 ];
 const ease=(v:number)=>v*v*(3-2*v);
 export function directLawn(camera:T.PerspectiveCamera,t:number){
@@ -77,7 +77,7 @@ export function lawnOverlay(){
   if(el.dataset.mode===value)return;
   el.hidden=!value;el.dataset.mode=value;
   if(value)document.body.dataset.guardian=value;
-  else delete document.body.dataset.guardian;
+  else {delete document.body.dataset.guardian;document.body.removeAttribute('data-chime');}
  }
  return {
   hide:()=>mode(''),
@@ -89,11 +89,14 @@ export function lawnOverlay(){
   },
   field(link:GuardianLink,s:CombatState,line:string){
    mode('field');
-   const warn=s.phase==='chargeWarn'&&s.target==='player',open=link.count===2&&s.phase==='stunned';
+   const warn=(s.phase==='chargeWarn'||s.phase==='pulseWarn'||s.phase==='swipeWarn')&&s.target==='player',open=link.count===2&&s.phase==='stunned';
    el.classList.toggle('warning',warn);
    set(label,`L001   /   WEST ${link.count?'OFF':'ON'}   ·   EAST ${link.count===2?'OFF':'ON'}`);
    set(heading,line);
-   const value=warn?s.remaining/CHARGE_WARNING:open?(s.submit||s.remaining/12):link.count/2;
+   if(el.dataset.move!==s.phase)el.dataset.move=s.phase;
+   document.body.toggleAttribute('data-chime',s.phase===link.refrain);
+   const duration=s.phase==='pulseWarn'?PULSE_WARNING:s.phase==='swipeWarn'?SWIPE_WARNING:CHARGE_WARNING;
+   const value=warn?s.remaining/duration:open?(s.submit||s.remaining/12):link.count/2;
    bar.style.transform='scaleX('+Math.min(1,value)+')';
   },
   dispose(){mode('');el.remove();},
