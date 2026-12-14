@@ -1,3 +1,4 @@
+import {projectGround} from '../model/groundFinishes';
 import * as T from 'three';
 /** Original deterministic 16×16 pixel tiles. No remote assets or screen filter. */
 export function pixelTile(kind:string){
@@ -57,7 +58,7 @@ export function voxelizeMaterials(root:T.Object3D){
  const maps=new Map<string,T.DataTexture>(),done=new Set<T.Material>();
  const walk=(o:T.Object3D)=>{
   if(o.userData.noVoxelTile){grainSubtree(o,done);return;}
-  if(o instanceof T.Mesh)textureMesh(o,maps,done);
+  if(o instanceof T.Mesh&&!projectGround(o))textureMesh(o,maps,done);
   for(const child of o.children)walk(child);
  };
  walk(root);

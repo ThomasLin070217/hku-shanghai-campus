@@ -5,9 +5,9 @@ Run against a dev/review server (the checkpoints need `window.__CAMPUS`):
 
 Asserts, at 960 x 540:
 - the objective card, hearts, minimap, hotbar, chapter card, lock panel, rescue
-  banner, credits and the chapter menu use the opening body font (Inter first)
+  banner and credits use the opening body font (Inter first)
   and the opening paper colour;
-- display headings use Georgia;
+- the chapter menu uses a scalable wordmark, four scenes and a checkpoint selector;
 - accent text is the opening green (#74e6b4) or gold (#ffb648);
 - no visible overlay element still starts with Segoe UI or system-ui;
 - the objective card is compact (<= 22% of the viewport height);
@@ -878,24 +878,22 @@ def handoff_checks(page):
 def menu_checks(page):
     page.goto(ORIGIN + '?experience=levels', wait_until='load')
     page.wait_for_timeout(700)
-    body = style(page, 'body')
-    assert_body_font('menu', 'page', body)
-    check('menu: page uses the opening ink', bool(body) and body['color'] == INK, body and body['color'])
-    check('menu: page background is the opening paper',
-          bool(body) and (is_paper(body['bg'], body['image']) or is_paper('', body['image'])),
-          body and (body['bg'] + ' / ' + body['image'][:90]))
-    h1 = style(page, '.levels h1')
-    check('menu: display heading uses Georgia', bool(h1) and first_family(h1['font']) == 'georgia', h1 and h1['font'])
-    link = style(page, '.levels-list a b')
-    assert_body_font('menu', 'chapter link', link)
-    reset = style(page, '.levels-reset button')
-    assert_body_font('menu', 'reset button', reset)
-    accent = style(page, '.levels-heading span:last-child')
-    gold = style(page, '.levels-list small')
-    check('menu: accent text is the opening green or gold',
-          (bool(accent) and accent['color'] == GREEN) or (bool(gold) and gold['color'] == GOLD),
-          accent and accent['color'])
-    assert_surfaces_fonts(page, 'menu', root='.levels')
+    check('menu: HKU and CDS signature and pixel crest',
+          visible(page, '.campus-signature canvas') and
+          'CDS' in page.locator('.campus-signature').inner_text())
+    title = page.locator('#levels-title svg').bounding_box()
+    check('menu: full wordmark stays inside the viewport',
+          title and title['x'] >= 0 and title['x'] + title['width'] <= page.viewport_size['width']
+          and page.locator('#levels-title').get_attribute('aria-label') == 'BARRIER 2030', title)
+    check('menu: four chapter scenes with one current chapter',
+          page.locator('.chapter img').count() == 4 and page.locator('.chapter[aria-current]').count() == 1)
+    check('menu: story action is gold',
+          style(page, '.story-start')['bg'] == 'rgb(243, 199, 109)')
+    page.locator('button.chapter').click()
+    check('menu: all five checkpoints including the wall are reachable',
+          page.locator('dialog[open] .levels-checkpoint').count() == 5 and
+          visible(page, 'dialog a[href*="checkpoint=b4-inside"]'))
+    page.locator('dialog button').click()
     assert_no_stale_copy(page, 'menu')
     shot(page, 'check-menu.png')
 

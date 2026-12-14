@@ -2,7 +2,7 @@ import * as T from 'three';
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js';
 import {campusFont} from './fonts';
 import type {BuildingSpec,SiteParameters} from './campusParameters';
-import {COLUMN_X} from './scaleCalibration';
+import {COLUMN_X,cds1Z} from './scaleCalibration';
 /** U08 00:21–00:27: user estimates H width 30–40cm; NOT a survey. */
 export const LAWN_SIGN={hWidth:.4,x:0,z:91,bottom:.13,depth:.08,source:'U08 IMG_4349.MOV 00:09–00:27; estimated H width 0.30–0.40m'};
 const h=new TextGeometry('H',{font:campusFont,size:1,depth:.06,curveSegments:1});h.computeBoundingBox();
@@ -10,7 +10,7 @@ export const LAWN_FONT_SIZE=LAWN_SIGN.hWidth/(h.boundingBox!.max.x-h.boundingBox
 export function lawnLetterGeometry(){const g=new TextGeometry('HKU',{font:campusFont,size:LAWN_FONT_SIZE,depth:LAWN_SIGN.depth,curveSegments:1});g.computeBoundingBox();const b=g.boundingBox!;g.translate(-(b.min.x+b.max.x)/2,-b.min.y,0);return g;}
 const sample=lawnLetterGeometry();sample.computeBoundingBox();export const LAWN_SIZE=sample.boundingBox!.getSize(new T.Vector3());sample.dispose();
 /** U07 00:57–01:12 places the oculus between the west pair, off the roadside. Position within gap remains estimated. */
-export const OCULUS={x:-COLUMN_X,z:35,source:'U07 IMG_4348.MOV 00:57–01:12; between west pair, not over the roadside'};
+export const OCULUS={x:-COLUMN_X,z:cds1Z(14.5),source:'U07 IMG_4348.MOV 00:57–01:12; between west pair, not over the roadside'};
 
 export function oculusDeck(specs:BuildingSpec[]){const n=specs.find(b=>b.id==='B01')!,s=specs.find(b=>b.id==='B02')!;return{width:15,north:n.z+n.depth/2,south:s.z-s.depth/2,holeRadius:3.12};}
 export function oculusDeckGeometry(specs:BuildingSpec[],height:number){const d=oculusDeck(specs),shape=new T.Shape();shape.moveTo(-d.width/2,-(d.north-OCULUS.z));shape.lineTo(d.width/2,-(d.north-OCULUS.z));shape.lineTo(d.width/2,-(d.south-OCULUS.z));shape.lineTo(-d.width/2,-(d.south-OCULUS.z));shape.closePath();const hole=new T.Path();hole.absarc(0,0,d.holeRadius,0,Math.PI*2,true);shape.holes.push(hole);const g=new T.ExtrudeGeometry(shape,{depth:.4,bevelEnabled:false,curveSegments:24});g.rotateX(-Math.PI/2);g.translate(0,height-.2,0);return g;}
@@ -33,6 +33,6 @@ export function addVideoFollowup(env:T.Group,s:SiteParameters){
   for(let n=0;n<count;n++){const offset=(n+.5)/count-.5,w=along?b.w/count:b.w,d=along?b.d:b.d/count;
    for(const [factor,height,y]of [[1,.35,.22],[.8,.23,.50]]){const o=box('Perimeter_hedge_block',w*factor,height,d*factor,b.x+(along?offset*b.w:0),y,b.z+(along?0:offset*b.d),leaf);bed.attach(o);}}
  }
- for(const x of [-.65,0,.65]){box('Lawn_uplight_housing',.12,.12,.15,x,.19,LAWN_SIGN.z+.85,housing);const o=box('Lawn_uplight_lens',.09,.025,.10,x,.26,LAWN_SIGN.z+.84,lens);o.rotation.x=-.45;}
+ for(const x of [-.65,0,.65]){box('Lawn_uplight_housing',.12,.12,.15,x,.19,LAWN_SIGN.z-.21,housing);const o=box('Lawn_uplight_lens',.09,.025,.10,x,.26,LAWN_SIGN.z-.20,lens);o.rotation.x=.45;}
  return root;
 }

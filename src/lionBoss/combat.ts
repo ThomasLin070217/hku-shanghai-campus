@@ -23,13 +23,15 @@ export const SWIPE_HALF_ANGLE=Math.PI*.31;
 export const SUBMIT_RADIUS=2;
 export const CHARGE_WARNING=2.25;
 export const FREEZE_SECONDS=6;
-export const SWIPE_WARNING=1.05;
+export const SWIPE_WARNING=1.4;
+export const PULSE_WARNING=1.95,PULSE_RADIUS=4.8;
+export const CALM_WINDOW=3,CALM_COOLDOWN=12;
 export const AWAKEN_SECONDS=2.4;
 const CHARGE_TIME=.82;
 const LEASH=15;
 const patrolRoute=[offset(-3,2.5),offset(2.8,2),offset(2,-3.8),offset(-2.8,-2.2)];
 
-export type Phase='safe'|'awakening'|'patrol'|'alert'|'chase'|'chargeWarn'|'charge'|'chargeRecover'|'swipeWarn'|'swipeRecover'|'stunned'|'helperRun'|'lured'|'ghosted'|'return'|'complete';
+export type Phase='safe'|'awakening'|'patrol'|'alert'|'chase'|'chargeWarn'|'charge'|'chargeRecover'|'swipeWarn'|'swipeRecover'|'pulseWarn'|'pulseRecover'|'calmed'|'stunned'|'helperRun'|'lured'|'ghosted'|'return'|'complete';
 export interface CombatState {
   phase:Phase;remaining:number;repaired:number;submit:number;elapsed:number;awakened:boolean;
   lion:Point;helper:Point;helperTarget:Point;signal:Point|null;yaw:number;helperYaw:number;
@@ -68,15 +70,33 @@ function initial(done:number):CombatState {
     lion:{...BOSS},helper:offset(-3,8),helperTarget:offset(-3,8),signal:null,yaw:LION.yaw,helperYaw:Math.PI,
     origin:{...BOSS},cooldown:{stun:0,lure:0,ghost:0},target:null};
 }
-export function createCombat(repaired=0) {
+export function createCombat(repaired=0,adaptive=false) {
   const state=initial(repaired);
-  let patrolIndex=0;
+  let patrolIndex=0,relayStop=0,turnIndex=0,closing=0,calmCooldown=0;
+  // The relay route is always available on the first approach and at least
+  // every other turn. Close actions have a bounded approach, not infinite pursuit.
+  const order=['chargeWarn','swipeWarn','chargeWarn','pulseWarn'] as const;
+  function calm(){
+    if(!adaptive||calmCooldown>0||state.target!=='player'||(state.phase!=='swipeWarn'&&state.phase!=='pulseWarn'))return false;
+    calmCooldown=CALM_COOLDOWN;
+    transition('calmed',CALM_WINDOW);
+    return true;
+  }
+  /** The campaign MacBook can redirect a telegraphed run to a paired beacon.
+   * A signal run ends at the relay and never counts as a hit on the player. */
+  function redirect(relay:Point,final:boolean){
+    if(state.phase!=='chargeWarn'||state.target!=='player')return false;
+    relayStop=final?12:3;
+    state.target='signal';state.signal={...relay};state.remaining=.55;
+    state.yaw=face(state.origin,relay);
+    return true;
+  }
   function transition(phase:Phase,remaining=0,target:CombatState['target']=null){
     state.phase=phase;state.remaining=remaining;state.target=target;state.submit=0;
-    if(phase!=='ghosted')state.signal=null;
+    if(phase!=='ghosted'&&target!=='signal')state.signal=null;
   }
   function reset(done:number) {
-    Object.assign(state,initial(done));patrolIndex=0;
+    Object.assign(state,initial(done));patrolIndex=turnIndex=closing=calmCooldown=0;
   }
   function awaken(){
     if(state.phase==='safe'&&!state.awakened){state.awakened=true;transition('awakening',AWAKEN_SECONDS,'player');}
@@ -127,6 +147,7 @@ export function createCombat(repaired=0) {
   function step(dt:number,player:Point,holding:boolean):'hit'|'repair'|null{
     if(!Number.isFinite(dt)||dt<=0||state.phase==='safe'||state.phase==='complete')return null;
     const before=state.remaining;
+    calmCooldown=Math.max(0,calmCooldown-dt);
     state.elapsed+=dt;state.remaining=Math.max(0,before-dt);
     for(const id of ['stun','lure','ghost'] as const)state.cooldown[id]=Math.max(0,state.cooldown[id]-dt);
     if(state.phase==='awakening'){
@@ -150,20 +171,35 @@ export function createCombat(repaired=0) {
       case 'alert':
         if(atMaintenance(player)||distance(player,BOSS)>LEASH){transition('return');break;}
         state.yaw=turn(state.yaw,face(state.lion,player),dt*3.4);
-        if(!state.remaining)transition('chase',0,'player');
+        if(!state.remaining){closing=0;transition('chase',0,'player');}
         break;
       case 'chase':{
         if(atMaintenance(player)||distance(player,BOSS)>LEASH){transition('return');break;}
         const d=distance(state.lion,player);
-        if(d>7){pursue(player,2.8+state.repaired*.36,dt,6.8);break;}
+        const move=adaptive?order[turnIndex%order.length]:'chargeWarn';
+        const reach=move==='swipeWarn'?SWIPE_RADIUS-.65:move==='pulseWarn'?PULSE_RADIUS-.55:7;
+        if(d>reach&&closing<2.5){
+          if(d<=7)closing+=dt;
+          pursue(player,2.8+state.repaired*.36,dt,reach-.2);break;
+        }
+        if(d>7){pursue(player,2.8,dt,6.8);break;}
         state.origin={...state.lion};state.yaw=face(state.lion,player);
-        transition('chargeWarn',CHARGE_WARNING,'player');
+        turnIndex++;
+        if(d>reach||move==='chargeWarn')transition('chargeWarn',CHARGE_WARNING,'player');
+        else transition(move,move==='swipeWarn'?SWIPE_WARNING:PULSE_WARNING,'player');
         break;
       }
       case 'chargeWarn':
-        if(!state.remaining)transition('charge',CHARGE_TIME,'player');
+        if(!state.remaining)transition('charge',CHARGE_TIME,state.target);
         break;
       case 'charge':{
+        if(state.target==='signal'&&state.signal){
+          const t=1-state.remaining/CHARGE_TIME;
+          state.lion.x=state.origin.x+(state.signal.x-state.origin.x)*t;
+          state.lion.z=state.origin.z+(state.signal.z-state.origin.z)*t;
+          if(!state.remaining)transition('stunned',relayStop);
+          break;
+        }
         const dx=Math.sin(state.yaw),dz=Math.cos(state.yaw),travel=chargeTravel*(1-state.remaining/CHARGE_TIME);
         state.lion.x=state.origin.x+dx*travel;state.lion.z=state.origin.z+dz*travel;
         const px=player.x-state.origin.x,pz=player.z-state.origin.z,along=px*dx+pz*dz;
@@ -179,7 +215,13 @@ export function createCombat(repaired=0) {
           if(!atMaintenance(player)&&inSwipe(state.lion,state.yaw,player))return 'hit';
         }
         break;
-      case 'swipeRecover':case 'chargeRecover':
+      case 'pulseWarn':
+        if(!state.remaining){
+          transition('pulseRecover',1.65);
+          if(!atMaintenance(player)&&distance(state.origin,player)<=PULSE_RADIUS)return 'hit';
+        }
+        break;
+      case 'calmed':case 'pulseRecover':case 'swipeRecover':case 'chargeRecover':
         if(!state.remaining)transition('return');
         break;
       case 'helperRun':
@@ -209,5 +251,5 @@ export function createCombat(repaired=0) {
     transition('complete');
     return 'repair';
   }
-  return {state,awaken,start,reset,step,check,cast};
+  return {state,awaken,start,reset,step,check,cast,redirect,calm,get calmCooldown(){return calmCooldown;}};
 }

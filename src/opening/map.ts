@@ -1,6 +1,8 @@
+import {DRIVE_RECTS} from '../model/groundLayout';
 import type {CampusGame} from '../exploration/game';
 import {OPENING as O} from './spatialLayout';
 import type {OpeningState} from './contracts';
+import {openingRoutes} from '../campaign/route';
 import type {Objective} from '../campaign/types';
 /** After Chapter 1 the running campaign owns the route and target (`campaign`, from `host.objective()`). */
 export function drawOpeningMap(canvas:HTMLCanvasElement,g:CampusGame,story:OpeningState,large=false,campaign?:Objective|null){
@@ -24,15 +26,17 @@ interface CampusMapOverlay {
 const MAP_THEMES={
  light:{ground:'#e6e9dc',road:'#b0bbab',building:'#bcc4b7',b04:'#87a38e',label:'#173f32',route:'#2e7962',marker:'#34564b',target:'#ad7031',player:'#254b91',font:'system-ui'},
  // Dark ground, ink buildings, the green current target, the gold player (opening.css tokens).
- dark:{ground:'#08120f',road:'#1f3029',building:'rgba(232,244,238,.24)',b04:'rgba(116,230,180,.34)',label:'#e8f4ee',route:'#74e6b4',marker:'#a4bcb1',target:'#74e6b4',player:'#ffb648',font:'Inter, system-ui'},
+ dark:{ground:'#111820',road:'#38424c',building:'rgba(232,235,238,.28)',b04:'rgba(244,203,130,.30)',label:'#f6f0df',route:'#ffbc62',marker:'#cad0d7',target:'#ffca79',player:'#ffffff',font:'Inter, system-ui'},
 } as const;
 export function drawCampusMap(canvas:HTMLCanvasElement,g:CampusGame,overlay:CampusMapOverlay,large=false){
- const focus=overlay.focus??{x:0,z:-14,width:220,depth:270};
+ const focus=overlay.focus??(!large&&overlay.theme==='dark'?{x:g.body.position.x,z:g.body.position.z,width:86,depth:104}:{x:0,z:-14,width:220,depth:270});
  const c=canvas.getContext('2d');if(!c)return;const w=canvas.width,h=canvas.height,s=Math.min((w-32)/focus.width,(h-32)/focus.depth),px=(x:number)=>w/2+(x-focus.x)*s,pz=(z:number)=>h/2+(z-focus.z)*s;
  const k=MAP_THEMES[overlay.theme??'light'];
  c.fillStyle=k.ground;c.fillRect(0,0,w,h);c.strokeStyle=k.road;c.lineWidth=5*s;
  const line=(points:readonly (readonly number[])[])=>{c.beginPath();points.forEach(([x,z],i)=>i?c.lineTo(px(x),pz(z)):c.moveTo(px(x),pz(z)));c.stroke();};
- line([[-94,-94],[94,-94],[94,98],[-94,98],[-94,-94]]);line([[24,98],[24,-94]]);line([[24,-48],[58,-48]]);
+ line([[-94,-94],[94,-94],[94,98],[-94,98],[-94,-94]]);line([[24,98],[24,-94]]);line([[-94,DRIVE_RECTS[2].z],[94,DRIVE_RECTS[2].z]]);
+ const cds=g.buildings.find(b=>b.id==='B04');
+ if(cds){const roadZ=cds.z+cds.depth/2+13;line([[24,roadZ],[94,roadZ]]);}
  for(const b of g.buildings){c.save();c.translate(px(b.x),pz(b.z));c.rotate(-b.rotation*Math.PI/180);c.fillStyle=b.id==='B04'?k.b04:k.building;c.fillRect(-b.width*s/2,-b.depth*s/2,b.width*s,b.depth*s);c.fillStyle=k.label;c.font=`${large?18:11}px ${k.font}`;c.textAlign='center';c.fillText(large?'Building '+Number(b.id.slice(1)):String(Number(b.id.slice(1))),0,4);c.restore();}
  c.strokeStyle=k.route;c.lineWidth=large?4:2.5;c.setLineDash([5,4]);line(overlay.route);c.setLineDash([]);
  c.font=`600 16px ${k.font}`;c.textAlign='left';

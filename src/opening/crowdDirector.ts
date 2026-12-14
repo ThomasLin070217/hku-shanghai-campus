@@ -17,7 +17,7 @@
  */
 import {crowdWalkGate,crowdRestoredAt} from './crowdWalk';
 
-export interface CrowdSeat{x:number;z:number;yaw:number;scale:number}
+export interface CrowdSeat{x:number;z:number;yaw:number;scale:number;social?:{delay:number;phase:number;drift:number}}
 export interface CrowdWaypoint{x:number;z:number}
 export type CrowdRoute=readonly CrowdWaypoint[];
 
@@ -68,17 +68,17 @@ export function createCrowdDirector(options:CrowdDirectorOptions):CrowdDirector{
   x:seat.x,y:yOf(seat.x,seat.z),z:seat.z,target:startTarget(seat),
   speed:1.05+((index*37)%17)/17*.55,phase:(index*.618)%1,scale:seat.scale,yaw:seat.yaw,done:false,
  }));
- let walking=false,baked=false;
+ let walking=false,baked=false,life=0,departure=0;
  function reset(stage:string){
   const arrived=crowdRestoredAt(stage)==='arrived';
-  walking=arrived;
+  walking=arrived;life=departure=0;
   for(let index=0;index<students.length;index++){
    const s=students[index]!,seat=seats[index]!,route=routes[index]!;
    const end=route[route.length-1];
    // Back on the plaza seat, facing the way the seat faces, joining the route again:
    // a reset that kept the old route index would send a student 100 m backwards.
    s.target=startTarget(seat);s.done=arrived;
-   if(arrived&&end){s.x=end.x;s.z=end.z;s.yaw=Math.PI;}
+   if(arrived&&end){s.x=end.x;s.z=end.z;s.yaw=seat.social?seat.yaw:Math.PI;}
    else{s.x=seat.x;s.z=seat.z;s.yaw=seat.yaw;}
    s.y=yOf(s.x,s.z);
   }
@@ -88,10 +88,24 @@ export function createCrowdDirector(options:CrowdDirectorOptions):CrowdDirector{
   const gate=crowdWalkGate(stage);
   if(gate.walking)walking=true;
   let moved=false;
-  if(dt>0&&walking){
+  life+=dt;if(walking)departure+=dt;
+  if(dt>0&&gate.shown){
    for(let index=0;index<students.length;index++){
     const s=students[index]!;
-    if(s.done)continue;
+    const seat=seats[index]!,social=seat.social;
+    if(s.done){
+     if(social){s.yaw=seat.yaw+.14*Math.sin(life*.83+social.phase);moved=true;}
+     continue;
+    }
+    if(!walking||social&&departure<social.delay){
+     if(!social)continue;
+     const t=life*.54+social.phase,stroll=social.drift>.5;
+     const x=seat.x+social.drift*Math.sin(t),v=x-s.x;
+     const want=stroll?-Math.PI/2*Math.tanh(Math.cos(t)*6):seat.yaw+.17*Math.sin(1.43*t)+.09*Math.sin(3.71*t);
+     s.yaw+=Math.atan2(Math.sin(want-s.yaw),Math.cos(want-s.yaw))*Math.min(1,dt*4);
+     s.phase+=Math.abs(v)*.86;s.x=x;s.y=yOf(s.x,s.z);moved=true;
+     continue;
+    }
     const route=routes[index]!;
     const waypoint=route[s.target];
     // The end of the route: the student is a guest now and stays there. Nobody is removed.
@@ -104,7 +118,19 @@ export function createCrowdDirector(options:CrowdDirectorOptions):CrowdDirector{
      s.x=waypoint.x;s.z=waypoint.z;s.y=yOf(s.x,s.z);
      s.target++;if(s.target>=route.length)s.done=true;moved=true;continue;
     }
-    const step=Math.min(d,s.speed*dt);
+    // Yield only to someone strictly ahead; never let two neighbours wait
+    // on one another. Interior routes already have assigned standing places.
+    let speed=s.speed;
+    if(social&&s.target>0&&s.target<8){
+     for(const other of students){
+      if(other===s||other.done||other.target<s.target)continue;
+      const ox=other.x-s.x,oz=other.z-s.z;
+      if(ox*ox+oz*oz>1.18)continue;
+      const ahead=(dx*ox+dz*oz)/d;
+      if(ahead>.02&&Math.abs(dx*oz-dz*ox)/d<.47)speed=Math.min(speed,Math.max(.09,2.9*(ahead-.43)));
+     }
+    }
+    const step=Math.min(d,speed*dt);
     s.x+=dx/d*step;s.z+=dz/d*step;s.y=yOf(s.x,s.z);s.phase+=step*.9;
     const want=Math.atan2(-dx,-dz),delta=Math.atan2(Math.sin(want-s.yaw),Math.cos(want-s.yaw));
     s.yaw+=delta*Math.min(1,dt*6);

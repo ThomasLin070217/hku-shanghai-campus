@@ -14,7 +14,7 @@ This gate drives that card like a player, at 1280x800 and at 390x844:
   overlay     the floating Chapters link and fullscreen button are hidden while
               paused and back while playing
   chapters    the list is collapsed by default, then opens to one chapter start
-              and eight checkpoints
+              and nine checkpoints
   navigation  a real click on "B6 · Fetch the MacBook" loads checkpoint=b6
   settings    each slider writes experience.settings, prints its value, and the
               full settings dialog shows the same value afterwards
@@ -42,10 +42,12 @@ CHROME = os.environ.get('CHROME_PATH')
 HEADLESS = os.environ.get('HEADLESS', '1') != '0'
 SHOTS = os.environ.get('SHOTS', '/tmp/one-world/pause-menu/')
 ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--enable-unsafe-swiftshader']
+if os.environ.get('CAMPUS_ANGLE') == 'metal':
+    ARGS = ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-webgl']
 VIEW = {'width': 1280, 'height': 800}
 PHONE = {'width': 390, 'height': 844}
 BASE = ORIGIN + '?experience=opening&intro=0&shell=1'
-CHECKPOINT_IDS = ['b5', 'b6', 'incident', 'b4', 'b4-inside', 'lawn', 'sports', 'ending']
+CHECKPOINT_IDS = ['b5', 'b6', 'incident', 'b4', 'b4-inside', 'lawn', 'sports', 'roll_call', 'ending']
 
 failures = []
 passed = 0
@@ -236,7 +238,7 @@ def run_desktop(page):
       links: document.querySelectorAll('a.pause-chapter-link').length,
     })""")
     collapsed_reachable = page.evaluate(REACHABLE)
-    check('chapters: eight checkpoint links exist and stay collapsed until asked for',
+    check('chapters: nine checkpoint links exist and stay collapsed until asked for',
           collapsed['links'] == len(CHECKPOINT_IDS) and collapsed['open'] is False
           and collapsed_reachable == [], {'details': collapsed, 'reachable': collapsed_reachable})
 
@@ -436,10 +438,10 @@ def run_phone(browser):
           replay['visible'] and replay['box']['h'] >= 48, replay)
 
     check('phone: tapping Chapter select opens the list', tap(page, '.pause-chapter-select > summary'))
-    shown = until(page, """() => document.querySelector('.pause-chapter-select').open
-        && document.querySelectorAll('a.pause-chapter-link').length === 8""", timeout=20)
+    shown = until(page, f"""() => document.querySelector('.pause-chapter-select').open
+        && document.querySelectorAll('a.pause-chapter-link').length === {len(CHECKPOINT_IDS)}""", timeout=20)
     shot(page, '390x844', '01-chapters-open')
-    check('phone: all eight checkpoints are in the list', shown)
+    check('phone: all nine checkpoints are in the list', shown)
 
     # A player scrolls the list to reach a row on a phone; so does the gate,
     # then the tap goes through the touch pipeline at the row's real position.

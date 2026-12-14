@@ -1,5 +1,5 @@
 {
-  "date": "2026-11-24T15:36:30.951Z",
+  "date": "2026-12-14T03:57:46.722Z",
   "profiles": {
     "clear": {
       "color": 10008753,
@@ -32,15 +32,15 @@
       "envMapIntensity": 1.05
     }
   },
-  "glassMeshes": 462,
-  "opaqueMeshes": 673,
-  "materialCount": 471,
+  "glassMeshes": 463,
+  "opaqueMeshes": 717,
+  "materialCount": 524,
   "gaps": [
     {
       "name": "entrance flank",
-      "glassDistance": 19.270000457763672,
-      "opaqueDistance": 21.559999961853027,
-      "gap": 2.289999504089355
+      "glassDistance": 36.77000045776367,
+      "opaqueDistance": 38.13500000953674,
+      "gap": 1.3649995517730673
     },
     {
       "name": "CDS1 west ground glazing",
@@ -52,7 +52,7 @@
   "closedDoor": [
     58,
     0.12,
-    23.143333333333292
+    5.643333333333413
   ],
   "glassGuardCollision": true,
   "opaqueOverlaysRemoved": true

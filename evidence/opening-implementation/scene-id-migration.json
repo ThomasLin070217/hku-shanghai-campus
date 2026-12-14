@@ -1,7 +1,7 @@
 {
   "scope": "opening asset mode only",
-  "baselineRevision": "aa8e34c47b8b",
-  "openingRevision": "196876921142",
+  "baselineRevision": "93c9a85c3342",
+  "openingRevision": "7c75e63080cc",
   "migrations": [
     {
       "oldId": "B04-G-5238d2dc03c3",
@@ -724,6 +724,36 @@
       "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
     },
     {
+      "oldId": "B06-P-29ee7c46eb17",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#5",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
+      "oldId": "B06-P-2aee7dd97103",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#4",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
+      "oldId": "B06-P-2bee7f6cf6ef",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#3",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
+      "oldId": "B06-P-2cee80ff7cdb",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#2",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
+      "oldId": "B06-P-35ee8f2ad368",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#9",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
       "oldId": "B06-P-59628be31dcd",
       "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#4/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Recess_ceiling_strip#1",
       "newId": "B06",
@@ -738,6 +768,54 @@
     {
       "oldId": "B06-P-7a0c3932c5c9",
       "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_seat#1",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
+      "oldId": "B06-P-84727dd41fcb",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#30",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
+      "oldId": "B06-P-8474bc6be5b6",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#26",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
+      "oldId": "B06-P-85727f67a5b7",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#31",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
+      "oldId": "B06-P-8574bdfe6ba2",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#25",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
+      "oldId": "B06-P-867280fa2ba3",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#32",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
+      "oldId": "B06-P-8674bf91f18e",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#24",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
+      "oldId": "B06-P-8772828db18f",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#33",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
+      "oldId": "B06-P-8774c124481b",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#23",
       "newId": "B06",
       "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
     },
@@ -766,12 +844,6 @@
       "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
     },
     {
-      "oldId": "B06-P-8a2113a62b2c",
-      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_structural_post#2",
-      "newId": "B06",
-      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
-    },
-    {
       "oldId": "B06-P-a3cee0cfc6e5",
       "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#7/Mullion#8",
       "newId": "B06",
@@ -784,14 +856,56 @@
       "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
     },
     {
+      "oldId": "B06-P-ee77a1e0caa1",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#12",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
+      "oldId": "B06-P-f077a506d679",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#10",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
+      "oldId": "B06-P-f177a6995c65",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#11",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
+      "oldId": "B06-P-f277a82ce250",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#16",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
+      "oldId": "B06-P-f377a9bf683c",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#17",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
       "oldId": "B06-P-f64fc80451da",
       "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_seat_back#1",
       "newId": "B06",
       "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
     },
     {
+      "oldId": "B06-P-f877b19e05d7",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#18",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
       "oldId": "B06-P-f94fccbde39d",
       "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_seat_back#2",
+      "newId": "B06",
+      "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
+    },
+    {
+      "oldId": "B06-P-f977b3318bc3",
+      "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#19",
       "newId": "B06",
       "reason": "Opening mode doorway/room cavity replaces this fully clipped source part. Survey mode retains the original."
     }

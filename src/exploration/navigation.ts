@@ -1,6 +1,6 @@
 import {openingObstacles,openingSupport,openingFloor} from '../opening/navigation';
 import {LAWN_SIGN,LAWN_SIZE,OCULUS,oculusDeck} from '../model/videoFollowup';
-import {driveLayout,centralWalkLayout,promenadeLayout,plantingBedLayout,contains,OPENING_STAIR_PASSAGE as SP} from '../model/groundLayout';
+import {SOUTH_LAWN,lawnSupport,COURTS,GOAL,goalLine,monumentTrees,axisWalkSupport,courtBeds,stairLoops,STAIR_BACK,STAIR_FRONT,STAIR_EDGE,stairHeight,driveLayout,centralWalkLayout,promenadeLayout,plantingBedLayout,contains,OPENING_STAIR_PASSAGE as SP} from '../model/groundLayout';
 import {linkLayout} from '../model/nov14Details';
 import {COURTYARD,courtyardHeight,courtyardGate,stairPoint} from '../model/courtyard';
 import {landscapeLayout} from '../model/landscapeDetails';
@@ -42,12 +42,12 @@ export function createNavigation(specs:BuildingSpec[],s:SiteParameters,opening=f
  const od=oculusDeck(specs),r=od.holeRadius;
  for(const side of [-1,1])box('oculus-overhead-side',OCULUS.x+side*(od.width/2+r)/2,(od.north+od.south)/2,od.width/2-r,od.south-od.north,s.bridgeHeight+.2,s.bridgeHeight-.2);
  for(const [a,b] of [[od.north,OCULUS.z-r],[OCULUS.z+r,od.south]])box('oculus-overhead-end',OCULUS.x,(a+b)/2,r*2,b-a,s.bridgeHeight+.2,s.bridgeHeight-.2);
- for(const x of [OCULUS.x-5,OCULUS.x+5])for(const z of [30,40])box('oculus-column',x,z,.6,.6,s.bridgeHeight);
- for(let i=0;i<32;i++){const a=i/32*Math.PI*2,b=(i+1)/32*Math.PI*2,mid=(a+b)/2;box('oculus-glass-guard',OCULUS.x+3.12*Math.sin(mid),35+3.12*Math.cos(mid),2*3.12*Math.sin(Math.PI/32),.06,s.bridgeHeight+1.46,s.bridgeHeight+.38,mid);}
+ for(const x of [OCULUS.x-5,OCULUS.x+5])for(const z of [OCULUS.z-5,OCULUS.z+5])box('oculus-column',x,z,.6,.6,s.bridgeHeight);
+ for(let i=0;i<32;i++){const a=i/32*Math.PI*2,b=(i+1)/32*Math.PI*2,mid=(a+b)/2;box('oculus-glass-guard',OCULUS.x+3.12*Math.sin(mid),OCULUS.z+3.12*Math.cos(mid),2*3.12*Math.sin(Math.PI/32),.06,s.bridgeHeight+1.46,s.bridgeHeight+.38,mid);}
  for(let z=-94;z<=94;z+=13)for(const x of [-101,101])circle('tree',x,z,.23,3.8);
 
  for(let x=-82;x<=84;x+=14){circle('tree',x,-92.5,.23,3.8);circle('tree',x,108,.23,3.8);}
- for(const x of [-18])for(const z of [-25,-12])circle('tree',x,z,.23,3.8);
+ for(const x of [-24])for(const z of [-25,-12])circle('tree',x,z,.23,3.8);
  for(const bed of plantingBedLayout())box('planting-bed',bed.x,bed.z,bed.width,bed.depth,.17);
  box('HKU-lawn-letters',LAWN_SIGN.x,LAWN_SIGN.z+LAWN_SIGN.depth/2,LAWN_SIZE.x,LAWN_SIZE.z,LAWN_SIGN.bottom+LAWN_SIZE.y,LAWN_SIGN.bottom);
  const hx=SPORTS_HALL.x,hz=s.sportsZ,hw=SPORTS_HALL.width,hd=SPORTS_HALL.depth,hh=SPORTS_HALL.wallHeight;
@@ -61,8 +61,22 @@ export function createNavigation(specs:BuildingSpec[],s:SiteParameters,opening=f
  box('sports-hall-roof',hx,hz,hw,hd,SPORTS_HALL.ridge,hh);
  // The two basketball hoops stand inside; keep the poles solid so the player cannot walk through them.
  for(const end of [-1,1])box('basketball-hoop',hx+end*14.55,hz-2.0,.2,.2,3.75);
- for(const [x,w]of [[-5,44],[53,51]])for(const side of [-1,1])box('court-fence',x,s.sportsZ+side*13,w,.12,4);
+ for(const {x,width:w} of COURTS)for(const side of [-1,1])box('court-fence',x,s.sportsZ+side*13,w,.12,4);
+ for(const side of [-1,1]){
+  const x=goalLine(side);
+  box('goal-net',x+side*GOAL.depth,s.sportsZ,.062,GOAL.half*2,.2+GOAL.height);
+  for(const end of [-1,1])box('goal-side',x+side*GOAL.depth/2,s.sportsZ+end*GOAL.half,GOAL.depth+.1,.10,.2+GOAL.height);
+ }
  for(const x of [-15.5,5.5])box('tennis-net',x,s.sportsZ,19,.1,1.3);
+ const beds=courtBeds(s);
+ for(const bed of beds)if(bed.tree)circle('court-tree',bed.x,bed.z,.13,4.2);
+ for(const {x,y,z,half,thick,height} of stairLoops)box('seating-loop',x,z,thick,2*half+thick,y+height+thick,y);
+ for(let i=0;i<L.stairCount;i+=3){
+  const z=STAIR_BACK+(i+1.5)*L.stairRun;
+  for(const x of [-STAIR_EDGE,STAIR_EDGE,0]){
+   box('stair-handrail',x,z,.08,3*L.stairRun,stairHeight(i)+1.14,stairHeight(x===0?i+2:i));
+  }
+ }
  // Continuous top rim, with openings only at the two observed curved stair landings.
  const n=80;for(let i=0;i<n;i++){
   const a=i/n*Math.PI*2,b=(i+1)/n*Math.PI*2;
@@ -79,6 +93,10 @@ export function createNavigation(specs:BuildingSpec[],s:SiteParameters,opening=f
  for(const p of V.hedgeCenters){box('video-hedge',p.x,p.z,1.65,V.hedgeLength,.65);circle('video-sapling',p.x,p.z+2.3,.16,3.7);}
  for(const p of V.northernBeds)box('northern-hedge',p.x,-90.5,p.width,2.6,.76);
  const mon=V.monument;box('CDS-landscape-monument',mon.x,mon.z,mon.width,mon.depth,mon.height,0,mon.rotation);
+ for(const {x,z} of monumentTrees){
+  const co=Math.cos(mon.rotation),si=Math.sin(mon.rotation);
+  circle('monument-tree',mon.x+x*co+z*si,mon.z-x*si+z*co,.1,3.8);
+ }
  const pole=monumentPolePosition();circle('CDS-monument-lamp-pole',pole.x,pole.z,MONUMENT_NIGHT_POLE.radius,MONUMENT_NIGHT_POLE.height);
  const hs=V.hallSign;box('building-6-sign',hs.x,hs.z,hs.width,hs.depth,hs.height);
  for(const z of [-42,-19,48])circle('walk-lamp',CL.eastLampX,z,.10,4.8);
@@ -98,7 +116,7 @@ export function createNavigation(specs:BuildingSpec[],s:SiteParameters,opening=f
  const planted=landscapeLayout(specs,s);for(const bed of planted.beds)if(bed.kerb)box(bed.id,bed.x,bed.z,bed.w,bed.d,bed.y+bed.kerb,bed.y);for(const tree of planted.trees)circle(tree.id,tree.x,tree.z,.13,tree.y+tree.height*.8);
  // A012 corridor and support collisions retired by the 2026-11-20 user correction.
  const link=linkLayout(specs);
- for(const side of [-1,1]){box('side-passage-planter',link.x+side*(link.width/2+1.6),link.z,1.2,3.4,.65);for(const z of [-20,-6])circle('north-green-link-tree',side*10.5,z,.12,4.2);}
+ for(const side of [-1,1]){box('side-passage-planter',link.x+side*(link.width/2+1.6),link.planterZ,3.4,1.2,.65);for(const z of [-20,-6])circle('north-green-link-tree',side*10.5,z,.12,4.2);}
  if(opening){openingObstacles(obstacles);box('opening-stair-passage-ceiling',SP.x,SP.z,SP.width,SP.depth,4.2,SP.clearHeight);}
  const meshes=obstacles.map(o=>{const mesh=new T.Mesh(new T.BoxGeometry(o.w,o.top-o.bottom,o.d));mesh.name=o.name;mesh.position.set(o.x,(o.top+o.bottom)/2,o.z);mesh.rotation.y=o.angle;mesh.updateMatrixWorld();return mesh;});
  /** The campus height BEFORE the opening's floors are added, and with no side effects. */
@@ -115,17 +133,22 @@ export function createNavigation(specs:BuildingSpec[],s:SiteParameters,opening=f
    h=-s.plazaDepth;
    const stair=courtyardHeight(s,x,z);if(stair!==null&&stair<=y+C.maxStep+.04)h=stair;
   }
-  if(Math.abs(x)<L.stairWidth/2&&z>=-51.4&&z<=-27.4){
-   const idx=Math.min(29,Math.max(0,Math.floor((z+51.4)/.8)));
-   h=(30-idx)*.17;
-   if(Math.abs(x)>L.stairWalkWidth/2)h=Math.ceil((30-idx)/3)*.51;
+  if(Math.abs(x)<L.stairWidth/2&&z>=STAIR_BACK&&z<=STAIR_FRONT){
+   const idx=Math.min(L.stairCount-1,Math.max(0,Math.floor((z-STAIR_BACK)/L.stairRun)));
+   h=stairHeight(idx);
+   if(Math.abs(x)>L.stairWalkWidth/2)h=stairHeight(idx-idx%3);
   }
   if(opening&&Math.abs(x)<SP.width/2&&Math.abs(z-SP.z)<SP.depth/2&&y<SP.clearHeight-.2)h=0;
   if(Math.abs(x)<15&&z>=-52.7&&z< -51.4)h=5.1;
-  if(Math.abs(x)<14&&z>53&&z<93)h=Math.max(h,.13);if(q>=1&&Math.abs(x)>2&&Math.abs(x)<13&&z> -24.5&&z<.5)h=Math.max(h,.09);
+  const lawn=lawnSupport(x,z);
+  if(lawn)h=Math.max(h,lawn);
+  if(q>=1&&q<3){
+   h=Math.max(h,axisWalkSupport(s,x,z));
+   if(beds.some(b=>contains(b,x,z)))h=Math.max(h,.09);
+  }
   if(Math.abs(x)<s.sportsWidth/2&&Math.abs(z-s.sportsZ)<s.sportsDepth/2)h=.14;
   if(Math.abs(x-SPORTS_HALL.x)<SPORTS_HALL.width/2-.09&&Math.abs(z-s.sportsZ)<SPORTS_HALL.depth/2-.09)h=Math.max(h,SPORTS_HALL.floorTop);
-  if(((x>27.5&&x<78.5)||(x> -27&&x<17))&&Math.abs(z-s.sportsZ)<12.5)h=.19;
+  if(COURTS.some(c=>Math.abs(x-c.x)<c.width/2)&&Math.abs(z-s.sportsZ)<12.5)h=.19;
   if(promenades.some(r=>contains(r,x,z)))h=Math.max(h,V.pathHeight);
   const mx=Math.cos(mon.rotation)*(x-mon.x)-Math.sin(mon.rotation)*(z-mon.z),mz=Math.sin(mon.rotation)*(x-mon.x)+Math.cos(mon.rotation)*(z-mon.z);
   if(Math.abs(mx)<2.6&&Math.abs(mz-.5)<1.5)h=Math.max(h,.14);
@@ -168,7 +191,7 @@ export function createNavigation(specs:BuildingSpec[],s:SiteParameters,opening=f
    position.set(x,h,z);return true;};
   for(let i=0;i<n;i++){const x=position.x+dx/n,z=position.z+dz/n;if(!valid(x,z)){valid(x,position.z);valid(position.x,z);}}
  }
- function surface(x:number,z:number,y:number):'grass'|'paving'{return (Math.abs(x)<14&&z>53&&z<93&&Math.abs(y-.13)<.12)||(Math.abs(x)>2&&Math.abs(x)<13&&z> -24.5&&z<.5&&Math.abs(y-.09)<.1)?'grass':'paving';}
+ function surface(x:number,z:number,y:number):'grass'|'paving'{return (lawnSupport(x,z)===SOUTH_LAWN.top&&Math.abs(y-SOUTH_LAWN.top)<.12)||(Math.abs(y-.09)<.01&&beds.some(b=>contains(b,x,z)))?'grass':'paving';}
  // Coarse walkable rectangle for grid pathfinding; same margins as support().
  const bounds={minX:-(s.width/2-.75),maxX:s.width/2-.75,minZ:s.centerZ-(s.depth/2-.75),maxZ:s.centerZ+(s.depth/2-.75)};
  function setDoorOpen(name:string,open:boolean){for(const o of obstacles)if(o.name===name)o.open=open;}

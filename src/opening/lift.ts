@@ -307,7 +307,7 @@ export function mountLift(obstacles:Obstacle[]):void{
 }
 
 /** The car's scenery, registered by `b4Shell` so the same tick moves the meshes. */
-export interface LiftVisual{root:T.Object3D;leaves:T.Object3D[]}
+export interface LiftVisual{root:T.Object3D;leaves:T.Object3D[];shutters?:T.Object3D[];pip?:T.Object3D}
 let visual:LiftVisual|null=null;
 
 export function attachLiftVisual(next:LiftVisual):void{
@@ -318,7 +318,12 @@ export function attachLiftVisual(next:LiftVisual):void{
 function syncLiftVisual():void{
  if(!visual)return;
  if(visual.root.position.y!==LIFT.y)visual.root.position.y=LIFT.y;
+ if(visual.pip)visual.pip.position.z=(L.z0+L.z1)/2+.175*(Math.round((LIFT.y-L.ground)/L.floorToFloor)-2);
  const slide=LIFT.doors*((L.door.z1-L.door.z0)/2);
+ for(const shutter of visual.shutters??[]){
+  const docked=Math.abs(shutter.position.y-LIFT.y)<.01;
+  shutter.position.z=shutter.userData.closedZ+shutter.userData.slideDirection*(docked?slide:0);
+ }
  for(const leaf of visual.leaves){
   const closed=leaf.userData.closedZ;
   if(typeof closed!=='number')continue;

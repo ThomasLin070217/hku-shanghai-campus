@@ -26,6 +26,8 @@ ORIGIN = os.environ.get('CAMPUS_URL', 'http://127.0.0.1:5252/')
 CHROME = os.environ.get('CHROME_PATH')
 SHOTS = os.environ.get('SHOTS', '/tmp/one-world/opening-phone/')
 ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--enable-unsafe-swiftshader']
+if os.environ.get('CAMPUS_ANGLE') == 'metal':
+    ARGS = ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-webgl']
 VIEWPORTS = [('1280x800', {'width': 1280, 'height': 800}), ('390x844', {'width': 390, 'height': 844})]
 
 EYEBROW = 'HKU SHANGHAI · STUDENT AMBASSADOR PROGRAMME'

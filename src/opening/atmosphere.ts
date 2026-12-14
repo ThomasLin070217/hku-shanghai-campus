@@ -1,3 +1,6 @@
+import {cds1Z} from '../model/scaleCalibration';
+import {pathLighting} from './pathLighting';
+import {createStreets} from './streets';
 import * as T from 'three';
 
 /**
@@ -25,6 +28,8 @@ export interface OpeningAtmosphereState{
  incident:boolean;
  curtain:boolean;
  paused:boolean;
+ /** Optional monotonic frame time for the cinematic only. */
+ timeMs?:number;
 }
 
 export interface OpeningAtmosphereSnapshot{
@@ -87,7 +92,7 @@ function domeMaterial(){
   name:'Opening_AI_dome_skin',
   transparent:true,
   depthWrite:false,
-  side:T.DoubleSide,
+  side:T.BackSide,
   uniforms:{
    uTime:{value:0},
    uProgress:{value:0},
@@ -104,15 +109,14 @@ function domeMaterial(){
    varying vec3 vLocal;varying vec2 vUv;
    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
    void main(){
-    vec3 n=normalize(vLocal);
-    float h=clamp(n.y,0.0,1.0);
+    float h=clamp(vLocal.y/${DOME_RADIUS.toFixed(1)},0.0,1.0);
     float grain=hash(floor(vUv*vec2(150.0,220.0)))*0.030;
     float bands=0.5+0.5*sin(vUv.y*180.0+uTime*0.5);
     float scan=exp(-pow((fract(vUv.y*3.0-uTime*0.04)-0.5)*14.0,2.0));
     float horizon=exp(-pow((h-0.018)*26.0,2.0));
     // Spherical cage lattice: 24 meridians and 8 parallels, soft enough not to alias.
-    float lon=atan(n.z,n.x);
-    float lat=asin(clamp(n.y,0.0,1.0));
+    float lon=vUv.x*6.2831853;
+    float lat=vUv.y*1.5707963;
     float lonLine=smoothstep(0.988,1.0,abs(cos(lon*24.0)));
     float latLine=smoothstep(0.982,1.0,abs(cos(lat*32.0)));
     float lattice=max(lonLine,latLine);
@@ -156,18 +160,25 @@ function cageGeometry(radius:number,meridians:number,meridianSteps:number,parall
  return geometry;
 }
 
-export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,lights:Lights){
- const root=new T.Group();root.name='Opening_AI_curtain_boundary';root.visible=false;scene.add(root);
+export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,lights:Lights,eye?:T.Vector3){
+ const streets=createStreets();scene.add(streets.root);
+ const root=new T.Group();root.name='Opening_AI_curtain_boundary';scene.add(root);
+ const visuals=new T.Group();visuals.visible=false;root.add(visuals);
 
+ const paths=pathLighting(scene,root);
  const baseBackground=(scene.background as T.Color|null)?.clone?.()??DAY_BG.clone();
  const baseHemi=lights.hemi.intensity,baseSun=lights.sun.intensity,baseFill=lights.fill.intensity;
  const baseExposure=renderer.toneMappingExposure;
  const baseEnvironment=scene.environmentIntensity;
  const baseFog=scene.fog??null;
+ // Keeping the fog type stable avoids recompiling every standard material
+ // when the first trace of fog appears. Zero density is clear daylight.
+ const fog=new T.FogExp2(0x05080c,0);
+ const bg=baseBackground.clone(),nightSun=new T.Color(0x7b93b8),nightFill=new T.Color(0x7e1b17);
 
  // The whole sealing volume moves as one group so the descent animates the dome,
  // the cage and the ground rim together.
- const curtainRoot=new T.Group();curtainRoot.name='Opening_curtain_dome';curtainRoot.position.set(OPENING_DOME.centerX,dropFor(0),OPENING_DOME.centerZ);root.add(curtainRoot);
+ const curtainRoot=new T.Group();curtainRoot.name='Opening_curtain_dome';curtainRoot.position.set(OPENING_DOME.centerX,dropFor(0),OPENING_DOME.centerZ);visuals.add(curtainRoot);
 
  const domeMaterialInstance=domeMaterial();
  const dome=new T.Mesh(new T.SphereGeometry(DOME_RADIUS,96,40,0,Math.PI*2,0,Math.PI/2),domeMaterialInstance);
@@ -192,8 +203,8 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
  // The B04 entrance beacon is mounted on the facade above the door, under the canopy
  // (soffit y 5.18), with no ground stem: a stem drew a black line or a lone pole there (FU1, FU5).
  const beaconPoints:{p:[number,number,number];stem:boolean}[]=[
-  {p:[58,5.4,-52],stem:true},{p:[4,6.8,-54],stem:true},{p:[58,4.6,20.9],stem:false},
-  {p:[24,5.6,-48],stem:true},{p:[63.4,4.6,30],stem:true},{p:[20,5.4,10],stem:true},
+  {p:[58,5.4,-52],stem:true},{p:[4,6.8,-54],stem:true},{p:[58,4.6,cds1Z(.4)],stem:false},
+  {p:[24,5.6,-48],stem:true},{p:[69,4.6,cds1Z(8.6)],stem:true},{p:[20,5.4,10],stem:true},
  ];
  const beaconLights:T.PointLight[]=[];
  const beaconMaterials:T.MeshStandardMaterial[]=[];
@@ -202,12 +213,28 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
   const material=new T.MeshStandardMaterial({color:0x2a0605,emissive:0xff2a1c,emissiveIntensity:0,roughness:.4,metalness:.2,name:'Opening_beacon_red'});
   beaconMaterials.push(material);
   const housing=new T.Mesh(new T.BoxGeometry(.34,.2,.34),material);housing.name='Opening_beacon_housing';
-  housing.position.set(x,y,z);root.add(housing);
+  housing.position.set(x,y,z);visuals.add(housing);
   if(!onStem)continue;
   const stem=new T.Mesh(new T.BoxGeometry(.06,y,.06),new T.MeshStandardMaterial({color:0x1d2328,roughness:.8}));stem.name='Opening_beacon_stem';
-  stem.position.set(x,y/2,z);root.add(stem);
+  stem.position.set(x,y/2,z);visuals.add(stem);
  }
 
+ // Reserve two light slots throughout play. The six housings still pulse,
+ // but only the two nearest lamps need per-pixel lighting in first person.
+ // Do not add/remove lights as the curtain crosses the camera.
+ function selectBeacons(){
+  let first=0,second=1;
+  if(eye){
+   let near=Infinity,next=Infinity;
+   for(let i=0;i<beaconLights.length;i++){
+    const distance=beaconLights[i].position.distanceToSquared(eye);
+    if(distance<near){second=first;next=near;first=i;near=distance;}
+    else if(distance<next){second=i;next=distance;}
+   }
+  }
+  for(let i=0;i<beaconLights.length;i++)beaconLights[i].visible=i===first||i===second;
+ }
+ let lastTransitionMs:number|undefined;
  let phase:OpeningAtmospherePhase='day';
  let progress=0;
  let target=0;
@@ -225,26 +252,23 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
 
  function apply(p:number,dt:number){
   const dark=smooth(p);
-  const bg=baseBackground.clone().lerp(NIGHT_BG,dark);
+  bg.copy(baseBackground).lerp(NIGHT_BG,dark);
   scene.background=bg;
   scene.environmentIntensity=lerp(baseEnvironment,.03,dark);
-  lights.hemi.intensity=lerp(baseHemi,.28,dark);
+  lights.hemi.intensity=lerp(baseHemi,.46,dark);
   lights.sun.intensity=lerp(baseSun,.08,dark);
-  lights.fill.intensity=lerp(baseFill,.20,dark);
-  (lights.sun as T.DirectionalLight).color.setHex(0xffefd6).lerp(new T.Color(0x7b93b8),dark);
-  (lights.fill as T.DirectionalLight).color.setHex(0xc1d8e0).lerp(new T.Color(0x7e1b17),dark);
-  renderer.toneMappingExposure=lerp(baseExposure,.84,dark);
-  if(dark>.001){
-   const fog=scene.fog instanceof T.FogExp2?scene.fog:new T.FogExp2(0x05080c,0);
-   fog.color.copy(bg);fog.density=lerp(0,NIGHT_FOG,dark);scene.fog=fog;
-  }else if(baseFog)scene.fog=baseFog;
-  else scene.fog=null;
-
-  clock+=dt;
+  lights.fill.intensity=lerp(baseFill,.32,dark);
+  (lights.sun as T.DirectionalLight).color.setHex(0xffefd6).lerp(nightSun,dark);
+  (lights.fill as T.DirectionalLight).color.setHex(0xc1d8e0).lerp(nightFill,dark);
+  renderer.toneMappingExposure=lerp(baseExposure,.98,dark);
+  fog.color.copy(bg);fog.density=NIGHT_FOG*dark;
+  scene.fog=baseFog&&dark===0?baseFog:fog;
+  paths.update(dark);selectBeacons();
+  clock+=dt;streets.update(clock,dark);
   domeMaterialInstance.uniforms.uTime.value=clock;
   domeMaterialInstance.uniforms.uProgress.value=p;
   curtainRoot.position.y=dropFor(p);
-  root.visible=p>.001;
+  root.visible=true;visuals.visible=p>.001;
   const lit=smooth(p);
   const breathe=.72+.28*Math.sin(clock*2.1);
   cageMaterial.opacity=.20*lit*breathe;
@@ -291,7 +315,7 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
  /** Called by the experience when the laptop pickup starts the takeover. */
  function startIncident(){
   target=1;curtain=true;releasing=false;
-  root.visible=true;
+  visuals.visible=true;
   if(phase==='day')phase='disturbance';
  }
 
@@ -300,8 +324,8 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
   * Used on page load and when the lion-boss route opens after a sealed opening.
   */
  function restoreSealed(){
-  progress=1;target=1;curtain=true;releasing=false;phase='night';
-  root.visible=true;curtainRoot.position.y=dropFor(1);
+  lastTransitionMs=undefined;progress=1;target=1;curtain=true;releasing=false;phase='night';
+  visuals.visible=true;curtainRoot.position.y=dropFor(1);
   apply(1,0);
  }
 
@@ -330,6 +354,11 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
   // The prologue owns the sky while it runs: no day/night application, no dome.
   if(dusk){root.visible=false;return;}
   const wantsSeal=state.incident||state.curtain;
+  const moving=!state.paused&&dt>0&&(wantsSeal?progress<1:progress>0);
+  const stamp=moving?state.timeMs:undefined;
+  const gap=stamp!==undefined&&lastTransitionMs!==undefined?(stamp-lastTransitionMs)/1000:0;
+  const elapsed=gap>dt&&gap<2&&wantsSeal===!!target?gap:dt;
+  lastTransitionMs=stamp;
   if(wantsSeal){
    // A new seal cancels an in-flight purge.
    releasing=false;
@@ -338,15 +367,15 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
    release();
   }
   if(releasing){
-   if(step>0&&!state.paused&&progress>0)progress=Math.max(0,progress-step/DOME_SECONDS);
+   if(step>0&&!state.paused&&progress>0)progress=Math.max(0,progress-Math.max(step,elapsed)/DOME_SECONDS);
    if(progress>0&&progress<1&&phase!=='disturbance')phase='disturbance';
    if(progress<=0){
     progress=0;target=0;curtain=false;releasing=false;phase='day';
-    root.visible=false;curtainRoot.position.y=dropFor(0);
+    visuals.visible=false;curtainRoot.position.y=dropFor(0);
     apply(0,0);return;
    }
   }else{
-   if(step>0&&!state.paused&&progress<target)progress=Math.min(target,progress+step/DOME_SECONDS);
+   if(step>0&&!state.paused&&progress<target)progress=Math.min(target,progress+Math.max(step,elapsed)/DOME_SECONDS);
    if(progress>=1&&phase!=='night')phase='night';
    if(progress>0&&progress<1&&phase!=='disturbance')phase='disturbance';
   }
@@ -357,14 +386,14 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
   progress=0;target=0;curtain=false;releasing=false;phase='day';clock=0;pulse=0;lastAt=0;
   dusk=false;
   if(savedSunPosition)(lights.sun as T.DirectionalLight).position.copy(savedSunPosition);
-  root.visible=false;curtainRoot.position.y=dropFor(0);
+  streets.update(0,0);paths.update(0);visuals.visible=false;curtainRoot.position.y=dropFor(0);
   scene.background=baseBackground.clone();
   scene.environmentIntensity=baseEnvironment;
   lights.hemi.intensity=baseHemi;lights.sun.intensity=baseSun;lights.fill.intensity=baseFill;
   (lights.sun as T.DirectionalLight).color.setHex(0xffefd6);
   (lights.fill as T.DirectionalLight).color.setHex(0xc1d8e0);
   renderer.toneMappingExposure=baseExposure;
-  scene.fog=baseFog;
+  fog.density=0;scene.fog=baseFog??fog;
   for(const light of beaconLights)light.intensity=0;
   for(const material of beaconMaterials)material.emissiveIntensity=0;
   lastSnapshot=null;
@@ -372,7 +401,7 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
 
  function snapshot():OpeningAtmosphereSnapshot{
   const s:OpeningAtmosphereSnapshot={
-   phase,curtainProgress:Math.round(progress*1000)/1000,curtainVisible:root.visible,releasing,
+   phase,curtainProgress:Math.round(progress*1000)/1000,curtainVisible:visuals.visible,releasing,
    background:'#'+new T.Color(scene.background instanceof T.Color?scene.background:DAY_BG).getHexString(),
    fogDensity:scene.fog instanceof T.FogExp2?scene.fog.density:0,
    hemiIntensity:Math.round(lights.hemi.intensity*100)/100,
@@ -402,6 +431,7 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
   get releasing(){return releasing;},
   get dusk(){return dusk;},
   dispose(){
+   streets.dispose();paths.dispose();
    root.traverse(o=>{
     const renderable=o as T.Mesh;
     if(!renderable.isMesh&&!(renderable as unknown as T.LineSegments).isLineSegments)return;

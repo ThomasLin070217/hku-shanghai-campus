@@ -121,7 +121,17 @@ function walkTo(x:number,z:number,max=20000){
 function runOut(host:ReturnType<typeof makeHost>['host'],cap=RUNOUT_EMIT_CAP+1){
  game.paused=false;
  let elapsed=0;
- while(host.stage()!=='ending'&&elapsed<cap){host.update(1/60);elapsed+=1/60;}
+ while(host.stage()==='sports'&&elapsed<cap){host.update(1/60);elapsed+=1/60;}
+ assert.equal(host.stage(),'roll_call');
+ assert.match(host.objective()!.text,/100.*100/);
+ assert.equal(host.emit('ending_finished'),false);
+ host.update(15);
+ assert.equal(host.stage(),'roll_call','no timed auto-confirmation');
+ game.paused=true;
+ assert.equal(host.interact(),false);
+ game.paused=false;
+ assert.equal(host.interact(),true,'F sends the all-clear');
+ assert.equal(host.stage(),'ending');
  return elapsed;
 }
 
@@ -181,9 +191,7 @@ group('(d) the lock validates with the puzzle answers, then the crowded run emit
  assert.equal(nav.blocked(centre.x,centre.z,0),false,'the player can walk through');
  assert.equal(host.stage(),'sports','the stage holds on sports while the crowd runs out');
  const waited=runOut(host);
- assert.equal(host.stage(),'ending','door_opened moves the campaign to the ending after the run-out');
- host.update(1/120);
- assert.equal(music.at(-1),'stop','the last student through the door hands the bed back');
+ assert.equal(host.stage(),'ending','the all-clear moves the campaign to the ending after the run-out');
  assert.ok(waited<=RUNOUT_EMIT_CAP,`the run-out lands within its ${RUNOUT_EMIT_CAP} s cap (${waited.toFixed(2)} s)`);
  const threat=loadWorldThreat({storage:store.storage});
  assert.deepEqual(threat.flags,{lionDefeated:true,powerCut:true,localModelCleared:true},'the ending clears the local model');
@@ -382,7 +390,7 @@ group('(l) a corrupt world-threat record is not re-read every frame',()=>{
 
 group('(m) a run restored past the sports hall finds the door open, silently (M4)',()=>{
  game.doors[SPORTS_DOOR.id]=false;
- for(const stage of ['ending','done'] as const){
+ for(const stage of ['roll_call','ending','done'] as const){
   game.doors[SPORTS_DOOR.id]=false;
   const {host,notices}=makeHost({[WORLD_THREAT_KEY]:SEALED_WITH_POWER});
   host.start('mac-device',stage);

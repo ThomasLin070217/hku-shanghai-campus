@@ -24,8 +24,8 @@ import {B4_OFFICE, installOffice} from '../src/opening/b4Office';
  *   2. `liftSupport` answers the car floor inside the car and `null` outside it, at every
  *      height the car can occupy;
  *   3. the state machine, stepped at a fixed 1/120 s, starts parked at the **landing** (E.5):
- *      a landing call brings the empty car down in 6.0 s, a passenger then rides it back up in
- *      6.0 s, and the doors never open while the car is moving;
+ *      a landing call brings the empty car down in 5.0 s, a passenger then rides it back up in
+ *      5.0 s, and the doors never open while the car is moving;
  *   4. the built navigation agrees: the shaft is hollow, the doorway is open once the car's
  *      doors are, the car is not buried, the 5F plate is a floor and its walls are solid;
  *   5. the 5F plate sits above the room's clear height and no obstacle other than the lift's
@@ -110,7 +110,7 @@ function assertConstants(constants: ReturnType<typeof constantReport>) {
  check(Math.abs(floors.landing - 21.06) < EPS, 'floor:landing', `the 5F landing must be 21.06 m, read ${floors.landing}`);
  check(Math.abs(floors.landing - floors.expectedLanding) < EPS, 'floor:storeys',
   `the landing must be four ${L.floorToFloor} m storeys above the hall: ${floors.expectedLanding}, read ${floors.landing}`);
- check(/v9/.test(constants.revision) && /lift/.test(constants.revision) && /b6/.test(constants.revision), 'revision:bumped',
+ check(/v10-b6-lift-cds-lane/.test(constants.revision) && /lift/.test(constants.revision) && /b6/.test(constants.revision), 'revision:bumped',
   `OPENING_WORLD_REVISION must name the lift and the B6 move, read ${constants.revision}`);
 }
 
@@ -486,7 +486,11 @@ async function browserWalk(baseUrl: string, chromePath: string) {
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-  const href = `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}intro=0`;
+  const route=new URL(baseUrl);
+  route.searchParams.set('experience','opening');
+  route.searchParams.set('checkpoint','b6');
+  route.searchParams.set('intro','0');
+  const href=route.href;
   await send('Page.navigate', { url: href });
   for (let attempt = 0; attempt < 240; attempt++) {
    await sleep(250);
@@ -498,10 +502,7 @@ async function browserWalk(baseUrl: string, chromePath: string) {
   debug('__CAMPUS ready');
   await sleep(500);
   const startUrl = await ev<string>('location.href');
-  // The opening's invitation modal pauses the game once the player has moved; clearing the
-  // story beat first is the same debug hook the other opening checks use.
-  await ev('(()=>{try{__CAMPUS.openingDebug.readInvitation()}catch(e){}return true})()');
-  await sleep(300);
+  // Enter through the same accepted-errand checkpoint as the chapter menu.
   const begin = await ev<string>('(()=>{__CAMPUS.explorer.enterCompat();return __CAMPUS.explorer.game.pauseReason||""})()');
   const start = await position();
   trace.push({ mark: 'start', position: start, pauseReason: begin });
@@ -557,7 +558,20 @@ async function browserWalk(baseUrl: string, chromePath: string) {
   // puts the player on. The campus approach from the B5 handoff is walked end to end, waypoint
   // by waypoint, by `check-opening-integration`; this gate measures the lift, not the plaza.
   const b6Start = O.checkpoints.b6;
-  await ev(`(()=>{const g=__CAMPUS.explorer.game;g.body.position.fromArray(${JSON.stringify(b6Start)});g.body.velocity.set(0,0,0);g.body.grounded=true;g.paused=false;return true})()`);
+  check(Math.hypot(start[0]-b6Start[0],start[2]-b6Start[2])<.2,'browser:b6-start',
+   'the real checkpoint must start at the front doors');
+  const doorsAt = async (floor:number) => {
+   const result=await ev<boolean>(`(()=>{
+    const root=__CAMPUS.asset.root, mid=${CZ_}, half=${(L.door.z1-L.door.z0)/2};
+    const panels=root.getObjectByName('B6_landing_shutters')?.children || [];
+    const car=['north','south'].map(s=>root.getObjectByName('B4_lift_door_'+s));
+    // The docked pair and car leaves clear a half-opening each, but the other
+    // landing stays sealed. This catches mesh compaction detaching live leaves.
+    return panels.length===4&&car.every(o=>o?.parent&&Math.abs(o.position.z-mid)>1.45*half)
+     &&panels.every(o=>Math.abs(Math.abs(o.position.z-mid)-(Math.abs(o.position.y-${floor})<.01?1.5:.5)*half)<.03)
+   })()`);
+   check(result,'browser:sliding-mesh-'+floor,'landing and cabin doors must match the physical opening');
+  };
   const porch = await walk('porch', HALL.door, HALL.z1 + .35);
   const inside = await walk('south-doors', HALL.door, HALL.z1 - 1.1);
   check(Math.abs(inside.position[2] - (HALL.z1 - 1.1)) < .9 && Math.abs(inside.position[1] - L.ground) < .05, 'browser:south-doors',
@@ -586,10 +600,11 @@ async function browserWalk(baseUrl: string, chromePath: string) {
   check(wait.steps >= minSteps, 'browser:call-wait',
    `the descent was answered in ${wait.steps} steps; the ${L.dwellSeconds} s dwell + 2 × ${L.doorSeconds} s doors + ${L.travelSeconds} s ride needs at least ${minSteps}`);
 
+  await doorsAt(L.ground);
   const aboard = await walk('car', (L.x0 + L.x1) / 2, CZ_);
   check(aboard.ok && aboard.position[0] < L.x1 - .12, 'browser:aboard', `the player never reached the car: ${JSON.stringify(aboard)}`);
 
-  // The ride: 0.8 doors + 1.4 dwell + 0.8 doors + 6.0 travel + 0.8 doors. The car leaves on
+  // The ride: 0.8 doors + 1.4 dwell + 0.8 doors + 5.0 travel + 0.8 doors. The car leaves on
   // its own once a passenger has stood in it for the dwell.
   // The brief's passenger rule: while the car is moving the player cannot walk out of it.
   const rising = await stepLoop(30, `g.body.position.y>${L.ground + .9}`);
@@ -607,6 +622,7 @@ async function browserWalk(baseUrl: string, chromePath: string) {
   check(Math.abs(ride.y - L.landing) <= .05, 'browser:landing',
    `the player's y ended at ${ride.y} m; the landing is ${L.landing} m`);
 
+  await doorsAt(L.landing);
   const lobby = await walk('5f-lobby', LIFT_LANDING.lobbyX1 - .8, CZ_);
   const corridor = await walk('5f-corridor', LIFT_LANDING.corridorX1 - 1.0, CZ_, .20);
   check(Math.abs(corridor.position[1] - L.landing) <= .05, 'browser:corridor-floor',

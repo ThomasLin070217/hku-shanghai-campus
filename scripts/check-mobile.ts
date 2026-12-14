@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {joystickAxes,useTouchControls,TOUCH_DEAD_ZONE} from '../src/opening/touchInput';
 import {fullscreenLabel,fullscreenPlan} from '../src/opening/fullscreenPlan';
-import {defaultGraphicsQuality,TOUCH_MAX_PIXEL_RATIO} from '../src/viewer/graphicsQuality';
+import {createResolutionGovernor,defaultGraphicsQuality,TOUCH_MAX_PIXEL_RATIO} from '../src/viewer/graphicsQuality';
 
 let passed=0;const failures:string[]=[];
 function check(name:string,fn:()=>void){
@@ -89,6 +89,22 @@ check('quality: a mouse never gets the touch-low default',()=>{
 });
 check('quality: an unknown override or stored value is ignored',()=>{
  assert.equal(defaultGraphicsQuality({override:'high',stored:'auto',touch:true,shortestSide:400}),'low');
+});
+
+check('quality: ignore isolated long stalls but downscale sustained low FPS and recover',()=>{
+ const gov=createResolutionGovernor();
+ for(let i=0;i<45;i++)gov.sample(1000/60);
+ for(const stall of [300,60000,Infinity,NaN,-1,0]){
+  gov.sample(stall);gov.sample(1000/60);
+  assert.equal(gov.step,0);close(gov.frameMs,1000/60,'ignore a single stall');
+ }
+ for(let i=0;i<8;i++)gov.sample(300);
+ assert.equal(gov.step,1);
+ for(let i=0;i<400;i++)gov.sample(1000/60);
+ assert.equal(gov.step,0);
+ gov.reset();
+ for(let i=0;i<60;i++)gov.sample(300);
+ assert.ok(gov.step>0,'a slow device must also progress through warmup');
 });
 
 // 4. The safe-area viewport.
@@ -190,7 +206,7 @@ check('touch.css: desk-only chrome is hidden on a phone, never overlapped',()=>{
 check('renderer: touch devices cap at 1.15 and main.ts passes it',()=>{
  assert.equal(TOUCH_MAX_PIXEL_RATIO,1.15);
  const main=readFileSync(new URL('../src/main.ts',import.meta.url),'utf8');
- assert.match(main,/createSiteViewer\(host,\(\)=>true,touch\?TOUCH_MAX_PIXEL_RATIO:undefined\)/,'the cap is handed to the viewer');
+ assert.match(main,/createSiteViewer\(host,shouldRender,touch\?TOUCH_MAX_PIXEL_RATIO:undefined\)/,'the cap is handed to the viewer');
  assert.ok(main.includes("createTouchControls(explorer)"));
  assert.ok(main.includes("createFullscreenControl({stage:stageEl"));
 });

@@ -168,7 +168,7 @@ def main_run(browser):
     page.evaluate(f'() => {{ {D}.triggerIncident(); {D}.reachB5(); {D}.openComputer("tasks"); {D}.readAlert(); }}')
     page.wait_for_timeout(600)
     # Assert the stage HERE, with the MacBook still open. The player has stood on the Building 4
-    # handoff point (58, 25) since boot: nothing in this chapter moves them. So the moment the
+    # handoff point (58, 7.5) since boot: nothing in this chapter moves them. So the moment the
     # game runs unpaused at `to_b4` the handoff gate fires, by design, and the stage becomes
     # `complete`. Asserting after `resume()` raced that frame and only passed while frames were
     # slow enough to lose (found 2026-11-25: 66/0 on one build, 65/1 on a faster one).
@@ -187,7 +187,7 @@ def main_run(browser):
     # ---- B4 Keyboard Wall ----
     boundary(page, 'Chapter 1 -> B4', 'b4_enter', 'CHAPTER 1 · BUILDING 4', href, '01-b4-card.png')
     resume(page)
-    page.evaluate('() => window.__t6.place(58, 19.2)')
+    page.evaluate('() => window.__t6.place(58, 2.4)')
     check('B4: walking in through the door emits enter_b4', until(page, "() => window.__CAMPUS.campaign.state().stage === 'b4_keyboard'", 60), snap(page))
     B4 = 'window.__CAMPUS.campaign.debug.b4'
     stand = page.evaluate(f'() => {B4}.stations()')
@@ -213,7 +213,7 @@ def main_run(browser):
     # ---- Chapter 2: the lawn ----
     boundary(page, 'B4 -> Chapter 2', 'to_lawn', 'CHAPTER 2', href, '02-lawn-card.png')
     resume(page)
-    page.evaluate('() => window.__t6.place(58, 25)')
+    page.evaluate('() => window.__t6.place(58, 7.5)')
     page.wait_for_timeout(1500)
     check('B4: the chapter lights go out once the player is outside B04', until(page, "() => !window.__CAMPUS.asset.root.getObjectByName('B4_room_lights')", 30))
     # Ruling 39 (FU6): the restored room keeps its dim, contained powered state.
@@ -230,13 +230,22 @@ def main_run(browser):
     page.evaluate(f'() => window.__t6.place({entry[0]}, {entry[2]})')
     check('lawn: reaching the shelter emits reach_lawn', until(page, "() => window.__CAMPUS.campaign.state().stage === 'lawn'", 60), snap(page))
     L = 'window.__CAMPUS.campaign.debug.lawn'
-    until(page, f"() => {L}.state().phase !== 'safe'", 30)
+    check('lawn: the live guardian briefing plays', until(page, "() => document.body.dataset.guardian === 'intro'", 30))
+    page.keyboard.press('f')
+    check('lawn: skip returns to the field', until(page, "() => document.body.dataset.guardian === 'field'", 12))
+    page.keyboard.press('c')
+    page.locator('.guardian-console').wait_for(state='visible')
+    check('lawn: the MacBook opens on a disconnected circuit', page.locator('.guardian-send').is_disabled())
+    for tile in (0,0,0,1,5,5,5):
+        page.locator('.guardian-board button').nth(tile).click()
+    page.locator('.guardian-send').click()
+    page.locator('.guardian-console').wait_for(state='hidden')
     page.evaluate("() => { document.getElementById('toast').textContent = ''; }")
     before = page.evaluate(f'() => {L}.state().phase')
     page.keyboard.press('q')
     page.wait_for_timeout(800)
     after = page.evaluate(f'() => ({{phase: {L}.state().phase, toast: document.getElementById("toast").textContent}})')
-    check('lawn: a real Q press reaches the fight (interrupt or its rule notice)', after['phase'] == 'stunned' or bool(after['toast']), (before, after))
+    check('lawn: a premature Q explains how to draw a charge', after['phase'] == 'stunned' or bool(after['toast']), (before, after))
     vm = page.evaluate(VIEW_MODEL)
     check('lawn: the fight view shows no held MacBook and no arms (story stow)', bool(vm) and vm['held'] and not vm['arms'], vm)
     shot(page, '03-lawn-fight.png')
@@ -269,6 +278,9 @@ def main_run(browser):
     # boundary can take several minutes of wall time; 900 s is the cap, and the
     # wait returns as soon as the stage lands (a focused low-quality browser run
     # measured ~290 s).
+    ready = until(page, "() => window.__CAMPUS.campaign.state()?.stage === 'roll_call'", 900)
+    check('sports: await confirmation after the headcount', ready, snap(page))
+    page.keyboard.press('f')
     boundary(page, 'Chapter 3 -> ending', 'ending', 'EPILOGUE', href, '06-ending-card.png', 900)
     resume(page)
     t0 = time.time()
@@ -416,7 +428,10 @@ def lawn_cinema(browser):
     page.wait_for_timeout(2500)
     at_lawn = page.evaluate(NO_CINEMA)
     check('lawn: no opening letterbox or title while the campaign runs', not at_lawn['cinemaShown'] and not at_lawn['bodyClass'], at_lawn)
-    shot(page, '09-lawn-no-cinema.png')
+    shot(page, '09-lawn-briefing.png')
+    if page.evaluate("() => document.body.dataset.guardian === 'intro'"):
+        page.keyboard.press('f')
+    page.wait_for_function("() => document.body.dataset.guardian === 'field'")
     hearts = page.evaluate('() => window.__CAMPUS.campaign.debug.lawn.hearts()')
     page.evaluate('() => window.__CAMPUS.campaign.debug.lawn.capture()')
     page.wait_for_timeout(2500)

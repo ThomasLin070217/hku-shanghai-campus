@@ -1,3 +1,4 @@
+import {returnKeycap,seatKeycap} from './opening/keycapMotion';
 import {CDS1_KEYS, readKeyboardProgress, saveKeyboardProgress} from './opening/keyboardProgress';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -319,28 +320,14 @@ function updatePuzzleCaps(now: number) {
       cap.group.rotation.set(-Math.PI / 2, cap.yaw, 0);
       cap.group.scale.setScalar(1);
     } else if (cap.puzzle === 'flying') {
-      const progress = Math.min(1, (now - cap.flyStart) / 700);
-      const eased = progress < .5 ? 2 * progress * progress : 1 - Math.pow(-2 * progress + 2, 2) / 2;
-      cap.group.position.lerpVectors(cap.flyFrom, cap.rest, eased);
-      cap.group.position.y += Math.sin(Math.PI * progress) * .34;
-      cap.group.rotation.x = -Math.PI / 2 * (1 - eased) + Math.sin(Math.PI * progress) * .22;
-      cap.group.rotation.y = cap.yaw * (1 - eased);
-      cap.group.rotation.z = Math.sin(Math.PI * progress) * .20;
-      cap.group.scale.setScalar(1 + Math.sin(Math.PI * progress) * .08);
-      if (progress >= 1) {
-        cap.group.scale.setScalar(1);
-        cap.group.rotation.set(0, 0, 0);
+      if (returnKeycap(cap.group, cap.flyFrom, cap.rest, cap.yaw, now - cap.flyStart)) {
         cap.puzzle = 'seated';
         cap.seatedAt = now;
         puzzleInserted++;
         updatePuzzleHud();
       }
     } else if (cap.puzzle === 'seated') {
-      const sink = Math.min(1, (now - cap.seatedAt) / 450);
-      const sinkEase = 1 - Math.pow(1 - sink, 3);
-      cap.group.position.set(cap.rest.x, cap.rest.y, cap.rest.z - .012 * sinkEase);
-      cap.group.rotation.set(0, 0, 0);
-      cap.group.scale.setScalar(1 - .035 * Math.sin(sink * Math.PI));
+      const sink = seatKeycap(cap.group, cap.rest, now - cap.seatedAt);
       if (sink >= .8 && !cap.lit) {
         cap.lit = true;
         if (cap.glow) {

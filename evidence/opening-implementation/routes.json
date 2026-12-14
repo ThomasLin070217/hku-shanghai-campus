@@ -1,76 +1,80 @@
 [
   {
+    "name": "CDS-1 ceiling and welcome pair, B6 north wall and sliding doors",
+    "passed": true
+  },
+  {
     "name": "Bus inside to exit",
     "seconds": 2.0166666666666666,
     "end": [
       63.40178747633838,
       0.18,
-      27.863235550996432
+      10.363235550996329
     ]
   },
   {
     "name": "Building4 to Building5 then turn right",
-    "seconds": 69.08333333333333,
+    "seconds": 62.108333333333334,
     "end": [
-      63.920922235645655,
+      63.285905328472616,
       0.02,
-      -61.00570638319757
+      -61.49919768461284
     ]
   },
   {
     "name": "Building5 to the Building 6 lift",
-    "seconds": 49.06666666666667,
+    "seconds": 48.80833333333333,
     "end": [
-      2.3025420506144654,
+      2.302542050609749,
       5.1,
-      -56.83681214685705
+      -56.83681214693074
     ]
   },
   {
     "name": "Building6 back to Building5",
-    "seconds": 49.05,
+    "seconds": 48.8,
     "end": [
-      63.920916649649484,
+      63.28591248307599,
       0.02,
-      -61.0057089167139
+      -61.49919933200583
     ]
   },
   {
     "name": "Building5 to Building4 handoff",
-    "seconds": 66.58333333333333,
+    "seconds": 59.6,
     "end": [
-      58.00053473112215,
+      58.000534814709326,
       0.08,
-      25.071765041024463
+      7.57177824368309
     ]
   },
   {
     "name": "findPath spawn -> busExit",
-    "length": 5.866,
+    "length": 5.465,
     "points": 3,
-    "visited": 6,
+    "visited": 7,
     "end": [
       63.4,
       0.08,
-      27.8
+      10.3
     ]
   },
   {
     "name": "findPath busExit -> staff",
-    "length": 128.791,
-    "points": 8,
-    "visited": 2217,
+    "length": 118.027,
+    "points": 9,
+    "visited": 2633,
     "end": [
-      64,
+      63.35,
       0.02,
-      -61
+      -61.5
     ]
   },
   {
     "name": "findPath staff -> B6 lift",
-    "length": 75.375,
-    "points": 7,
-    "visited": 2401,
+    "length": 103.592,
+    "points": 8,
+    "visited": 1731,
     "end": [
       2.3,
       5.1,
@@ -79,55 +83,55 @@
   },
   {
     "name": "findPath B6 lift -> staff",
-    "length": 105.317,
-    "points": 8,
-    "visited": 1103,
+    "length": 103.758,
+    "points": 9,
+    "visited": 1120,
     "end": [
-      64,
+      63.35,
       0.02,
-      -61
+      -61.5
     ]
   },
   {
     "name": "findPath staff -> handoff",
-    "length": 139.124,
-    "points": 9,
-    "visited": 2672,
+    "length": 130.827,
+    "points": 8,
+    "visited": 2315,
     "end": [
       58,
       0.08,
-      25
+      7.5
     ]
   },
   {
     "name": "findPath B5 door -> handoff",
-    "length": 120.986,
-    "points": 6,
-    "visited": 2630,
+    "length": 120.992,
+    "points": 7,
+    "visited": 2286,
     "end": [
       58,
       0.08,
-      25
+      7.5
     ]
   },
   {
     "name": "findPath b5safe -> handoff",
-    "length": 120.986,
-    "points": 6,
-    "visited": 2630,
+    "length": 120.992,
+    "points": 7,
+    "visited": 2286,
     "end": [
       58,
       0.08,
-      25
+      7.5
     ]
   },
   {
     "name": "Building5 door through the planting-bed gap",
-    "seconds": 10.491666666666667,
+    "seconds": 4.341666666666667,
     "end": [
       58,
       0,
-      -26.521666666664636
+      -42.511666666665825
     ]
   },
   {

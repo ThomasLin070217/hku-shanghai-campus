@@ -1,7 +1,8 @@
 {
   "version": 9,
   "videoRevision": "2026-11-16-photo-followup",
-  "date": "2026-11-16",
+  "date": "2026-12-13",
+  "groundReference": "docs/GROUND-2026-12-13.md",
   "glazing": {
     "revision": "glass1",
     "profiles": {
@@ -53,6 +54,9 @@
     "imageryDate": "unknown",
     "worldUnits": "metres",
     "globalScaleFactor": 1,
+    "towerCentreSpacing": 73,
+    "northFacadeGapEstimate": 13,
+    "towerSpacingUncertainty": 3,
     "columnCentreSpacing": 116,
     "columnSpacingUncertainty": 3
   },
@@ -62,7 +66,7 @@
       "label": "Building 1 · West north tower",
       "kind": "frameTower",
       "x": -58,
-      "z": -2,
+      "z": -19.5,
       "width": 59.5,
       "depth": 45,
       "height": 79.6,
@@ -78,14 +82,14 @@
       "label": "Building 2 · West south tower",
       "kind": "frameTower",
       "x": -58,
-      "z": 70,
+      "z": 53.5,
       "width": 59.5,
       "depth": 35.5,
       "height": 79.6,
       "floors": 17,
       "bays": 25,
       "rotation": 0,
-      "source": "SM06（列位置推断）,P01,A02,A04,A05",
+      "source": "SM04（西列同图比对）,SM06（列位置推断）,P01,A02,A04,A05",
       "confidence": "外形可靠；楼号位置由用户导览图复核；水平量级经卫星核对、列位置推断；高度仍估计",
       "usage": "三期范围，具体功能待核实"
     },
@@ -94,7 +98,7 @@
       "label": "CDS-2 · Building 3",
       "kind": "bandTower",
       "x": 58,
-      "z": 70,
+      "z": 53.5,
       "width": 59.7,
       "depth": 37.3,
       "height": 66.15,
@@ -110,7 +114,7 @@
       "label": "CDS-1 · Building 4",
       "kind": "bandTower",
       "x": 58,
-      "z": -2,
+      "z": -19.5,
       "width": 59.7,
       "depth": 45,
       "height": 66.15,
@@ -188,10 +192,10 @@
   },
   "assets": {
     "HKU-Shanghai-Campus": {
-      "bytes": 19419316,
+      "bytes": 23954300,
       "before": {
-        "triangles": 202946,
-        "meshes": 1117,
+        "triangles": 236176,
+        "meshes": 1180,
         "size": [
           208,
           85.59999848008155,
@@ -209,8 +213,8 @@
         ]
       },
       "after": {
-        "triangles": 202946,
-        "meshes": 1117,
+        "triangles": 236176,
+        "meshes": 1180,
         "size": [
           208,
           85.59999848008155,
@@ -230,10 +234,10 @@
       "reload": "passed"
     },
     "HKU-Shanghai-Opening": {
-      "bytes": 22458480,
+      "bytes": 35613376,
       "before": {
-        "triangles": 224530,
-        "meshes": 1771,
+        "triangles": 343930,
+        "meshes": 1652,
         "size": [
           208,
           85.59999848008155,
@@ -251,8 +255,8 @@
         ]
       },
       "after": {
-        "triangles": 224530,
-        "meshes": 1771,
+        "triangles": 343930,
+        "meshes": 1655,
         "size": [
           208,
           85.59999848008155,
@@ -272,14 +276,14 @@
       "reload": "passed"
     },
     "HKU-Shanghai-Campus-no-ground": {
-      "bytes": 14963484,
+      "bytes": 17634748,
       "before": {
-        "triangles": 144245,
-        "meshes": 1036,
+        "triangles": 174705,
+        "meshes": 1086,
         "size": [
           190,
           85.59999848008155,
-          223.94999997615815
+          207.44999997615815
         ],
         "min": [
           -95,
@@ -289,16 +293,16 @@
         "max": [
           95,
           81.0999984741211,
-          91.44999997615814
+          74.94999997615814
         ]
       },
       "after": {
-        "triangles": 144245,
-        "meshes": 1036,
+        "triangles": 174705,
+        "meshes": 1086,
         "size": [
           190,
           85.59999848008155,
-          223.94999997615815
+          207.44999997615815
         ],
         "min": [
           -95,
@@ -308,13 +312,13 @@
         "max": [
           95,
           81.0999984741211,
-          91.44999997615814
+          74.94999997615814
         ]
       },
       "reload": "passed"
     },
     "buildings/B01": {
-      "bytes": 1315328,
+      "bytes": 1315336,
       "before": {
         "triangles": 10674,
         "meshes": 76,
@@ -356,7 +360,7 @@
       "reload": "passed"
     },
     "buildings/B02": {
-      "bytes": 1207772,
+      "bytes": 1208152,
       "before": {
         "triangles": 9778,
         "meshes": 76,
@@ -440,10 +444,10 @@
       "reload": "passed"
     },
     "buildings/B04": {
-      "bytes": 4271688,
+      "bytes": 4824056,
       "before": {
-        "triangles": 39442,
-        "meshes": 167,
+        "triangles": 44976,
+        "meshes": 190,
         "size": [
           60.779998779296875,
           67.1800003528595,
@@ -461,8 +465,8 @@
         ]
       },
       "after": {
-        "triangles": 39442,
-        "meshes": 167,
+        "triangles": 44976,
+        "meshes": 190,
         "size": [
           60.779998779296875,
           67.1800003528595,
@@ -482,10 +486,10 @@
       "reload": "passed"
     },
     "buildings/B05": {
-      "bytes": 663808,
+      "bytes": 665240,
       "before": {
         "triangles": 5576,
-        "meshes": 63,
+        "meshes": 64,
         "size": [
           60.400001525878906,
           25.51000076159835,
@@ -504,7 +508,7 @@
       },
       "after": {
         "triangles": 5576,
-        "meshes": 63,
+        "meshes": 64,
         "size": [
           60.400001525878906,
           25.51000076159835,
@@ -524,41 +528,41 @@
       "reload": "passed"
     },
     "buildings/B06": {
-      "bytes": 665384,
+      "bytes": 871152,
       "before": {
-        "triangles": 6551,
-        "meshes": 88,
+        "triangles": 8639,
+        "meshes": 96,
         "size": [
-          34.45000076293945,
+          39.23099899291992,
           25.059999974817035,
           37.80000114440918
         ],
         "min": [
-          -17.225000381469727,
+          -19.61549949645996,
           -0.05999999865889549,
           -18.225000381469727
         ],
         "max": [
-          17.225000381469727,
+          19.61549949645996,
           24.99999997615814,
           19.575000762939453
         ]
       },
       "after": {
-        "triangles": 6551,
-        "meshes": 88,
+        "triangles": 8639,
+        "meshes": 96,
         "size": [
-          34.45000076293945,
+          39.23099899291992,
           25.059999974817035,
           37.80000114440918
         ],
         "min": [
-          -17.225000381469727,
+          -19.61549949645996,
           -0.05999999865889549,
           -18.225000381469727
         ],
         "max": [
-          17.225000381469727,
+          19.61549949645996,
           24.99999997615814,
           19.575000762939453
         ]
@@ -566,10 +570,10 @@
       "reload": "passed"
     },
     "buildings/B07": {
-      "bytes": 658460,
+      "bytes": 659860,
       "before": {
         "triangles": 5576,
-        "meshes": 63,
+        "meshes": 64,
         "size": [
           60.20000076293945,
           25.51000076159835,
@@ -588,7 +592,7 @@
       },
       "after": {
         "triangles": 5576,
-        "meshes": 63,
+        "meshes": 64,
         "size": [
           60.20000076293945,
           25.51000076159835,
@@ -650,7 +654,7 @@
       "reload": "passed"
     },
     "B05-4F-Stepped-Lounge": {
-      "bytes": 384220,
+      "bytes": 380300,
       "before": {
         "triangles": 4080,
         "meshes": 20,
@@ -692,10 +696,10 @@
       "reload": "passed"
     },
     "CDS1-Observed-Lobby": {
-      "bytes": 309072,
+      "bytes": 1166300,
       "before": {
-        "triangles": 2874,
-        "meshes": 33,
+        "triangles": 15808,
+        "meshes": 56,
         "size": [
           18.18000030517578,
           7.779999908208847,
@@ -713,8 +717,8 @@
         ]
       },
       "after": {
-        "triangles": 2874,
-        "meshes": 33,
+        "triangles": 15808,
+        "meshes": 56,
         "size": [
           18.18000030517578,
           7.779999908208847,
@@ -734,13 +738,13 @@
       "reload": "passed"
     },
     "CDS1-13F-Public-Area": {
-      "bytes": 134908,
+      "bytes": 130904,
       "before": {
         "triangles": 1172,
-        "meshes": 18,
+        "meshes": 17,
         "size": [
           18.079999923706055,
-          3.407599997520447,
+          3.407600075006485,
           15.079999923706055
         ],
         "min": [
@@ -750,16 +754,16 @@
         ],
         "max": [
           9,
-          3.2476000010967256,
+          3.2476000785827637,
           7.5
         ]
       },
       "after": {
         "triangles": 1172,
-        "meshes": 18,
+        "meshes": 17,
         "size": [
           18.079999923706055,
-          3.407599997520447,
+          3.407600075006485,
           15.079999923706055
         ],
         "min": [
@@ -769,56 +773,56 @@
         ],
         "max": [
           9,
-          3.2476000010967256,
+          3.2476000785827637,
           7.5
         ]
       },
       "reload": "passed"
     },
     "Observed-Keyboard-Wall-Lounge": {
-      "bytes": 4709460,
+      "bytes": 11099856,
       "before": {
-        "triangles": 51180,
-        "meshes": 359,
+        "triangles": 116342,
+        "meshes": 350,
         "size": [
-          10.800000190734863,
-          3.999999996870756,
+          10.832400894351304,
+          3.999999917805195,
           16.7390000474602
         ],
         "min": [
-          -5.400000095367432,
-          -0.15999999821186067,
+          -5.419900894165039,
+          -0.16000000363588335,
           -4.238999999776483
         ],
         "max": [
-          5.400000095367432,
-          3.8399999986588953,
+          5.412500000186265,
+          3.8399999141693115,
           12.500000047683717
         ]
       },
       "after": {
-        "triangles": 51180,
-        "meshes": 359,
+        "triangles": 116342,
+        "meshes": 353,
         "size": [
-          10.800000190734863,
-          3.999999996870756,
+          10.832400894351304,
+          3.999999917805195,
           16.7390000474602
         ],
         "min": [
-          -5.400000095367432,
-          -0.15999999821186067,
+          -5.419900894165039,
+          -0.16000000363588335,
           -4.238999999776483
         ],
         "max": [
-          5.400000095367432,
-          3.8399999986588953,
+          5.412500000186265,
+          3.8399999141693115,
           12.500000047683717
         ]
       },
       "reload": "passed"
     },
     "Observed-HKU-Flip-Wall-Corridor": {
-      "bytes": 2169632,
+      "bytes": 2124028,
       "before": {
         "triangles": 7692,
         "meshes": 576,
@@ -860,7 +864,7 @@
       "reload": "passed"
     },
     "Observed-Ring-Display-Room": {
-      "bytes": 1027820,
+      "bytes": 1025456,
       "before": {
         "triangles": 10796,
         "meshes": 31,

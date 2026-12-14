@@ -39,8 +39,9 @@
     "name": "A012 retired / ground and overhead clear",
     "layout": {
       "x": 58,
-      "z": -39.75,
-      "length": 31.1,
+      "z": -48.5,
+      "planterZ": -53.4,
+      "length": 13.6,
       "width": 14,
       "bottom": 5.8,
       "height": 6.8
@@ -50,8 +51,8 @@
     "name": "east-west passage beside observed troughs",
     "end": [
       78.4000000000027,
-      0,
-      -36.25
+      0.05,
+      -45
     ]
   },
   {

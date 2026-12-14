@@ -22,12 +22,17 @@ try{
  await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('server exited');}),new Promise((_,reject)=>setTimeout(()=>reject(Error('listen timeout')),4000).unref())]);
  // --- capabilities v2 (no game needed) ---
  const caps=(await getJson('/capabilities')).body;
- assert.equal(caps.protocolVersion,'hku-campus/2.0');assert.equal(caps.ready,false);assert.equal(caps.tools.length,15);
+ assert.equal(caps.protocolVersion,'hku-campus/2.0');assert.equal(caps.ready,false);assert.equal(caps.tools.length,16);
  for(const feature of ['events-sse','perception','directives','path','world'])assert.ok(caps.features.includes(feature),'missing feature '+feature);
  assert.equal(caps.mcp.resources,3);assert.equal(caps.mcp.prompts,1);
  assert.equal(caps.endpoints.eventsStream,'GET /events/stream?afterSeq=N');assert.equal(caps.endpoints.path,'GET /path?from=[x,y,z]&to=[x,y,z]&clearance=0.34&maxNodes=20000');
  assert.equal(caps.limits.directiveMaxMs,30000);assert.equal(caps.limits.eventBuffer,2048);
- console.log('PASS capabilities protocol 2.0, 15 tools, features/endpoints/mcp resources+prompts/limits');
+ console.log('PASS capabilities protocol 2.0, 16 tools, features/endpoints/mcp resources+prompts/limits');
+ const offline=(await getJson('/playtest')).body;
+ assert.equal(offline.status,'waiting_for_game');
+ assert.equal(offline.base,base);
+ assert.ok(caps.tools.some(t=>t.name==='campus_playtest'));
+ assert.equal((await fetch(base+'/playtest',{headers:{Origin:'https://untrusted.invalid'}})).status,403);
  // --- not_ready + empty snapshot + query validation ---
  assert.equal((await fetch(base+'/entities')).status,503);
  assert.equal((await fetch(base+'/observe')).status,503);
@@ -46,6 +51,7 @@ try{
   if(msg.type!=='rpc')return;
   let result;
   if(msg.method==='path')result=msg.args?.to?.[0]===999?{ok:false,path:[[0,0,0]],length:0,reachable:false,partial:true,reason:'unreachable'}:{ok:true,path:[[0,0,0],[10,0,10]],length:14.14,reachable:true,partial:false,visited:7,args:msg.args};
+  else if(msg.method==='observe')result={ok:true,method:'observe',args:msg.args,state:{frame:17,paused:false,aiEnabled:false,opening:{playtest:{stage:'b4_keyboard',interactions:['key_C']}}}};
   else if(msg.method==='world')result={ok:true,method:'world',schema:'hku-scene/1',revision:'test-rev',protocolVersion:'hku-campus/2.0',args:msg.args};
   else if(msg.method==='act'){actBodies.push(msg.args);result={ok:true,accepted:true,command:{commandId:msg.args?.commandId,status:'accepted'}};}
   else result={ok:true,method:msg.method,args:msg.args};
@@ -54,6 +60,9 @@ try{
  await once(socket,'open');socket.send(JSON.stringify({type:'ready'}));
  for(let i=0;i<100;i++){if((await(await fetch(base+'/health')).json()).ready)break;await sleep(20);}
  assert.equal((await getJson('/health')).body.ready,true);
+ const briefing=(await getJson('/playtest')).body;
+ assert.equal(briefing.status,'needs_user');assert.deepEqual(briefing.mission.interactions,['key_C']);
+ assert.equal(actBodies.length,0);
  // --- observe afterSeq / entities / path / world passthrough ---
  const observe=await getJson('/observe');assert.equal(observe.body.method,'observe');assert.deepEqual(observe.body.args,{});
  const observeAfter=await getJson('/observe?afterSeq=7');assert.deepEqual(observeAfter.body.args,{afterSeq:7});
@@ -90,7 +99,7 @@ try{
  for(let i=0;i<100;i++){if((await(await fetch(base+'/health')).json()).events.sseClients===0)break;await sleep(20);}
  assert.equal((await getJson('/health')).body.events.sseClients,0,'SSE subscriber must be cleaned up on disconnect');
  console.log('PASS SSE replay (id 2) + live id 3/4 with event/id/data format and disconnect cleanup');
- // --- MCP stdio: 15 tools, resources, prompts, directives translation ---
+ // --- MCP stdio: 16 tools, resources, prompts, directives translation ---
  mcp=spawn(process.execPath,['scripts/agent-mcp.mjs'],{env:{...process.env,HKU_AGENT_URL:base},stdio:['pipe','pipe','pipe']});
  createInterface({input:mcp.stdout}).on('line',line=>{let msg;try{msg=JSON.parse(line);}catch{mcpBadLines.push(line);return;}const handler=mcpPending.get(msg.id);if(handler){mcpPending.delete(msg.id);handler(msg);}});
  const rpc=(method,params={})=>new Promise((resolve,reject)=>{const id=++counter,timer=setTimeout(()=>{mcpPending.delete(id);reject(Error('MCP timeout '+method));},8000);mcpPending.set(id,msg=>{clearTimeout(timer);resolve(msg);});mcp.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n');});

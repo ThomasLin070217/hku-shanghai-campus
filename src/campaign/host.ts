@@ -1,5 +1,7 @@
+import {loungeWaypoint} from '../opening/b4Layout';
+import {OPENING} from '../opening/spatialLayout';
 import {
- CAMPAIGN_SAVE_KEY,CAMPAIGN_STAGES,CAMPAIGN_TRANSITIONS,campaignChapterOf,createCampaignState,parseCampaignState,reduceCampaign,stageIndex,
+ CAMPAIGN_SAVE_KEY,CAMPAIGN_STAGES,CAMPAIGN_TRANSITIONS,campaignChapterOf,createCampaignState,encodeCampaignState,parseCampaignState,reduceCampaign,stageIndex,
  type CampaignEvent,type CampaignStage,type CampaignState,
 } from './state';
 import type {Chapter,ChapterContext,ChapterId,Objective} from './types';
@@ -16,7 +18,7 @@ export interface CampaignHostOptions{
  onChapterBoundary?:(stage:CampaignStage)=>void;
 }
 
-/** Full-screen card shown when the campaign enters each chapter boundary stage. */
+/** Chapter slate shown when the campaign enters each chapter boundary stage. */
 const STAGE_CARDS:Partial<Record<CampaignStage,[string,string]>>={
  b4_enter:['CHAPTER 1 · BUILDING 4','The Keyboard Wall'],
  to_lawn:['CHAPTER 2','The Lawn Guardian'],
@@ -62,7 +64,7 @@ export function createCampaignHost(o:CampaignHostOptions){
  function load():CampaignState|null{
   try{const raw=storage?.getItem(CAMPAIGN_SAVE_KEY);return raw?parseCampaignState(JSON.parse(raw)):null;}catch{return null;}
  }
- function persist(){if(!state)return;try{storage?.setItem(CAMPAIGN_SAVE_KEY,JSON.stringify(state));}catch{/* The run can still finish in memory. */}}
+ function persist(){if(!state)return;try{storage?.setItem(CAMPAIGN_SAVE_KEY,JSON.stringify(encodeCampaignState(state)));}catch{/* The run can still finish in memory. */}}
  function instance(id:ChapterId){let c=instances.get(id);if(!c){c=factories[id]();instances.set(id,c);}return c;}
  /** The chapter a walking stage leads into: its entry event leaves this stage. */
  function walkTarget(stage:CampaignStage):Chapter|null{
@@ -153,6 +155,16 @@ export function createCampaignHost(o:CampaignHostOptions){
   attached:()=>[...attached.keys()],
   start,reset,emit,update,objective,
   interact:()=>{if(!state)return false;sync();return active()?.interact()??false;},
+  playOptions:()=>{
+   if(state?.stage==='to_lawn'){
+    const p=o.context.explorer.game.body.position,r=OPENING.b4;
+    if(p.x>r.x0&&p.x<r.x1&&p.z>=r.z0&&p.z<=r.z1+.1)
+     return {interactions:[],mechanic:{stand:loungeWaypoint(p,'exit',OPENING.handoff)}};
+   }
+   return state?active()?.playOptions?.():undefined;
+  },
+  playAction:(id:string)=>!!state&&!!active()?.playAction?.(id),
+  guardian:()=>active()?.guardian?.()??null,
   /** Debug hooks of every attached chapter, by id (DEV/review only, via window.__CAMPUS.campaign). */
   get debug(){return Object.fromEntries([...attached].map(([id,c])=>[id,c.debug??{}])) as Partial<Record<ChapterId,NonNullable<Chapter['debug']>>>;},
   dispose(){detachAll();},

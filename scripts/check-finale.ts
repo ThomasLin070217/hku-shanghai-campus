@@ -76,12 +76,12 @@ const early=lit();
 assert.equal(early.length,state.windowsLit,'the instance colours agree with the state');
 const earlyMaxY=Math.max(...early.map(w=>w.y));
 assert.ok(earlyMaxY<(7+(firstTowerHeight-5.2))/2,`B01 lights bottom-up: the lit rows stop at y=${earlyMaxY.toFixed(1)}`);
-assert.ok(early.every(w=>w.x>=-88.2&&w.x<=-27.6&&w.z>=-25&&w.z<=21.2),'the lit quads sit on B01\'s façades');
+assert.ok(early.every(w=>w.x>=-88.2&&w.x<=-27.6&&w.z>=-42.5&&w.z<=3.7),'the lit quads sit on B01\'s façades');
 // Every face of every tower lights, because the ending plays outside the courtyard.
 assert.ok(early.some(w=>Math.abs(w.x+87.87)<.2),'B01 west face is lit');
 assert.ok(early.some(w=>Math.abs(w.x+28.13)<.2),'B01 east face is lit');
-assert.ok(early.some(w=>Math.abs(w.z+24.62)<.2),'B01 north face is lit');
-assert.ok(early.some(w=>Math.abs(w.z-20.62)<.2),'B01 south face is lit');
+assert.ok(early.some(w=>Math.abs(w.z+42.12)<.2),'B01 north face is lit');
+assert.ok(early.some(w=>Math.abs(w.z-3.12)<.2),'B01 south face is lit');
 
 show.seek(1);
 state=show.state();
@@ -116,7 +116,7 @@ assert.equal(root.parent,null,'dispose detaches the show');
 const shellScene=new T.Scene();
 const shell=new T.Group();shell.name='B01';
 const shellMesh=new T.Mesh(new T.BoxGeometry(80,90,70),new T.MeshBasicMaterial());
-shellMesh.position.set(-58,45,-2);shell.add(shellMesh);shellScene.add(shell);
+shellMesh.position.set(-58,45,-19.5);shell.add(shellMesh);shellScene.add(shell);
 const shellShow=createFinaleLightShow(shellScene);
 const shellWindows=shellScene.getObjectByName('Finale_windows') as T.InstancedMesh;
 const b01Windows=shellShow.state().towers[0].total;
@@ -124,7 +124,7 @@ const sm=new T.Matrix4(),sv=new T.Vector3();
 let buried=0;
 for(let i=0;i<b01Windows;i++){
  shellWindows.getMatrixAt(i,sm);sv.setFromMatrixPosition(sm);
- const clear=sv.x<-98.1||sv.x>-17.9||sv.z<-37.1||sv.z>33.1;
+ const clear=sv.x<-98.1||sv.x>-17.9||sv.z<-54.6||sv.z>15.6;
  if(!clear)buried++;
 }
 assert.equal(buried,0,`no B01 window may sit inside the built shell (${buried} buried)`);

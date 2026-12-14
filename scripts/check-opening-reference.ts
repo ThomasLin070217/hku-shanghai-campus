@@ -7,6 +7,8 @@ import {CampusGame} from '../src/exploration/game';
 import {createNavigation} from '../src/exploration/navigation';
 import {BUILDINGS,SITE} from '../src/model/campusParameters';
 import {createOpeningWorld} from '../src/opening/world';
+import {voxelizeMaterials} from '../src/voxel/materials';
+import type {PrimitiveTrace} from '../src/scene/authoring';
 import {OPENING as O,DINNER_LAYOUT as D,DINNER_HEAD as H,dinnerHallPoint} from '../src/opening/spatialLayout';
 const w=createNavigation(BUILDINGS,SITE,true),world=createOpeningWorld(),g=new CampusGame(w,BUILDINGS,SITE);
 g.paused=false;g.body.position.fromArray(O.staff);g.body.grounded=true;
@@ -40,5 +42,37 @@ g.body.position.set(18,0,-49);g.body.velocity.set(0,0,0);g.body.grounded=true;
 let n=0;while(g.body.position.x>-18&&n++<4000){g.yaw=Math.PI/2;g.human={forward:1,right:0,sprint:false};g.step(1/120);assert.ok(g.body.position.y<.2,'underpass must not snap onto upper stair');}
 assert.ok(n<4000,'stair underpass must be crossable');assert.ok((w.support(0,-49,5)??0)>4,'upper stair must remain supported');
 const site=buildSite(undefined,undefined,true);site.root.updateMatrixWorld(true);const stairs=site.root.getObjectByName('Auditorium_Grand_Stair')!;
+// Compare the shipped batches against the unbatched builder, including every
+// indexed corner. Local pixel UVs must survive rotation and translation.
+voxelizeMaterials(world.root);
+const frame='Opening_b5_horizontal_frame';
+const original=world.root.getObjectByName(frame)!;
+const remaining=new Map(original.children.filter((o):o is T.Mesh=>o instanceof T.Mesh).map(o=>[o.userData.authorKey,o]));
+const batched=site.root.getObjectByName(frame)!;
+let draws=0;
+for(const mesh of batched.children){
+ if(!(mesh instanceof T.Mesh))continue;
+ draws++;
+ const g=mesh.geometry;
+ for(const part of mesh.userData.authorParts as PrimitiveTrace[]){
+  const source=remaining.get(part.key);
+  assert.ok(source,'missing or duplicate hall part '+part.key);
+  remaining.delete(part.key);
+  const src=source.geometry;
+  assert.equal(part.count,src.index?.count??src.attributes.position.count);
+  assert.equal(mesh.material.name,(source.material as T.Material).name);
+  for(let i=0;i<part.count;i++){
+   const a=src.index?.getX(i)??i,b=g.index?.getX(part.start+i)??part.start+i;
+   const before=new T.Vector3().fromBufferAttribute(src.attributes.position,a).applyMatrix4(source.matrixWorld);
+   const after=new T.Vector3().fromBufferAttribute(g.attributes.position,b).applyMatrix4(mesh.matrixWorld);
+   assert.ok(before.distanceTo(after)<1e-5,part.key+' moved');
+   assert.equal(src.attributes.uv.getX(a),g.attributes.uv.getX(b));
+   assert.equal(src.attributes.uv.getY(a),g.attributes.uv.getY(b));
+  }
+ }
+}
+assert.equal(remaining.size,0,'every original part is still present');
+assert.ok(draws<=40,`B5 hall frame has ${draws} draws`);
+console.log('PASS B5 hall frame preserves keys, triangles and pixel UVs in '+draws+' draws');
 assert.equal(new T.Raycaster(new T.Vector3(17,1.65,-49),new T.Vector3(-1,0,0),0,34).intersectObject(stairs,true).length,0,'visible stair shell must also leave the underpass open');disposeAsset(site.root);
 world.dispose();w.dispose();console.log('PASS B5 observed hall: long tables, cavity clearance, solid partitions, right-turn portal interior/exit walk, lower stair passage walk and visible shell clearance');

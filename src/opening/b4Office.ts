@@ -42,7 +42,7 @@ const interior = {
 
 const desk = {x0: interior.x1 - 1.95, x1: interior.x1 - 1.15, z0: zMid - .90, z1: zMid + .90, h: .76} as const;
 const shelf = {x0: interior.x0 + 1.05, x1: interior.x0 + 3.05, z0: interior.z0 + .05, z1: interior.z0 + .45, h: 2.00} as const;
-const chair = {x: desk.x0 - .55, z: zMid, size: .54, seat: .46} as const;
+const chair = {x: desk.x1 + .52, z: zMid, size: .54, seat: .46} as const;
 const laptop = {x: (desk.x0 + desk.x1) / 2, z: zMid, y: floorTop + desk.h + .02} as const;
 
 export const B4_OFFICE = {
@@ -101,14 +101,8 @@ export const B4_OFFICE = {
  dressing: {
   /** The building's own evacuation notice, on the corridor's north wall, facing the walker. */
   evacSign: {x: (LIFT_LANDING.lobbyX1 + LIFT_LANDING.corridorX1) / 2 + 1.2, y: floorTop + 1.55, z: LIFT_LANDING.corridorZ0 + .012},
-  /**
-   * A trolley left where someone stopped pushing it: across the middle of the 1.8 m corridor,
-   * angled as if abandoned. E.11: in the ground lobby it was a dark shape against a wall that
-   * a 390 px frame never showed; in the corridor's sightline it is the one object that says
-   * people left in a hurry. Scenery only — no collision, so the player passes through it
-   * rather than being stopped by dressing, and it stands clear of both corridor walls.
-   */
-  trolley: {x: (LIFT_LANDING.lobbyX1 + LIFT_LANDING.corridorX1) / 2 - 1.0, y: floorTop, z: zMid, yaw: 1.15},
+  /** Park lengthwise at the north wall, leaving the direct route clear. */
+  trolley: {x: (LIFT_LANDING.lobbyX1 + LIFT_LANDING.corridorX1) / 2 - 1.0, y: floorTop, z: LIFT_LANDING.corridorZ0+.36, yaw: Math.PI/2},
   /** One corridor ceiling panel that is not quite dead, near the corridor mouth. */
   flickerPanel: {x: LIFT_LANDING.lobbyX1 + 1.0, y: ceilBottom - .02, z: (LIFT_LANDING.corridorZ0 + LIFT_LANDING.corridorZ1) / 2},
  },
@@ -390,9 +384,9 @@ export function installOffice(obstacles: MutableBox[]): void {
 
 /**
  * True once the leaf has cleared its doorway; until then the doorway stays solid (E.6).
- * `DOOR_SWING` is negative (the leaf swings west), so "cleared" is at or past the target.
+ * The leaf swings east into the room, clear of the approaching player.
  */
-const doorClear = () => state.doorOpen && state.doorAngle <= DOOR_SWING + 1e-3;
+const doorClear = () => state.doorOpen && state.doorAngle >= DOOR_SWING - 1e-3;
 
 function syncDoorObstacle(): void {
  const o = doorObstacles?.door;
@@ -423,8 +417,8 @@ function syncGroundGuard(): void {
  o.top = carAtGround ? L.ground : B4_OFFICE.groundGuard.top;
 }
 
-/** The leaf swings 1.35 rad into the corridor; the hinge sits on the north jamb. */
-const DOOR_SWING = -1.35;
+/** The hinge sits on the north jamb; stow the leaf inside the room. */
+const DOOR_SWING = Math.PI/2;
 function startDoorSwing(to: number): void {
  state.doorSwing = {from: state.doorAngle, to, at: nowSeconds()};
 }

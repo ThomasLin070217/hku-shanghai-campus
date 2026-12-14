@@ -1,0 +1,9 @@
+.campus-signature{display:flex;align-items:center;gap:9px;line-height:1}
+.campus-signature canvas{width:34px;height:auto;image-rendering:pixelated}
+.campus-signature b{font:700 26px Georgia,serif;letter-spacing:-.04em}
+.campus-signature strong{font:850 23px Arial,sans-serif;letter-spacing:-.05em;border-left:1px solid #d6b369;padding-left:10px;color:var(--jade)}
+.campus-signature span{font:500 11px/1.15 system-ui,sans-serif;color:#d5e8df}
+:is(.pause-card h2,#levels-title) svg{display:block;width:100%;height:auto;overflow:visible}
+:is(.pause-card h2,#levels-title) text{font:1000 90px system-ui,Arial,sans-serif;letter-spacing:-4px;fill:#f7f5e9}
+:is(.pause-card h2,#levels-title) text:last-child{fill:var(--gold);letter-spacing:-2px}
+@media(max-width:350px){.campus-signature span{display:none}}

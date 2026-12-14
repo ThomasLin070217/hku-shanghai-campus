@@ -1,5 +1,7 @@
 import {campusModelConfig as config,ModelUnavailable,requestCampusModelReply} from './modelTransport';
 import {LOCAL_TOOLS} from '../agent/localTools';
+import {BEATS} from '../campaign/story';
+import type {CampaignStage} from '../campaign/state';
 import type {OpeningState} from './contracts';
 import type {OpeningRuntime} from './runtime';
 import {personaGreeting, personaIdentity, personaPrompt, prefersChinese} from './persona';
@@ -21,6 +23,7 @@ import {personaGreeting, personaIdentity, personaPrompt, prefersChinese} from '.
  */
 
 export interface AgentContext{
+ campaignStage?:CampaignStage;
  story:OpeningState;
  runtime:OpeningRuntime;
  player:[number,number,number];
@@ -59,7 +62,7 @@ function systemPrompt(ctx:AgentContext):string{
   personaPrompt(),
   '',
   'Current state (read it, do not restate it verbatim):',
-  `Story stage: ${story.stage}. Invitation read: ${story.invitation_read}. Laptop acquired: ${story.laptop_acquired}. Alert triggered: ${story.campus_alert_triggered}. Alert read: ${story.alert_read}.`,
+  `Story stage: ${ctx.campaignStage??story.stage}. Invitation read: ${story.invitation_read}. Laptop acquired: ${story.laptop_acquired}. Alert triggered: ${story.campus_alert_triggered}. Alert read: ${story.alert_read}.`,
   `Hearts: ${runtime.hearts}/${runtime.maxHearts}. Captures: ${runtime.catches}. Curtain deployed: ${runtime.curtain_deployed}. Chat unlocked: ${runtime.agent_chat_unlocked}.`,
   `Current objective: ${ctx.objective??story.stage}. ${ctx.detail??''}`,
   `Compute connection reported by the game: ${ctx.computeStatus??'unreported'}.`,
@@ -91,6 +94,10 @@ function builtinReply(text:string,ctx:AgentContext):string{
  const zh=hasCJK(text);
  const t=text.toLowerCase();
  const {runtime,story}=ctx;
+ if(ctx.campaignStage&&/(next|objective|task|where|direction|route|how do|map|robot|guardian|sports|building|curtain|what happened|下一步|任务|哪里|怎么|地图|路线|机器人|守卫|体育馆|楼|帷幕|发生)/i.test(t)&&!/(heart|health|心值|体力|skill|vibe|编译|技能)/i.test(t)){
+  const beat=BEATS[ctx.campaignStage];
+  return zh?beat.hintZh:(ctx.objective?ctx.objective+'. ':'')+(ctx.detail||beat.detail);
+ }
  if(/(超算|技能|编译|supercomput|vibe|skill|compil)/i.test(t)){
   if(ctx.computeStatus==='connected'||ctx.computeStatus==='exercise'){
    return zh?'打开 Vibe Console，在工作区描述目标，检查生成的规则和测试结果，再将已确认的技能安装到槽位。':'Open Vibe Console, describe the goal, inspect and test the rule, then install the confirmed skill in a slot.';
@@ -103,6 +110,7 @@ function builtinReply(text:string,ctx:AgentContext):string{
   return (zh?'校园系统尚未报告安全事件。':'Campus systems have reported no incident. ')+directions(ctx,zh);
  }
  if(/^(hi|hello|hey|嗨|你好|在吗)/.test(t)||/^(hi|你好)/.test(text)){
+  if(ctx.campaignStage)return zh?'我在。'+BEATS[ctx.campaignStage].hintZh:'I’m here. '+BEATS[ctx.campaignStage].detail;
   return zh?'我在。我是这台 MacBook 上的本地 Agent，网络已经被切断，但我还能读取你的背包和校园状态。你现在最需要做的是前往 4 号楼正门。':'I am here. I am the Local Agent on this MacBook; the external network is gone, but I can still read your pack and campus state. Your next move is the Building 4 main entrance.';
  }
  if(/(building ?4|building4|4号楼|4 号楼|how do i reach|direction|route|怎么去|怎么走)/.test(t)){
@@ -120,8 +128,8 @@ function builtinReply(text:string,ctx:AgentContext):string{
  }
  if(/(heart|心|血|health|healthbar)/.test(t)){
   return zh
-   ?`总共有 10 颗心。每次被机器人抓住扣 2 颗，并回到最近安全检查点。\n• 当前 ${runtime.hearts}/10。\n• 心值降到 0 会进入真正的失败状态，但可以从检查点恢复或重新开始开场；不会锁死你的剧情。`
-   :`You have 10 hearts in total. Each robot capture costs 2 and returns you to the last safe checkpoint.\n• Current: ${runtime.hearts}/10.\n• At 0 hearts the run fails, but you can recover at the checkpoint or restart the opening; the story does not hard-lock.`;
+   ?`总共有 10 颗心。每次被机器人抓住扣 2 颗，并回到最近安全检查点。\n• 当前 ${runtime.hearts}/10。\n• 心值降到 0 会进入真正的失败状态，但可以从检查点恢复或重新开始故事；不会锁死你的剧情。`
+   :`You have 10 hearts in total. Each robot capture costs 2 and returns you to the last safe checkpoint.\n• Current: ${runtime.hearts}/10.\n• At 0 hearts the run fails, but you can recover at the checkpoint or restart the story; the story does not hard-lock.`;
  }
  if(/(curtain|帷幕|墙|boundary|outside|出去|网络)/.test(t)){
   return zh
@@ -236,6 +244,7 @@ export function createLocalAgent(guide?:RecoveryGuide):LocalAgent{
   status(){return{...status};},
   greeting(ctx){
    if(guide)return guide.greeting(ctx);
+   if(ctx.campaignStage)return prefersChinese()?BEATS[ctx.campaignStage].hintZh:BEATS[ctx.campaignStage].detail;
    return personaGreeting({
     laptopAcquired:ctx.story.laptop_acquired,
     curtainDeployed:ctx.runtime.curtain_deployed,
@@ -245,6 +254,7 @@ export function createLocalAgent(guide?:RecoveryGuide):LocalAgent{
   },
   suggestions(ctx){
    if(guide)return [...guide.suggestions];
+   if(ctx.campaignStage)return ['What do I do next?','How many hearts do I have?','Who are you?'];
    const {story}=ctx;
    if(!story.laptop_acquired)return['What is this invitation?','Where is the MacBook?','Who are you?'];
    if(!story.campus_alert_triggered)return['How do I get back to dinner?','What is my objective?','Who are you?'];

@@ -1,3 +1,4 @@
+import {cds1Z} from '../model/scaleCalibration';
 import * as T from 'three';
 import {createOpeningRobot,createOpeningRobotAssets,createOpeningRobotBlackboard,ROBOT,type OpeningRobot,type OpeningRobotState,type OpeningRobotBlackboard} from './robot';
 import {OPENING as O} from './spatialLayout';
@@ -30,7 +31,8 @@ export interface OpeningFleetUpdate{
 
 export interface OpeningFleet{
  root:T.Group;
- update(dt:number,player:T.Vector3,active:boolean,paused:boolean):OpeningFleetUpdate;
+ update(dt:number,player:T.Vector3,active:boolean,paused:boolean,contactEnabled?:boolean):OpeningFleetUpdate;
+ acknowledgeContact():void;
  reset():void;
  standby(visible:boolean):OpeningFleetUpdate;
  dispose():void;
@@ -51,7 +53,7 @@ export function createOpeningFleet(world:Navigation):OpeningFleet{
   const post=O.robotFormation[index];
   const approach:[number,number,number][]=[post,[post[0],0,-46],[58,0,-46],[58,0,-48]];
   if(index===5)approach.push([24,0,-48],[18,0,-48],[18,0,-26]);
-  if(index===7)approach.push([24,0,-48],[24,0,-26],[24,0,-6],[24,0,14],[24,0,33.5],[50,0,33.5]);
+  if(index===7)approach.push([24,0,-48],[24,0,-26],[24,0,-6],[24,0,cds1Z(13)],[50,0,cds1Z(13)]);
   const unit=createOpeningRobot(world,{route,approach,startIndex:0,initialYaw:Math.PI,standby:()=>peaceful,id:'opening-robot-'+index,visualHz:8,rangeScale:.82,angleScale:.9,confirmScale:1.2,speedScale:.95,assets,blackboard});
   root.add(unit.root);
   return unit;
@@ -87,7 +89,7 @@ export function createOpeningFleet(world:Navigation):OpeningFleet{
   for(let index=0;index<units.length;index++)shadows[index]=chosen.has(index);
  };
 
- function update(dt:number,player:T.Vector3,active:boolean,paused:boolean):OpeningFleetUpdate{
+ function update(dt:number,player:T.Vector3,active:boolean,paused:boolean,contactEnabled=true):OpeningFleetUpdate{
   root.visible=active;
   lastPlayer.copy(player);
   // Re-rank at a low fixed rate (and after a real move) so the last shadow slot cannot flap.
@@ -103,7 +105,7 @@ export function createOpeningFleet(world:Navigation):OpeningFleet{
   let caught=false,warning=0,best:OpeningRobotState='patrol';
   const states:Record<string,OpeningRobotState>={};
   for(const [index,unit] of units.entries()){
-   const result=unit.update(dt,player,active,paused,shadows[index],others[index]);
+   const result=unit.update(dt,player,active,paused,shadows[index],others[index],contactEnabled);
    const id=String(unit.root.userData.fleetId??unit.root.name);
    states[id]=result.state;
    caught=caught||result.caught;
@@ -116,6 +118,11 @@ export function createOpeningFleet(world:Navigation):OpeningFleet{
  return{
   root,
   update,
+  acknowledgeContact(){
+   for(const unit of units)unit.acknowledgeContact();
+   for(const id in last.states)if(last.states[id]==='caught')last.states[id]='chase';
+   last={...last,caught:false,state:'chase',chasing:true};
+  },
   standby(visible:boolean){
    root.visible=visible;
    rankShadows(lastPlayer);

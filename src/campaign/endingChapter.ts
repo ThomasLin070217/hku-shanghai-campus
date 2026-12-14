@@ -1,3 +1,4 @@
+import {CROWD} from '../gameplay/studentCrowd';
 import {markLocalModelCleared,resetWorldThreat,tryPurgeWorld,type WorldThreatStorage} from '../gameplay/worldThreat';
 import {clearProgress,type ProgressStorage} from '../levels/resetProgress';
 import {BUILD_STAMP} from '../version';
@@ -5,7 +6,7 @@ import {createFinaleLightShow,type FinaleShow} from './finaleLightShow';
 import type {Chapter,ChapterContext} from './types';
 
 /** The ending has no walking leg: radius 0, the host never emits its entry event. */
-export const ENDING_ENTRY:Chapter['entry']={point:[0,0,0],radius:0,event:'door_opened'};
+export const ENDING_ENTRY:Chapter['entry']={point:[0,0,0],radius:0,event:'send_clearance'};
 
 export interface EndingBeat{
  /** Seconds after the Mac screen starts. */
@@ -68,7 +69,8 @@ export const ENDING_DOME_WAIT_SECONDS=3;
 /** The credits card body. Pure, so the headless check reads the exact copy. */
 export function creditsMarkup():string{
  return '<section id="ending-credits-card" role="dialog" aria-modal="true" aria-label="HKU: Barrier 2030 credits">'
-  +'<p class="ending-kicker">CREDITS</p>'
+  +'<p class="ending-kicker">STORY COMPLETE · '+CROWD.count+' / '+CROWD.count+' SAFE</p>'
+  +'<p class="ending-label">CREDITS</p>'
   +'<h2>HKU: Barrier 2030</h2>'
   +'<p class="ending-subtitle">A CDS campus story</p>'
   +'<p class="ending-team">Thomas · Harry · Frost · WHL</p>'
@@ -139,10 +141,13 @@ const ENDING_CSS=`
 #ending-credits.show{opacity:1}
 /* The credits own the screen: the paused game's card, the Mac overlay and the
    now-stale HUD all step aside until the credits go. */
-body:has(#ending-credits) #pause-panel{display:none}
+body:has(#ending-credits) #pause-panel{display:none!important}
+body:has(#ending-overlay) :is(.opening-hud,.opening-hearts,.opening-mapcard,#inventory-hud,#crosshair,.shell-hint,.shell-chapters){display:none}
 body:has(#ending-credits) #ending-overlay{display:none}
 body:has(#ending-credits) :is(.opening-hud,.opening-hearts,.opening-mapcard,#inventory-hud,.stage-bottom,.shell-hint,.shell-chapters,.stage-top){display:none}
-#ending-credits-card{text-align:center;padding:40px 46px;max-width:min(560px,90vw)}
+body:has(#ending-credits) .touch-controls{display:none!important}
+body.touch-mode #ending-credits-card .ending-actions :is(button,a){display:inline-flex;align-items:center;box-sizing:border-box;min-height:44px}
+#ending-credits-card{box-sizing:border-box;text-align:center;padding:40px 46px;max-width:min(640px,96vw);max-height:100dvh;overflow:auto}
 #ending-credits-card .ending-kicker{margin:0 0 18px;font:600 11px/1.2 ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;letter-spacing:.26em;color:#74e6b4}
 #ending-credits-card h2{margin:0;font:400 clamp(40px,7vw,64px)/1.02 Georgia,"Times New Roman",serif;letter-spacing:.01em}
 #ending-credits-card .ending-subtitle{margin:10px 0 0;font:600 12px/1.2 ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;letter-spacing:.24em;color:#74e6b4;text-transform:uppercase}
@@ -156,6 +161,14 @@ body:has(#ending-credits) :is(.opening-hud,.opening-hearts,.opening-mapcard,#inv
 #ending-credits-card .ending-actions #ending-play-again:hover{color:#04120c}
 @keyframes ending-line{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @keyframes ending-blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+@media(max-height:540px){
+ #ending-credits-card{padding:14px 20px}
+ #ending-credits-card h2{font-size:34px}
+ #ending-credits-card .ending-kicker{margin-bottom:8px}
+ #ending-credits-card blockquote{margin:10px auto;font-size:16px;line-height:1.3}
+ #ending-credits-card .ending-label{margin-top:12px;padding-top:10px}
+ #ending-credits-card .ending-team,#ending-credits-card .ending-actions{margin-top:12px}
+}
 @media(max-width:640px){#ending-overlay .ending-screen{padding:24px 20px;min-height:46vh}#ending-credits-card{padding:28px 22px}}
 `;
 
@@ -188,10 +201,15 @@ export function createEndingChapter():Chapter{
   game.cameraLift=ENDING_CRANE_METRES*t*t*(3-2*t);
  }
 
+ // Restoring "done" skips the boot sequence and enters showCredits directly.
+ // Both entry points need the fixed overlay before the game gives up input.
+ function ensureStyles(){
+  if(document.getElementById(STYLE_ID))return;
+  const style=document.createElement('style');style.id=STYLE_ID;style.textContent=ENDING_CSS;document.head.append(style);
+ }
  function dom(){
   if(typeof document==='undefined')return;
-  document.getElementById(STYLE_ID)?.remove();
-  const style=document.createElement('style');style.id=STYLE_ID;style.textContent=ENDING_CSS;document.head.append(style);
+  ensureStyles();
   overlay=document.createElement('div');overlay.id='ending-overlay';
   overlay.innerHTML='<div class="ending-mac"><div class="ending-screen"><div class="ending-camera"></div><p class="ending-head"><span>BOOT SEQUENCE</span><span>B04 · CDS-1</span></p><ul class="ending-lines"></ul></div><div class="ending-base"></div><div class="ending-notch"></div></div><p class="ending-barrier" aria-live="polite"></p>';
   lines=overlay.querySelector('.ending-lines');
@@ -219,6 +237,7 @@ export function createEndingChapter():Chapter{
    // The opening's stage bed follows the purge written above, so it retires on its own (S-33).
    try{ctx?.stopMusic?.();}catch(error){console.error('ending: could not hand the score to the finale',error);}
    try{ctx?.music?.('mus_finale',{loop:false});}catch(error){console.error('ending: could not start the finale cue',error);}
+   ctx?.onRelease?.();
   }
   if(!lines)return;
   const line=document.createElement('li');
@@ -230,13 +249,17 @@ export function createEndingChapter():Chapter{
   if(beat.line==='BARRIER DOWN'&&barrier){barrier.textContent=beat.line;requestAnimationFrame(()=>barrier?.classList.add('show'));}
  }
 
- function showCredits(){
+ function showCredits(restoring=false){
   if(creditsStarted)return;
   creditsStarted=true;
   if(typeof document!=='undefined'&&!credits){
+   ensureStyles();
    credits=document.createElement('div');credits.id='ending-credits';credits.innerHTML=creditsMarkup();
-   document.body.append(credits);
-   requestAnimationFrame(()=>credits?.classList.add('show'));
+   // Restored games start paused. Their controls must not depend on a render tick.
+   const card=credits;
+   if(restoring)card.classList.add('show');
+   document.body.append(card);
+   if(!restoring)requestAnimationFrame(()=>card.classList.add('show'));
    credits.querySelector('#ending-play-again')?.addEventListener('click',()=>playAgain(localStorage,location));
    // The story is over: pause and release pointer lock so the two buttons are clickable.
    try{ctx?.explorer.pause('ending');}catch(error){console.error('ending: could not pause the explorer for the credits',error);}
@@ -255,7 +278,7 @@ export function createEndingChapter():Chapter{
   // is not re-asserted during the Mac sequence).
   markLocalModelCleared();
   // A reload after the credits: the epilogue already played, so go straight back to them.
-  if(c.stage()==='done'){started=cleared=released=finished=true;showCredits();}
+  if(c.stage()==='done'){started=cleared=released=finished=true;showCredits(true);}
   // The light show is scenery, not a save field: a run that already finished restores
   // the lit campus from the ending stage alone.
   finale?.dispose();finale=null;
@@ -335,7 +358,7 @@ export function createEndingChapter():Chapter{
 
  function detach(){
   overlay?.remove();credits?.remove();
-  overlay=null;credits=null;lines=null;barrier=null;
+  overlay=null;credits=null;creditsStarted=false;lines=null;barrier=null;
   finale?.dispose();finale=null;
   ctx=null;
  }

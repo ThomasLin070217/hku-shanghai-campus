@@ -1,19 +1,22 @@
+import {loungeWaypoint} from '../opening/b4Layout';
+import {cds1Z} from '../model/scaleCalibration';
+import {borrowStool} from './keyboardSeat';
+import {keyboardRecovery,LOOSE_KEYS} from './keyboardRecovery';
+import {createKeyboardPanel} from './keyboardPanel';
 import * as T from 'three';
 import {buildObservedFeatureRoom,flipWallTiles,keyboardKeycaps} from '../model/observedFeatureRooms';
 import {markRelayRestored} from '../opening/backupRelay';
-import {CDS1_KEYS,saveKeyboardProgress} from '../opening/keyboardProgress';
+import {readKeyboardProgress,saveKeyboardProgress} from '../opening/keyboardProgress';
 import {OPENING} from '../opening/spatialLayout';
 import {KEYS} from '../exploration/config';
-import {B4_FOCUS_FRAME,B4_LAYOUT,B4_STATIONS,B4_REACH,B4_DOOR_OBSTACLE,focusPose,requirePart,setB4FlipPanel,stationDistance,type B4StationId} from '../opening/b4Layout';
+import {B4_FOCUS_FRAME,B4_TIERS,B4_LAYOUT,B4_STATIONS,B4_REACH,B4_DOOR_OBSTACLE,focusPose,requirePart,setB4FlipPanel,stationDistance,type B4StationId} from '../opening/b4Layout';
 import {B4_CEILING,B4_RACK_BODY,B4_RACK_LED,findB4DoorLeaves,setB4DoorLeaves} from '../opening/b4Shell';
 import {B4_PHRASE,b4StepOf,connectMacBook,createKeyboardState,pressKeyboard,pullBreaker,type B4Step,type KeyboardState} from './b4Puzzle';
 import {campaignChapterOf,stageIndex,type CampaignEvent,type CampaignStage} from './state';
 import type {Chapter,ChapterContext,Objective} from './types';
 
-/** Just inside the B04 entrance door, by the Chapter 1 handoff point. The observed lounge's
- * furniture front (z 19.47) leaves a 0.9 m strip inside the door; the entry sits in it, so the
- * player crosses the threshold into the room rather than into a sofa. */
-export const B4_ENTRY:Chapter['entry']={point:[58,.02,19.9],radius:1.6,event:'enter_b4'};
+/** Just inside the B04 entrance door, by the Chapter 1 handoff point. */
+export const B4_ENTRY:Chapter['entry']={point:[58,.02,cds1Z(-.6)],radius:1.6,event:'enter_b4'};
 const EVENTS:CampaignEvent[]=['enter_b4','keyboard_solved','flip_solved','breaker_pulled','macbook_connected'];
 /** `b4_flip` has no station: it is the short automatic beat while the service wall lifts. */
 const STEP_STATION:Record<'keyboard'|'breaker'|'connect',B4StationId>={keyboard:'keyboard',breaker:'breaker',connect:'port'};
@@ -22,7 +25,7 @@ const USE=KEYS.interact.replace(/^Key/,'');
 const GOLD=0xffb648;
 /** How long the service wall takes to lift before `flip_solved` fires. */
 const SERVICE_BEAT=1.2;
-const FOCUS_HINT={keyboard:`Type I LOVE CDS or click the gold caps · Enter boots · Arrows look · ${USE} / Esc step back`};
+const FOCUS_HINT={keyboard:`Recover the loose gold keys · Enter boots CPU 01 · Arrows look · ${USE} / Esc step back`};
 const tag=(o:T.Object3D,key:string)=>{o.name=key;o.userData={...o.userData,authorKey:key,sourceFile:'src/campaign/b4Chapter.ts',source:'B4 campaign rooms (src/opening/b4Layout.ts)',confidence:'provisional 2030 scenery; not a surveyed interior'};return o;};
 const inRoom=(x:number,z:number)=>{const r=OPENING.b4;return x>r.x0&&x<r.x1&&z>r.z0&&z<r.z1;};
 
@@ -35,7 +38,7 @@ type World={obstacles:Parameters<typeof setB4FlipPanel>[0]['obstacles'];meshes:T
  * the supercomputer, on the campus model's B04 ground floor. The room shell and entrance door are part of the opening world
  * (`src/opening/b4Shell.ts`); this chapter opens the door and adds the puzzle props,
  * room lights and highlights. Rules come from `b4Puzzle.ts`, placement and collision
- * from `b4Layout.ts`. Spelling I LOVE CDS boots CPU 01; the service wall then lifts by
+ * from `b4Layout.ts`. Restoring the missing caps boots CPU 01; the service wall then lifts by
  * itself (`b4_flip` is a 1.2 s automatic beat, not a puzzle) and the breaker and the
  * MacBook port become reachable. The interact key (F) at the Keyboard Wall enters a
  * first-person focus view (movement paused, keys go to the caps; Esc or F steps back).
@@ -44,6 +47,10 @@ type World={obstacles:Parameters<typeof setB4FlipPanel>[0]['obstacles'];meshes:T
  */
 export function createB4Chapter():Chapter{
  let ctx:ChapterContext|null=null,group:T.Group|null=null,lights:T.Group|null=null,powered:T.Group|null=null;
+ let thought=0,thoughtSeen=false,chargeAge=Infinity,charge:HTMLElement|undefined;
+ const pools:{label:string;halo:T.Mesh;material:T.MeshBasicMaterial}[]=[];
+ const wash:T.MeshStandardMaterial[]=[];
+ let recovery:ReturnType<typeof keyboardRecovery>|undefined,bootQueued=false;
  let keyboard:KeyboardState=createKeyboardState();
  let caps:T.Group[]=[],phraseCaps:T.Group[]=[],enterCap:T.Group|null=null;
  let shutter:T.Mesh|null=null,lever:T.Mesh|null=null;
@@ -65,6 +72,18 @@ export function createB4Chapter():Chapter{
  let bed='';
  let raf=0,focus:Focus=null,lookYaw=0,lookPitch=0,baseYaw=0,basePitch=0;
  let savedHint:string|null=null,pulse=0;
+ let chairs=false,seat:ReturnType<typeof borrowStool>|undefined;
+ function chairMode(action:'toggle'|'sit'|'return'){
+  if(bootQueued||recovery?.flying)return;
+  if(action==='toggle'&&!seat)chairs=!chairs;
+  if(action==='sit')seat?.sit();
+  if(action==='return')seat?.putBack();
+  lookYaw=lookPitch=0;
+  controls?.chairs(chairs,seat,keyboard.typed);
+ }
+ let controls:ReturnType<typeof createKeyboardPanel>|undefined;
+ let useWall:HTMLButtonElement|undefined;
+ let framedAspect=0,framedFov=0;
  /** Flip tiles the chapter's own builder call allocated (D5: expected 0 — the closet part only). */
  let flipTilesBuilt=0;
  const focusEye=new T.Vector3(),focusTarget=new T.Vector3();
@@ -93,6 +112,11 @@ export function createB4Chapter():Chapter{
   // surround's own material, in the builder's local frame (kbRoot is at the room origin).
   const surround=(requirePart(kb,'Keyboard_timber_wall') as T.Mesh).material as T.MeshStandardMaterial;
   for(const name of ['Keyboard_timber_wall','Keyboard_wall']){const o=requirePart(kb,name);o.removeFromParent();kbRoot.add(o);}
+  kbRoot.traverse(o=>{
+   if(o instanceof T.Mesh&&o.material instanceof T.MeshStandardMaterial&&o.material.name==='Ivory backlit cream keyboard backing'){
+    const m=own(o.material.clone());o.material=m;wash.push(m);
+   }
+  });
   const backWall=new T.Mesh(new T.BoxGeometry(8.70,3.02,.06),own(surround.clone()));
   tag(backWall,'B4_keyboard_wall_backing');
   backWall.position.set(.48,2.23,-4.27);backWall.castShadow=backWall.receiveShadow=true;kbRoot.add(backWall);
@@ -134,7 +158,7 @@ export function createB4Chapter():Chapter{
  /** Room lights exist only while the B4 chapter runs; each sphere stays inside the room. */
  function addLights(){
   if(lights||!group)return;lights=new T.Group();tag(lights,'B4_room_lights');
-  for(const {p,d} of B4_LAYOUT.lights.emergency){const l=new T.PointLight(0xff2d1a,28,d,2);l.position.fromArray(p);lights.add(l);emergency.push(l);}
+  for(const {p,d} of B4_LAYOUT.lights.emergency){const l=new T.PointLight(0xffc375,1,d,2);l.position.fromArray(p);lights.add(l);emergency.push(l);}
   work=new T.PointLight(0xfff1dc,0,B4_LAYOUT.lights.work.d,2);work.position.fromArray(B4_LAYOUT.lights.work.p);lights.add(work);
   rackLight=new T.PointLight(0x4dff9a,0,B4_LAYOUT.lights.rack.d,2);rackLight.position.fromArray(B4_LAYOUT.lights.rack.p);lights.add(rackLight);
   group.add(lights);lights.updateMatrixWorld(true);
@@ -157,7 +181,10 @@ export function createB4Chapter():Chapter{
  /* ---------------- stage-driven scenery ---------------- */
  function applyStage(stage:CampaignStage){
   if(stage===seenStage)return;const first=seenStage===null;seenStage=stage;
-  if(reached('b4_flip')){keyboard={typed:B4_PHRASE,solved:true};paintCaps();}
+  if(reached('b4_flip')){
+   if(first||!keyboard.solved)recovery?.finish();
+   keyboard={typed:B4_PHRASE,solved:true};paintCaps();
+  }
   const w=world();if(w)setB4FlipPanel(w,!reached('b4_breaker'));
   // `b4_flip` is the automatic beat: CPU 01 has unlocked the service wall, it lifts, and the
   // stage advances on its own. Arming here covers both the live solve and a reload mid-beat;
@@ -173,13 +200,10 @@ export function createB4Chapter():Chapter{
   // The supercomputer runs from the breaker on, also after a reload.
   humWanted=reached('b4_connect');
  }
- function paintCaps(error=false){
-  const litCaps=new Set<T.Group>();
-  for(const ch of keyboard.typed){const cap=phraseCaps.find(c=>c.userData.label===ch&&!litCaps.has(c));if(cap)litCaps.add(cap);}
+ function paintCaps(){
   for(const [cap,m] of capGlow){
    if(keyboard.solved){m.emissive.setHex(cap.userData.enter?0x4aa3ff:cap.userData.phrase?0xffb648:0x6dffb0);m.emissiveIntensity=.9;}
-   else if(error&&cap.userData.phrase){m.emissive.setHex(0xff3322);m.emissiveIntensity=1.2;}
-   else if(litCaps.has(cap)){m.emissive.setHex(0x74e6b4);m.emissiveIntensity=1.15;}
+   else if(cap.userData.phrase&&keyboard.typed.includes(cap.userData.label)){m.emissive.setHex(0x74e6b4);m.emissiveIntensity=1.15;}
    else if(cap===enterCap&&keyboard.typed===B4_PHRASE){m.emissive.setHex(0xffb648);m.emissiveIntensity=1.1;}
    // The hint says "click the gold caps": the targets must read gold under the
    // red emergency light, before any key is typed. Typed caps above are mint.
@@ -190,13 +214,35 @@ export function createB4Chapter():Chapter{
 
  /* ---------------- puzzle actions (focus view and debug share them) ---------------- */
  function press(key:string){
-  if(step()!=='keyboard')return 'ignored';
+  if(chairs||step()!=='keyboard')return 'ignored';
+  controls?.dismiss();
+  if(key==='Enter'&&keyboard.typed===B4_PHRASE&&recovery?.flying){
+   // Honour a fast Enter without cutting off the last key's landing.
+   bootQueued=true;controls?.booting();return 'queued';
+  }
   const r=pressKeyboard(keyboard,key);keyboard=r.state;
-  if(r.result==='reset'){paintCaps(true);flash=.45;ctx?.notify('Wrong key. The wall resets: spell I LOVE CDS.');}
-  else if(r.result!=='ignored')paintCaps();
+  if(r.result==='ignored')return r.result;
+  controls?.update(keyboard.typed,r.result==='missing');
+  if(r.result==='missing')return r.result;
+  const id=ctx?.deviceId();
+  if(r.result==='accepted'||r.result==='ready'){
+   recovery?.collect(key.toUpperCase(),!raf||typeof window==='undefined'||window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+   if(recovery?.flying)controls?.moving();
+   if(id)saveKeyboardProgress(id,[...keyboard.typed],false);
+  }
+  ctx?.sound?.('macbook_type',B4_STATIONS.keyboard.point);
+  paintCaps();
   if(r.result==='solved'&&ctx){
-   const id=ctx.deviceId();if(id)saveKeyboardProgress(id,[...CDS1_KEYS],true);
-   ctx.notify('CPU 01 online. The service wall unlocks.');leaveFocus();ctx.emit('keyboard_solved');
+   if(id)saveKeyboardProgress(id,[...keyboard.typed],true);
+   ctx.sound?.('cc0_impact_metal_hit',B4_STATIONS.breaker.point);
+   leaveFocus();
+   chargeAge=0;
+   if(typeof document!=='undefined'){
+    charge=document.createElement('div');charge.className='relay-charge';charge.setAttribute('role','status');
+    charge.innerHTML='<span>CPU 01</span> MacBook · charging<i></i>';
+    (document.querySelector('.stage')??document.body).append(charge);
+   }
+   ctx.emit('keyboard_solved');
   }
   return r.result;
  }
@@ -208,17 +254,20 @@ export function createB4Chapter():Chapter{
  }
  function pull(){
   const r=pullBreaker(step());if(!r.ok||!ctx){if(r.reason)ctx?.notify(r.reason);return false;}
+  ctx.sound?.('power_switch',B4_STATIONS.breaker.point);
   ctx.notify('Breaker closed. Backup power is up; the racks come online.');ctx.emit(r.event!);return true;
  }
  function connect(){
   if(!ctx)return false;
   const r=connectMacBook(step(),ctx.deviceId(),markRelayRestored);
   if(!r.ok){if(r.reason)ctx.notify(r.reason);return false;}
+  ctx.sound?.('power_surge',B4_STATIONS.port.point);
   ctx.notify('MacBook paired with the B4 supercomputer.');ctx.emit(r.event!);return true;
  }
  /* ---------------- first-person focus ---------------- */
  function nearest(stage=ctx?.stage()):B4StationId|null{
   const s=step(stage),p=body();if(!ctx||!p||!s||s==='done'||s==='flip')return null;
+  if(s==='keyboard'&&recovery?.drops.some(({point,label})=>!keyboard.typed.includes(label)&&Math.hypot(point.x-p.x,point.z-p.z)<1.92))return 'keyboard';
   const id=STEP_STATION[s];return stationDistance(B4_STATIONS[id],p.x,p.z)<=B4_REACH?id:null;
  }
  function aim(point:readonly number[]){
@@ -232,31 +281,60 @@ export function createB4Chapter():Chapter{
   if(text!==null){savedHint??=el.textContent;el.textContent=text;}else if(savedHint!==null){el.textContent=savedHint;savedHint=null;}
  }
  function enterFocus(id:'keyboard'){
-  if(!ctx||focus)return;focus=id;aim(B4_STATIONS[id].point);
+  if(!ctx||focus||step()!=='keyboard')return;
+  focus=id;aim(B4_STATIONS[id].point);
+  if(useWall)useWall.hidden=true;
   // Square-on to the panel's centre, far enough back that the whole panel fits the view.
-  const cam=ctx.explorer.camera,frame=B4_FOCUS_FRAME[id],pose=focusPose(frame.box,cam.fov,cam.aspect,.25,frame.facing);
-  focusEye.fromArray(pose.eye);focusTarget.fromArray(pose.target);
+  framedAspect=0;
   // The wall owns the frame: the HUD collapses to one line, the minimap hides
   // and the vitals become one row (see opening.css `body[data-campaign-focus]`).
   if(typeof document!=='undefined')document.body.dataset.campaignFocus=id;
-  ctx.openPanel('b4-focus');hint(FOCUS_HINT[id]);applyFocus();startLoop();
+  ctx.openPanel('b4-focus');hint(FOCUS_HINT[id]);
+  if(typeof document!=='undefined'){
+   controls=createKeyboardPanel(press,leaveFocus,chairMode);
+   controls.update(keyboard.typed);
+  }
+  if(!thoughtSeen&&controls&&!keyboard.typed){
+   thoughtSeen=true;thought=5.8;
+   controls.think(()=>{thought=0;});
+  }
+  applyFocus();startLoop();
  }
  /** The explorer puts the camera at the body's eye every frame; the focus view overrides it
   * afterwards (host.update runs after explorer.update) and asks the explorer to hide the view model. */
  function applyFocus(){
   if(!ctx||!focus)return;const cam=ctx.explorer.camera;
-  cam.position.copy(focusEye);cam.lookAt(focusTarget);cam.rotateY(lookYaw);cam.rotateX(-lookPitch);cam.updateMatrixWorld();
+  if(cam.aspect!==framedAspect||cam.fov!==framedFov){
+   // Frame the nearest tread too. Leave the bottom of the view free for
+   // the controls, even on a portrait display.
+   const frame=B4_FOCUS_FRAME[focus];
+   const area={...frame.box,x0:B4_TIERS[0].x0,y0:-.25,y1:4.55};
+   const pose=focusPose(area,cam.fov,cam.aspect,.35,frame.facing);
+   focusEye.fromArray(pose.eye);focusTarget.fromArray(pose.target);
+
+   // Include the loose stools on the near side of the plinth as well as the panel.
+   focusEye.z=Math.min(OPENING.b4.z1-.75,Math.max(focusEye.z,frame.box.z1+8.45));
+   focusEye.y+=.6;
+   framedAspect=cam.aspect;framedFov=cam.fov;
+  }
+  cam.position.copy(seat?.seated?seat.eye:focusEye);cam.lookAt(focusTarget);
+  if(seat&&!seat.seated)cam.rotateX(-.23);
+  if(thought>0&&typeof window!=='undefined'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+   // A small, slow glance down and back. Do not change the framing for a pointer pick.
+   cam.rotateX(-.073*Math.sin(Math.PI*(1-thought/5.8)));
+  }
+  cam.rotateY(lookYaw);cam.rotateX(-lookPitch);cam.updateMatrixWorld();
   hideViewModel(true);
  }
  function leaveFocus(){
-  if(!ctx||!focus)return;focus=null;stopLoop();hint(null);
+  if(!ctx||!focus)return;thought=0;seat?.restore();seat=undefined;chairs=false;lookYaw=lookPitch=0;focus=null;bootQueued=false;stopLoop();hint(null);downAt=null;controls?.remove();controls=undefined;
   if(typeof document!=='undefined')delete document.body.dataset.campaignFocus;
   ctx.closePanel();ctx.resume();
  }
  /** The focus view pauses the game and the host passes dt=0 while paused, so the focus view
   * animates caps, lights and the camera from its own frame loop. */
  function startLoop(){if(raf||typeof requestAnimationFrame==='undefined')return;let last=performance.now();
-  const tick=()=>{if(!focus||!ctx){raf=0;return;}const now=performance.now();animate(Math.min(.1,(now-last)/1000));last=now;raf=requestAnimationFrame(tick);};raf=requestAnimationFrame(tick);}
+  const tick=()=>{if(!focus||!ctx){raf=0;return;}const now=performance.now();animate(Math.min(.1,(now-last)/1000));last=now;if(focus)raf=requestAnimationFrame(tick);};raf=requestAnimationFrame(tick);}
  function stopLoop(){if(raf&&typeof cancelAnimationFrame!=='undefined')cancelAnimationFrame(raf);raf=0;}
  /** Pointer to world: only the world canvas, never a HUD control on top of it. */
  function ndcOf(e:MouseEvent):T.Vector2|null{
@@ -272,17 +350,34 @@ export function createB4Chapter():Chapter{
  const onKey=(e:KeyboardEvent)=>{
   if(!focus||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
   const used=()=>{e.preventDefault();e.stopImmediatePropagation();};
-  if(e.code==='Escape'||e.code===KEYS.interact){used();leaveFocus();return;}
+  if(e.code==='Escape'||e.code===KEYS.interact){used();if(!e.repeat)leaveFocus();return;}
+  if(e.code==='Tab')return;
+  if(e.target instanceof HTMLButtonElement&&e.target.closest('.cds-keyboard')&&(e.key==='Enter'||e.code==='Space')){
+   if(e.repeat)used();
+   return;
+  }
   if(e.code==='ArrowLeft'||e.code==='ArrowRight'){used();lookYaw=T.MathUtils.clamp(lookYaw+(e.code==='ArrowLeft'?.12:-.12),-.9,.9);return;}
   if(e.code==='ArrowUp'||e.code==='ArrowDown'){used();lookPitch=T.MathUtils.clamp(lookPitch+(e.code==='ArrowUp'?-.08:.08),-.5,.5);return;}
   // Inside the keyboard focus every other letter is a keycap (F is not in the phrase).
-  if(e.repeat)return;if(e.key==='Enter'||e.key.length===1&&e.key!==' '){used();press(e.key);}
-  else if(e.code==='Space')used();
+  if(e.repeat){used();return;}
+  if(e.key==='Enter'||e.key==='Backspace'||e.key.length===1&&e.key!==' '){
+   used();
+   if(e.target instanceof HTMLButtonElement&&e.target.closest('.cds-keyboard'))e.target.blur();
+   // Physical typing follows the socket order. Picking up a stool (or using
+   // the accessible keypad) remains unordered and shares the same progress.
+   const next=[...B4_PHRASE].find(key=>!keyboard.typed.includes(key));
+   if(e.key==='Enter'||e.key.toUpperCase()===next)press(e.key);
+  }
+  else if(e.code==='Space'){used();controls?.dismiss();}
  };
  let downAt:{x:number;y:number}|null=null;
  const onDown=(e:PointerEvent)=>{if(!focus||e.button!==0||!ndcOf(e))return;downAt={x:e.clientX,y:e.clientY};};
  const onUp=(e:PointerEvent)=>{if(!focus)return;const click=downAt&&Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)<=6;downAt=null;if(!click)return;
-  const v=ndcOf(e);if(!v)return;const cap=capAt(v);if(cap)press(cap.userData.enter?'Enter':String(cap.userData.label));
+  const v=ndcOf(e);if(!v)return;const cap=capAt(v);if(chairs){
+   if(cap&&!seat){seat=borrowStool(cap);controls?.chairs(true,seat,keyboard.typed);}
+   return;
+  }
+  if(cap?.userData.enter)press('Enter');else if(cap?.userData.phrase)press(String(cap.userData.label));
  };
 
  function objective(stage:CampaignStage):Objective|null{
@@ -292,8 +387,8 @@ export function createB4Chapter():Chapter{
   const go=(what:string)=>nearest(stage)!==null?'Press '+USE+' at the '+what:'Walk to the '+what;
   switch(s){
    case 'keyboard':{const n=keyboard.typed.length;
-    if(focus==='keyboard')return{text:n===B4_PHRASE.length?'Press Enter to boot CPU 01':`Type I LOVE CDS on the Keyboard Wall (${n}/${B4_PHRASE.length})`,target};
-    return{text:go('Keyboard Wall')+' and spell I LOVE CDS',target};}
+    if(focus==='keyboard')return{text:n===B4_PHRASE.length?'Press Enter to boot CPU 01':`Recover the gold keys (${n}/${B4_PHRASE.length})`,target};
+    return{text:nearest(stage)==='keyboard'?'Press '+USE+' to inspect the glowing stools':'Follow the glowing stools to the Keyboard Wall',target};}
    case 'breaker':return{text:go('open closet')+' to pull the red breaker lever',target};
    case 'connect':return{text:go('supercomputer port')+' to plug in the MacBook',target};
   }
@@ -309,12 +404,45 @@ export function createB4Chapter():Chapter{
   if(doorOpen<.999){doorOpen+=(1-doorOpen)*Math.min(1,dt*3);if(doorOpen>.999)doorOpen=1;setB4DoorLeaves(leaves,doorOpen);}
   const pulled=reached('b4_connect');leverPull+=((pulled?1:0)-leverPull)*k;if(lever)lever.rotation.x=-.45+.9*leverPull;
   lightLevel+=((pulled?1:0)-lightLevel)*Math.min(1,dt*2.2);
-  for(const [i,l] of emergency.entries())l.intensity=28*(1-lightLevel)*(.85+.15*Math.sin(now*.006+i));
-  if(work)work.intensity=2+58*lightLevel;if(rackLight)rackLight.intensity=24*lightLevel;
+  if(thought>0){thought=Math.max(0,thought-dt);if(!thought)controls?.dismiss();}
+  chargeAge+=dt;
+  if(charge){
+   charge.style.setProperty('--flow',String(Math.min(1,chargeAge/2.4)));
+   if(chargeAge>=3.1){charge.remove();charge=undefined;}
+  }
+  for(const {halo,material,label} of pools){
+   halo.visible=step()==='keyboard'&&!keyboard.typed.includes(label);
+   if(halo.visible)material.opacity=.27+.16*pulse;
+  }
+  const online=reached('b4_flip');
+  for(const m of wash)m.emissiveIntensity=online?.3:.014;
+  for(const [i,l] of emergency.entries()){
+   const t=chargeAge-i*.27;
+   const ignite=online?Math.min(1,Math.max(0,t*3)):0;
+   const surge=t>0&&t<1.1?Math.sin(t*Math.PI/1.1):0;
+   l.intensity=(.63+ignite*(13+surge*38))*(1-lightLevel);
+  }
+  if(work)work.intensity=.32+(online?10*Math.min(1,chargeAge):0)+48*lightLevel;
+  if(rackLight)rackLight.intensity=24*lightLevel;
+  if(keyboard.solved&&chargeAge<2.6){
+   let i=0;
+   for(const m of capGlow.values()){
+    const wave=chargeAge*1.44-(i++/52);
+    m.emissiveIntensity=.9+(wave>0&&wave<.7?2.1*Math.sin(Math.PI*wave/.7):0);
+   }
+  }
   for(const m of rackMaterials)m.emissiveIntensity=.12+1.85*lightLevel;
   for(const m of rackBodies)m.emissiveIntensity=.9*lightLevel;
   for(const m of ceilingPanels)m.emissiveIntensity=.14*lightLevel;
-  if(flash>0){flash-=dt;if(flash<=0)paintCaps();}
+  if(seat&&!seat.ready){
+   if(seat.update(dt))seat=undefined;
+   if(!seat||seat.ready)controls?.chairs(true,seat,keyboard.typed);
+  }
+  if(recovery?.flying){
+   recovery.update(dt);
+   if(!recovery.flying)controls?.settled();
+  }
+  if(bootQueued&&!recovery?.flying){bootQueued=false;press('Enter');}
   if(focus){const g=ctx.explorer.game;g.yaw+=(baseYaw-g.yaw)*k;g.pitch+=(basePitch-g.pitch)*k;applyFocus();}
   updatePresence();
  }
@@ -337,6 +465,8 @@ export function createB4Chapter():Chapter{
  }
  function detach(){
   leaveFocus();liveMixer()?.live?.stopLoopCue(HUM_LOOP,.1);
+  charge?.remove();charge=undefined;chargeAge=Infinity;thoughtSeen=false;thought=0;pools.length=0;wash.length=0;
+  useWall?.remove();useWall=undefined;
   if(bed)ctx?.stopMusic?.();
   bed='';
   if(typeof window!=='undefined'){window.removeEventListener('keydown',onKey,true);window.removeEventListener('pointerdown',onDown);window.removeEventListener('pointerup',onUp);}
@@ -344,7 +474,7 @@ export function createB4Chapter():Chapter{
   setB4DoorLeaves(leaves,0);leaves=[];hideViewModel(false);
   removeLights();powered?.removeFromParent();powered=null;group?.removeFromParent();group?.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.LineSegments)o.geometry.dispose();});
   for(const m of owned)m.dispose();owned.length=0;
-  group=null;ctx=null;caps=[];phraseCaps=[];enterCap=null;capGlow.clear();rackMaterials.length=0;
+  group=null;ctx=null;recovery=undefined;bootQueued=false;caps=[];phraseCaps=[];enterCap=null;capGlow.clear();rackMaterials.length=0;
   // The shell's materials are shared with the opening world: only drop the glow, never the colour,
   // so a second chapter instance detaching cannot blank a room the first one still owns.
   for(const m of [...rackBodies,...ceilingPanels])m.emissiveIntensity=0;rackBodies.length=0;ceilingPanels.length=0;lightLevel=0;outlines.clear();seenStage=null;beat=0;beatArmed=false;shutter=null;lever=null;doorOpen=0;shutterLift=0;humWanted=false;flipTilesBuilt=0;keyboard=createKeyboardState();
@@ -369,9 +499,26 @@ export function createB4Chapter():Chapter{
  };
 
  return{
-  id:'b4',entry:B4_ENTRY,approach:[[58,25],[58,19.9]],
+  id:'b4',entry:B4_ENTRY,approach:[[58,OPENING.handoff[2]],[58,B4_ENTRY.point[2]]],
   attach(c){
    ctx=c;group=build(c);leaves=findB4DoorLeaves(c.root());
+   const device=c.deviceId();
+   keyboard=createKeyboardState(device?readKeyboardProgress(device).seated:[]);
+   recovery=keyboardRecovery(phraseCaps,keyboard.typed);
+   for(const {label,point} of recovery.drops){
+    const material=own(new T.MeshBasicMaterial({color:0xffbd55,transparent:true,opacity:.32,depthWrite:false,side:T.DoubleSide}));
+    const halo=new T.Mesh(new T.RingGeometry(.299,.339,36),material);
+    halo.name='B4_stool_beacon_'+label;halo.position.set(point.x,B4_TIERS[0].top+.011,point.z);
+    halo.rotation.x=-Math.PI/2;halo.visible=false;group!.add(halo);pools.push({label,halo,material});
+   }
+   // Give a paused player in reach an explicit mouse/touch path to the
+   // same puzzle. Recheck reach on activation, including after a reset.
+   if(typeof document!=='undefined'&&document.getElementById('enter-game')){
+    useWall=document.createElement('button');useWall.id='use-keyboard-wall';
+    useWall.textContent='Use Keyboard Wall';useWall.hidden=true;
+    useWall.onclick=()=>{if(!focus&&nearest()==='keyboard')enterFocus('keyboard');};
+    document.getElementById('enter-game')!.before(useWall);
+   }
    // The entrance doors unlock when the campaign reaches B4 (the leaves slide in animate()).
    world()?.setDoorOpen(B4_DOOR_OBSTACLE,true);
    if(typeof window!=='undefined'){window.addEventListener('keydown',onKey,true);window.addEventListener('pointerdown',onDown);window.addEventListener('pointerup',onUp);}
@@ -381,9 +528,33 @@ export function createB4Chapter():Chapter{
   update(dt){
    if(!ctx||!group)return;applyStage(ctx.stage());
    score(campaignChapterOf(ctx.stage())==='b4'&&ctx.stage()!=='b4_enter'?'mus_puzzle':null);
+   if(useWall){
+    const hide=!!focus||nearest()!=='keyboard';
+    if(useWall.hidden!==hide)useWall.hidden=hide;
+   }
    if(lights&&campaignChapterOf(ctx.stage())!=='b4'&&!playerInRoom()){removeLights();syncPowered();}
    if(!raf)animate(dt);
    applyFocus();
+  },
+  playOptions(){
+   const station=nearest();
+   const s=step();
+   let stand=s&&s!=='done'&&s!=='flip'?B4_STATIONS[STEP_STATION[s]].stand:null;
+   if(stand&&body())stand=loungeWaypoint(body()!,s==='keyboard'?'keyboard':'service',stand);
+   const loose=[...LOOSE_KEYS].filter(k=>!keyboard.typed.includes(k));
+   const interactions=station==='keyboard'?(loose.length?loose.map(k=>'key_'+k):['key_Enter'])
+    :station==='breaker'?['pull_breaker']:station==='port'?['pair_mac']:[];
+   return {interactions,mechanic:{station,stand,reach:B4_REACH,loose,recovered:keyboard.typed.length}};
+  },
+  playAction(id){
+   if(focus)return false;
+   const station=nearest();
+   if(station==='breaker'&&id==='pull_breaker')return pull();
+   if(station==='port'&&id==='pair_mac')return connect();
+   if(station!=='keyboard'||!/^key_([A-Z]|Enter)$/.test(id))return false;
+   const key=id.slice(4);
+   if(key!=='Enter'&&(!LOOSE_KEYS.includes(key)||keyboard.typed.includes(key)))return false;
+   return ['accepted','ready','solved','queued'].includes(press(key));
   },
   interact(){
    if(!ctx||focus)return false;

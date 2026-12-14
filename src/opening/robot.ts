@@ -647,7 +647,8 @@ export interface OpeningRobotOptions{
 export interface OpeningRobot{
  root:T.Group;
  /** `others`: optional live feet positions of the other fleet units, for spacing only. */
- update(dt:number,player:T.Vector3,active:boolean,paused:boolean,shadowBudget?:boolean,others?:readonly T.Vector3[]):OpeningRobotUpdate;
+ update(dt:number,player:T.Vector3,active:boolean,paused:boolean,shadowBudget?:boolean,others?:readonly T.Vector3[],contactEnabled?:boolean):OpeningRobotUpdate;
+ acknowledgeContact():void;
  reset():void;
  dispose():void;
  /** Feet position of the robot body, same convention as the player body position. */
@@ -1136,7 +1137,7 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
   return best;
  };
 
- function advance(dt:number,player:T.Vector3){
+ function advance(dt:number,player:T.Vector3,contactEnabled:boolean){
   scanClock+=dt;
   trackPlayer(player,dt);
   const seen=visibleNow(player);
@@ -1227,7 +1228,7 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
     if(legAbandoned){state='search';searchClock=0;searchElapsed=0;route=[];routeClock=0;buildSearchPlan(lastSeenVelocity);}
     scanYaw=turnToward(scanYaw,headingTo(goalX-body.position.x,goalZ-body.position.z),ROBOT.turnRate*dt);
     warning=0.7+0.3*Math.max(0,1-Math.hypot(player.x-body.position.x,player.z-body.position.z)/ROBOT.range);
-    if(seen&&chaseClock>=ROBOT.captureGrace&&gap<=ROBOT.capture&&rise<=ROBOT.captureRise&&canTouchPlayer(player)){
+    if(contactEnabled&&seen&&chaseClock>=ROBOT.captureGrace&&gap<=ROBOT.capture&&rise<=ROBOT.captureRise&&canTouchPlayer(player)){
      caught=true;state='caught';warning=1;seenTime=0;supporting=false;guarding=false;
     }
     break;
@@ -1286,7 +1287,7 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
    * shadowBudget=false -> emissive-only unit: no shadow casting, no point light (T26).
    * others -> other units' feet positions; outside a chase, one inside 1.2 m ahead biases the heading (3C).
    */
-  update(dt:number,player:T.Vector3,active:boolean,paused:boolean,shadowBudget=true,others?:readonly T.Vector3[]):OpeningRobotUpdate{
+  update(dt:number,player:T.Vector3,active:boolean,paused:boolean,shadowBudget=true,others?:readonly T.Vector3[],contactEnabled=true):OpeningRobotUpdate{
    const quiet=options.standby?.()??false;if(quiet!==standby){standby=quiet;publish(0);}
    root.visible=active;
    applyShadowBudget(active&&shadowBudget);
@@ -1304,11 +1305,14 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
     budgetClock=Math.min(budgetClock-simDt,simDt);
    }else budgetClock=0;
    neighbours=others??null;
-   advance(simDt,player);
+   advance(simDt,player,contactEnabled);
    neighbours=null;
    publish(simDt);
    return snapshot();
   },
+  // A live contact costs health, not a trip back to the checkpoint. Recheck
+  // proximity on a later simulation tick instead of retaining a historic hit.
+  acknowledgeContact(){if(caught){caught=false;state='chase';}},
   reset,
   dispose(){
    root.removeFromParent();

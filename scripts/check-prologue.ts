@@ -10,7 +10,7 @@ import {createHash} from 'node:crypto';
 import {existsSync,readFileSync,statSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {PROLOGUE_GAP,prologueTimeline,type PrologueClip} from '../src/opening/prologueTimeline';
-import {PROLOGUE_CLIPS,PROLOGUE_LINES,PROLOGUE_TOTAL,PROLOGUE_URLS} from '../src/opening/prologueVoice';
+import {PROLOGUE_CLIPS,PROLOGUE_EDIT,PROLOGUE_LINES,PROLOGUE_TOTAL,PROLOGUE_URLS} from '../src/opening/prologueVoice';
 
 let passed=0;const failures:string[]=[];
 function check(name:string,fn:()=>void){
@@ -211,11 +211,12 @@ check('PROLOGUE_CLIPS is the manifest clips in order',()=>{
  }
 });
 check('PROLOGUE_LINES starts and ends follow the recorded durations',()=>{
- assert.equal(PROLOGUE_LINES.length,manifest.clips.length);
+ assert.deepEqual(PROLOGUE_LINES.map(c=>c.id),['prologue-1','prologue-4','staff-line1']);
+ assert.ok(PROLOGUE_TOTAL<37);
  let cursor=0;
  for(let index=0;index<PROLOGUE_LINES.length;index++){
   const line=PROLOGUE_LINES[index];
-  const clip=manifest.clips[index];
+  const clip=PROLOGUE_EDIT[index];
   close(line.start,cursor,`${line.id} start`);
   close(line.end,line.start+clip.duration,`${line.id} end`);
   cursor=line.end+PROLOGUE_GAP;
@@ -227,10 +228,10 @@ check('PROLOGUE_TOTAL is the end of the last line',()=>{
  close(PROLOGUE_TOTAL,last.end,'PROLOGUE_TOTAL');
 });
 check('PROLOGUE_URLS covers every clip id and nothing else',()=>{
- assert.deepEqual(Object.keys(PROLOGUE_URLS).sort(),PROLOGUE_CLIPS.map((clip)=>clip.id).sort());
+ assert.deepEqual(Object.keys(PROLOGUE_URLS).sort(),PROLOGUE_EDIT.map((clip)=>clip.id).sort());
 });
-check('PROLOGUE_URLS points at the recorded mp3 files',()=>{
- for(const clip of PROLOGUE_CLIPS){
+check('PROLOGUE_URLS points at the selected recordings',()=>{
+ for(const clip of PROLOGUE_EDIT){
   const url=PROLOGUE_URLS[clip.id];
   assert.ok(url instanceof URL,`${clip.id}: not a URL`);
   assert.ok(url.pathname.endsWith(`/${clip.file}`),`${clip.id}: ${url.pathname} does not end in ${clip.file}`);

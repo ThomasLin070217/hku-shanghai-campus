@@ -31,7 +31,8 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
  const deviceView=createDeviceView(camera,arms);
  const keys=new Set<string>(),ray=new T.Raycaster();let bob=false;let distance=Number(C.cameraDistance),actualDistance=distance,sensitivity=Number(C.mouseSensitivity);
  /** Milliseconds left in which a queued jump may still fire on landing. */
- let jumpBuffer=0;
+ let jumpBuffer=0,storyCamera=false;
+ let skipStoryCamera:(()=>void)|undefined;
  /** Analog stick intent from the touch layer, in [-1, 1]; zero on the keyboard path. */
  let touchForward=0,touchRight=0,touchSprint=false;
  /** Touch controls are for phones and tablets: a coarse primary pointer, or touch without hover. */
@@ -62,6 +63,10 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
  });
  listenWindow('keydown',e=>{
   if(!enabled||e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey||game.panel)return;
+  if(storyCamera&&!game.armed&&e.code!==KEYS.pause){
+   if(e.code===KEYS.interact&&!e.repeat&&!game.paused&&!game.inventoryOpen&&!editable(e.target)&&skipStoryCamera){e.preventDefault();skipStoryCamera();}
+   return;
+  }
   // The touch layer dispatches its synthetic key events on `window`, whose
   // target is not an Element; a bare `?.` guards the target, not the method,
   // and `.matches` threw on every BAG tap (measured 2026-11-26: five taps,
@@ -88,9 +93,9 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
   if(movement||viewKey){e.preventDefault();keys.add(e.code);if(!e.repeat&&e.code===KEYS.jump){game.humanJump=true;jumpBuffer=C.jumpBufferMs;}if(!e.repeat&&viewKey)game.view=game.view==='first'?'third':'first';}
  });
  listenWindow('keyup',e=>keys.delete(e.code));
- listenDocument('mousemove',e=>{if(enabled&&locked()&&!game.paused){game.yaw-=e.movementX*sensitivity;game.pitch=T.MathUtils.clamp(game.pitch+e.movementY*sensitivity,C.minPitch,C.maxPitch);}});
- listenCanvas('pointerdown',e=>{if(!enabled||!compat||game.paused||e.button!==0)return;canvas.focus();dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);});
- listenCanvas('pointermove',e=>{if(!compat||!dragging||game.paused)return;const touchScale=e.pointerType === 'touch'?2.4:1;game.yaw-=(e.clientX-lastX)*sensitivity*touchScale;game.pitch=T.MathUtils.clamp(game.pitch+(e.clientY-lastY)*sensitivity*touchScale,C.minPitch,C.maxPitch);lastX=e.clientX;lastY=e.clientY;});
+ listenDocument('mousemove',e=>{if(enabled&&!storyCamera&&locked()&&!game.paused){game.yaw-=e.movementX*sensitivity;game.pitch=T.MathUtils.clamp(game.pitch+e.movementY*sensitivity,C.minPitch,C.maxPitch);}});
+ listenCanvas('pointerdown',e=>{if(!enabled||storyCamera||!compat||game.paused||e.button!==0)return;canvas.focus();dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);});
+ listenCanvas('pointermove',e=>{if(storyCamera||!compat||!dragging||game.paused)return;const touchScale=e.pointerType === 'touch'?2.4:1;game.yaw-=(e.clientX-lastX)*sensitivity*touchScale;game.pitch=T.MathUtils.clamp(game.pitch+(e.clientY-lastY)*sensitivity*touchScale,C.minPitch,C.maxPitch);lastX=e.clientX;lastY=e.clientY;});
  listenCanvas('pointerup',()=>dragging=false);listenCanvas('pointercancel',()=>dragging=false);
  listenCanvas('wheel',e=>{if(enabled&&!game.inventoryOpen&&!game.panel){e.preventDefault();game.takeover('human_hotbar_wheel');game.selectHotbar((game.inventory.selectedHotbar+(e.deltaY>0?1:8))%9);if(!controlled())game.paused=true;}},{passive:false});canvas.tabIndex=0;
  /** Drag-to-look entry, shared by the compat button and the touch path. */
@@ -123,8 +128,10 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
   * story carry pose are set together, so the open MacBook never shows one frame in the walking pose. */
  const showViewModel=()=>{if(opening)firstPerson.setCarry(deviceOpen);arms.visible=firstPersonVisible({enabled,first:game.view==='first',story:opening,deviceOpen,hidden:firstPersonHidden});};
  function updateCamera(dt:number){const p=game.body.position;
-  student.root.visible=enabled&&game.view==='third';showViewModel();
-  if(game.view==='first'){
+  // Scripted cameras hide the body without changing the saved walking preference.
+  const scripted=storyCamera||game.cameraLift>0||!!document.body.dataset.campaignFocus||document.body.classList.contains('prologue-active');
+  student.root.visible=enabled&&!scripted&&game.view==='third';showViewModel();
+  if(game.view==='first'||scripted){
    camera.position.copy(p).y+=C.eyeHeight+game.cameraLift+(bob&&!game.paused&&game.body.grounded&&Math.hypot(game.body.velocity.x,game.body.velocity.z)>.1?Math.sin(game.timeMs*.012)*.018:0);camera.rotation.set(-game.pitch,game.yaw,0,'YXZ');actualDistance=0;
   }else{
    const target=p.clone().add(new T.Vector3(0,C.targetHeight,0));
@@ -155,10 +162,12 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
  function reset(){pause('reset');game.spawn();student.gait.reset();student.animate(.02,0,true,0);turn=game.yaw;actualDistance=distance;updateCamera(1);}
  reset();student.root.visible=false;
  return{camera,student,interactions,computers,enter,enterCompat,touchMove,touchRun,touchPreferred,update,reset,pause,openInventory,closeInventory,firstPerson,openPanel(panel:'computer'|'settings'|'door',physicalScreen=false){deviceOpen=physicalScreen&&panel==='computer';deviceView.show(deviceOpen);clear();compat=false;game.openPanel(panel);showViewModel();if(locked())document.exitPointerLock();},closePanel(){deviceOpen=false;deviceView.show(false);clear();game.closePanel();showViewModel();},
-  /** A chapter's request to hide the arms and held item (B4: inside B04 and in a focus view). */
+  /** Lock motion for a chapter briefing. Only its explicit skip may use F. */
+  setStoryCamera(active:boolean,onSkip?:()=>void){skipStoryCamera=active?onSkip:undefined;if(storyCamera===active)return;storyCamera=active;clear();if(!active)updateCamera(0);},
+  /** A chapter's request to hide the arms and held item. */
   setFirstPersonHidden(hidden:boolean){firstPersonHidden=hidden;showViewModel();},setComfort(fov:number,shake:boolean){camera.fov=T.MathUtils.clamp(fov,60,90);camera.updateProjectionMatrix();bob=shake;}, get game(){return game;},get position(){return game.body.position;},get world(){return world;},get enabled(){return enabled;},get state(){return{...game.observe(),yaw:game.yaw,pitch:game.pitch,distance,actualDistance,locked:locked(),compat,touchSprint,keys:[...keys]};},
   setSensitivity(v:number){sensitivity=T.MathUtils.clamp(v,.0004,.006);},
-  /** Pin the view (story mode keeps first person) or pass null to give the V toggle back. */
+  /** Pin a view for a special mode or pass null to restore the V toggle. */
   lockView(view:'first'|'third'|null){viewLock=view;if(view){game.view=view;updateCamera(1);}},get viewLock(){return viewLock;},takeover(){pause('human_takeover');},enableAI(){if(locked())document.exitPointerLock();clear();game.enableAI();},
   setEnabled(v:boolean){if(!v)deviceView.show(false);game.inventoryOpen=false;enabled=v;pause('mode_change');student.root.visible=v&&game.view==='third';showViewModel();if(v)updateCamera(1);},
   inspectAt(x:number,y:number,z:number,heading=0){pause('qa_inspection');student.gait.reset();student.animate(.02,0,true,0);game.body.position.set(x,y,z);game.body.velocity.set(0,0,0);game.yaw=heading;game.pitch=0;turn=heading;student.root.position.copy(game.body.position);updateCamera(1);},

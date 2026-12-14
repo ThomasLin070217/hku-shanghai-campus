@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as T from 'three';
 import {CampusGame} from '../src/exploration/game';
+import {createOpeningWorld} from '../src/opening/world';
 import {createNavigation} from '../src/exploration/navigation';
 import {BUILDINGS,SITE} from '../src/model/campusParameters';
-import {OPENING as O,B6_HALL,B4_LIFT as L6} from '../src/opening/spatialLayout';
+import {OPENING as O,atDinnerReturn,B6_HALL,B4_LIFT as L6} from '../src/opening/spatialLayout';
 import {findPath} from '../src/exploration/pathfind';
 import {EXPLORATION as C} from '../src/exploration/config';
 import {buildSite} from '../src/model/buildSite';
@@ -20,6 +21,27 @@ import {disposeAsset} from '../src/model/buildCampus';
 const baseline=buildSite(),opening=buildSite(undefined,undefined,true);
 const baseIndex=sceneRegistry(baseline.root),index=sceneRegistry(opening.root);
 const results:object[]=[];
+{
+ const trim=index.entities.filter(e=>e.name==='B4_dropped_ceiling_perimeter');
+ assert.equal(trim.length,4);
+ assert.ok(trim.every(e=>e.bounds.min[0]>=O.b4.x0&&e.bounds.max[0]<=O.b4.x1),'ceiling trim escaped into the street');
+ assert.equal(index.get('B04-P-0f5ffdf8b9a4')?.center[0],O.b4.x0+.15);
+ const leaves=['north','south'].map(dir=>opening.root.getObjectByName('B4_lift_door_'+dir));
+ assert.ok(leaves.every(o=>o?.parent&&typeof o.userData.closedZ==='number'),'compaction merged a sliding car door');
+ assert.equal(index.entities.filter(e=>e.name==='B6_landing_shutter').length,4);
+ const overlay=createOpeningWorld();
+ try{
+  overlay.root.updateMatrixWorld(true);
+  const north=new T.Box3().setFromObject(overlay.root.getObjectByName('opening-b6-wall-north')!);
+  assert.ok(Math.abs(north.max.z-B6_HALL.interior.z0)<.001&&Math.abs(north.min.y-O.b6.floor)<.001&&Math.abs(north.max.y-O.b6.floor-B6_HALL.interior.ceiling)<.001,
+   'the lobby north wall must not become a floating slab through the lift');
+  for(const id of ['CDS1_demo_dog','CDS1_demo_host']){
+   const bounds=new T.Box3().setFromObject(overlay.root.getObjectByName(id)!);
+   assert.ok(bounds.min.x>60&&bounds.min.z>6&&Math.abs(bounds.min.y-.08)<.002,'welcome pair must stand clear of the entrance');
+  }
+ }finally{overlay.dispose();}
+ results.push({name:'CDS-1 ceiling and welcome pair, B6 north wall and sliding doors',passed:true});
+}
 const w=createNavigation(BUILDINGS,SITE,true),g=new CampusGame(w,BUILDINGS,SITE);
 function route(name:string,start:readonly number[],points:readonly (readonly number[])[]){g.body.position.fromArray([...start]);g.body.velocity.set(0,0,0);g.paused=false;g.body.grounded=true;let total=0;
  for(const [x,z]of points){let count=0;while(Math.hypot(x-g.body.position.x,z-g.body.position.z)>.08&&count<14000){g.yaw=Math.atan2(-(x-g.body.position.x),-(z-g.body.position.z));g.human={forward:1,right:0,sprint:false};g.step(1/120);count++;}assert.ok(count<14000,`${name} blocked toward ${x},${z}, at ${g.body.position.toArray()}, contacts ${JSON.stringify(g.body.contacts)}`);total+=count;}
@@ -38,7 +60,11 @@ const c=B6_HALL.counter;
 assert.ok(w.blocked((c.x0+c.x1)/2,(c.z0+c.z1)/2,O.b6.floor+.003),'the canteen counter must be solid');
 assert.ok(w.blocked((L6.x0+L6.x1)/2,L6.z1+ .06,O.b6.floor+.003),'the lift shaft wall must be solid');
 
+assert.equal(atDinnerReturn({x:pickupX,y:L6.landing,z:pickupZ}),false,'5F lift does not trigger lockdown');
+assert.equal(atDinnerReturn(g.body.position),false,'ground-floor lift does not trigger lockdown');
+assert.equal(atDinnerReturn({x:O.returnPoint[0],y:L6.landing,z:O.returnPoint[2]}),false,'wrong floor does not trigger lockdown');
 route('Building6 back to Building5',pickup,[...O.routeB6].reverse());
+assert.ok(atDinnerReturn(g.body.position),'the return route reaches the dinner hall lockdown trigger');
 // `routeErrand` is the same walk as `routeB6` (the MacBook errand lives in Building 6),
 // so walking it again would re-prove the leg above. Point the minimap contract at it instead.
 assert.equal(O.routeErrand,O.routeB6,'the errand marker route must be the B5 -> B6 walk');
@@ -62,9 +88,9 @@ for(const [name,from,to] of pathLegs){
  console.log('PASS pathfind',name,r.length+'m');
  results.push({name:'findPath '+name,length:r.length,points:r.path.length,visited:r.visited,end:r.path.at(-1)});
 }
-// The planting bed used to seal the Building 5 door axis. Walking straight north
+// The planting bed used to seal the Building 5 door axis. Walking straight south
 // must cross the strip and reach its far (Building 4) edge, not stop on it.
-const bedEdge=PLANTING_BED.middleRow-PLANTING_BED.setback+PLANTING_BED.depth/2;
+const bedEdge=PLANTING_BED.middleRow+PLANTING_BED.vergeDepth/2;
 route('Building5 door through the planting-bed gap',O.checkpoints.b5safe,[[O.b5.door,bedEdge+1]]);
 assert.ok(g.body.position.z>bedEdge,`the planting-bed gap must open the Building 5 door axis; stopped at z=${g.body.position.z}, far edge ${bedEdge}`);
 let called=0;g.scenario={interact(){called++;g.openPanel('computer');return{ok:true,code:'test_modal',message:'Paused'};},computer(){called++;g.openPanel('computer');return{ok:true,code:'page_ready',message:'Paused'};},tick(){},snapshot(){return{};},spawn(){}};

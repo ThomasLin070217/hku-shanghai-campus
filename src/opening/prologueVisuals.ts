@@ -1,6 +1,8 @@
 import * as T from 'three';
 import {BUILDINGS} from '../model/campusParameters';
-import {DINNER_LAYOUT as D,OPENING as O} from './spatialLayout';
+import {createCharacter} from '../characters/character';
+import {NPC_APPEARANCES} from '../characters/config';
+import {hostPose} from './prologueTimeline';
 import {PROLOGUE_LINES,PROLOGUE_TOTAL} from './prologueVoice';
 
 /**
@@ -11,12 +13,7 @@ import {PROLOGUE_LINES,PROLOGUE_TOTAL} from './prologueVoice';
  *    links running tower to tower, no central core and no star topology;
  *  - HKU Magic Hour: laser fans sweeping the east tower facades and windows
  *    coming on one by one;
- *  - additive light traces along the B4 floor seams, rack fronts and the B5
- *    lobby/dinner-hall aisles;
- *  - one coherent volumetric shaft inside B4 that the camera passes through,
- *    with drifting dust, plus the warm practical lights that let the interiors
- *    read at dusk.
- *
+ *  - a temporary host on the auditorium steps, removed on exit or skip.
  * Nothing here is added to the gameplay scene graph permanently, and none of
  * these materials are shared with the campus asset.
  */
@@ -71,7 +68,7 @@ export function createPrologueVisuals():PrologueVisuals{
  /* The overlay is an X-ray on the living campus, not a model on the   */
  /* ground: the footprints sit at ground level, so without depth-test  */
  /* off every ring and link is hidden by the tower it belongs to. It   */
- /* fades out before the camera enters B4 (dieFade below), so it never */
+ /* fades out before the first close-up (dieFade below), so it never  */
  /* draws through an interior the player is walking in.                */
  /* ---------------------------------------------------------------- */
  const dieShot=new T.Group();
@@ -181,98 +178,24 @@ export function createPrologueVisuals():PrologueVisuals{
  windowPoints.frustumCulled=false;
  root.add(windowPoints);
 
- /* ---------------------------------------------------------------- */
- /* 3. Light traces along floor seams, coves and rack fronts          */
- /* ---------------------------------------------------------------- */
- const tracePositions:number[]=[];
- const trace=(a:[number,number,number],b:[number,number,number])=>tracePositions.push(...a,...b);
- const F=O.b4.floor,cH=O.b4.clearHeight;
- // B4: rack front, room seams, ceiling cove and the tier noses.
- trace([47.2,F+.05,8.45],[53.5,F+.05,8.45]);
- for(const x of [47.4,48.9,50.4,51.9,53.2])trace([x,F+.05,8.45],[x,F+.05,8.9]);
- trace([46.5,F+.05,19.9],[69.5,F+.05,19.9]);
- trace([46.5,F+.05,8.9],[46.5,F+.05,19.9]);
- trace([69.5,F+.05,8.9],[69.5,F+.05,19.9]);
- trace([46.5,F+cH-.35,8.9],[46.5,F+cH-.35,19.9]);
- trace([69.5,F+cH-.35,8.9],[69.5,F+cH-.35,19.9]);
- trace([46.5,F+cH-.35,8.9],[69.5,F+cH-.35,8.9]);
- for(const tier of [68.05,68.57,69.09])trace([tier,F+.96,9.7],[tier,F+.96,17.5]);
- // B5: lobby seams, the partition opening and the dinner-hall table aisles.
- const B=O.b5;
- trace([54.4,B.floor+.05,-55.2],[59.8,B.floor+.05,-55.2]);
- trace([54.4,B.floor+.05,-79.6],[59.8,B.floor+.05,-79.6]);
- trace([54.4,B.floor+.05,-55.2],[54.4,B.floor+.05,-79.6]);
- trace([60,B.floor+.06,D.doorZ0],[60,B.floor+.06,D.doorZ1]);
- for(const x of [69.2,71.8])trace([x,B.floor+.06,-59],[x,B.floor+.06,-76.5]);
- trace([62.5,B.floor+.06,-71.5],[79.5,B.floor+.06,-71.5]);
- trace([79.2,B.floor+.22,-67.2],[79.2,B.floor+.22,-62.0]);
- const traceGeometry=geo(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(tracePositions,3)));
- const traceMaterial=own(new T.LineBasicMaterial({name:'Prologue_light_traces',color:0x74e8cf,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}));
- const traces=new T.LineSegments(traceGeometry,traceMaterial);
- traces.name='Prologue_light_traces';
- root.add(traces);
-
- /* ---------------------------------------------------------------- */
- /* 4. One coherent volumetric shaft inside B4, with drifting dust    */
- /* ---------------------------------------------------------------- */
- const beamRoot=new T.Group();
- beamRoot.name='Prologue_volumetric_beam';
- const beamMaterial=own(new T.ShaderMaterial({
-  name:'Prologue_volumetric_beam',transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
-  uniforms:{uTime:{value:0},uOpacity:{value:0},uColor:{value:new T.Color(0xfff1d2)}},
-  vertexShader:`varying vec3 vNormalW;varying vec3 vWorld;varying vec2 vUv;
-   void main(){vUv=uv;vNormalW=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.0);vWorld=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-  fragmentShader:`uniform float uTime;uniform float uOpacity;uniform vec3 uColor;varying vec3 vNormalW;varying vec3 vWorld;varying vec2 vUv;
-   void main(){vec3 viewDir=normalize(cameraPosition-vWorld);float edge=pow(1.0-abs(dot(normalize(vNormalW),viewDir)),1.7);
-   float ends=smoothstep(0.0,0.16,vUv.y)*smoothstep(1.0,0.7,vUv.y);float pulse=0.86+0.14*sin(uTime*0.9);
-   float a=uOpacity*ends*(0.10+0.95*edge)*pulse;gl_FragColor=vec4(uColor,a);}`,
- }));
- const beamHeight=cH-.06;
- const beam=new T.Mesh(geo(new T.CylinderGeometry(1.55,1.15,beamHeight,36,1,true)),beamMaterial);
- beam.position.set(54.5,F+beamHeight/2,12.2);
- beam.frustumCulled=false;
- beamRoot.add(beam);
- const dustCount=220,dustPositions=new Float32Array(dustCount*3),dustSpeed=new Float32Array(dustCount);
- let dustSeed=97531;
- const dustRandom=()=>{dustSeed=(dustSeed*1664525+1013904223)>>>0;return dustSeed/4294967296;};
- for(let i=0;i<dustCount;i++){
-  const angle=dustRandom()*Math.PI*2,radius=Math.sqrt(dustRandom())*1.35;
-  dustPositions[i*3]=54.5+Math.cos(angle)*radius;
-  dustPositions[i*3+1]=F+dustRandom()*beamHeight;
-  dustPositions[i*3+2]=12.2+Math.sin(angle)*radius;
-  dustSpeed[i]=0.05+dustRandom()*0.12;
- }
- const dustGeometry=geo(new T.BufferGeometry());
- dustGeometry.setAttribute('position',new T.BufferAttribute(dustPositions,3));
- const dustMaterial=own(new T.PointsMaterial({name:'Prologue_beam_dust',color:0xffe8c0,size:0.045,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,sizeAttenuation:true}));
- const dust=new T.Points(dustGeometry,dustMaterial);
- dust.name='Prologue_beam_dust';dust.frustumCulled=false;
- beamRoot.add(dust);
- root.add(beamRoot);
-
- /* ---------------------------------------------------------------- */
- /* 5. Warm practicals so the interiors read at dusk                  */
- /* ---------------------------------------------------------------- */
- const practical=(x:number,y:number,z:number,intensity:number,distance:number,color=0xffdca8)=>{
-  const light=new T.PointLight(color,intensity,distance,2);
-  light.name='Prologue_practical';light.position.set(x,y,z);
-  light.userData.baseIntensity=intensity;
-  root.add(light);
-  return light;
- };
- const practicalLights=[practical(58,3.9,13.2,18,9),practical(50.2,2.6,9.6,10,6),practical(66.2,2.8,13.4,12,6),practical(57,3.6,-62,12,8)];
-
+ // This is a separate actor: a replay cannot move the live coordinator
+ // or reset a conversation, even late in the campaign.
+ const host=createCharacter({...NPC_APPEARANCES[0],id:'Prologue_host',name:'Dinner host',coat:0x1d614a,shirt:0xfff5df,trim:0x123d32,hairStyle:'long'});
+ root.add(host.root);
+ const fill=new T.PointLight(0xffedcf,0,6);
+ fill.position.set(4,3.4,-30.3);root.add(fill);
+ let prev:ReturnType<typeof hostPose>|undefined;
  let lastT=0;
  function update(t:number):void{
   const dt=Math.min(0.1,Math.max(0,t-lastT));lastT=t;
-  // Die-shot: on through the aerial, gone before the camera is inside B4.
-  const dieFade=windowFade(t,0,at(0,0.12),at(1,0.28),at(1,0.48));
+  // Die-shot: on through the aerial, gone before the lion close-up.
+  const dieFade=windowFade(t,0,at(0,0.12),at(0,.42),at(0,.55));
   dieShot.visible=dieFade>0.002;
   nodeMaterial.opacity=0.68*dieFade;
   linkMaterial.opacity=0.34*dieFade;
   ringMaterial.opacity=0.30*dieFade*(0.8+0.2*Math.sin(t*1.6));
   // Magic Hour lasers: the last beam fades before the crowd turns.
-  const laserFade=windowFade(t,0,at(0,0.18),at(1,0.22),at(1,0.4));
+  const laserFade=windowFade(t,0,at(0,0.18),at(0,.43),at(0,.57));
   laserRoot.visible=laserFade>0.002;
   for(const material of laserMaterials)material.opacity=0.5*laserFade;
   for(const laser of lasers){
@@ -280,36 +203,24 @@ export function createPrologueVisuals():PrologueVisuals{
    laser.pivot.rotation.z=laser.baseZ+Math.cos(t*0.4+laser.phase*1.3)*0.55;
   }
   // Windows one by one, then all on for the dusk return.
-  const reveal=clamp01(0.22+0.78*smooth((t-L[0].start)/Math.max(1,at(3,0.5)-L[0].start)));
+  const reveal=clamp01(0.22+0.78*smooth((t-L[0].start)/Math.max(1,at(1,0.5)-L[0].start)));
   windowMaterial.uniforms.uReveal.value=reveal;
   windowMaterial.uniforms.uTime.value=t;
-  windowMaterial.uniforms.uOpacity.value=0.9*windowFade(t,0,at(0,0.05),at(3,1),PROLOGUE_TOTAL+4);
-  // Traces and the shaft live only inside the interior beats.
-  const interiorFade=windowFade(t,at(1,0.5),at(1,0.66),at(3,0.42),at(3,0.58));
-  traceMaterial.opacity=0.34*interiorFade*(0.7+0.3*Math.sin(t*1.9));
-  traces.visible=interiorFade>0.002;
-  beamMaterial.uniforms.uTime.value=t;
-  beamMaterial.uniforms.uOpacity.value=0.5*interiorFade;
-  beamRoot.visible=interiorFade>0.002;
-  dustMaterial.opacity=0.5*interiorFade;
-  if(interiorFade>0.002&&dt>0){
-   const positions=dustGeometry.getAttribute('position') as T.BufferAttribute;
-   const array=positions.array as Float32Array;
-   for(let i=0;i<dustCount;i++){
-    const y=i*3+1;
-    array[y]+=dustSpeed[i]*dt;
-    if(array[y]>F+beamHeight)array[y]=F+0.05;
-    array[i*3]+=Math.sin(t*0.7+i)*0.0006;
-   }
-   positions.needsUpdate=true;
+  windowMaterial.uniforms.uOpacity.value=0.9*windowFade(t,0,at(0,0.05),at(2,1),PROLOGUE_TOTAL+4);
+  const pose=hostPose(t,L[2].start);
+  host.root.visible=pose.visible&&t<PROLOGUE_TOTAL;
+  fill.intensity=host.root.visible?7:0;
+  if(host.root.visible){
+   const d=pose.walking&&prev?Math.min(dt*1.3,Math.hypot(pose.x-prev.x,pose.z-prev.z)):0;
+   host.root.position.set(pose.x,pose.y,pose.z);
+   host.root.rotation.y=pose.yaw;
+   host.animate(dt,d,true,0,pose.walking?1.2:0);
   }
-  for(const light of practicalLights){
-   const base=light.userData.baseIntensity as number;
-   light.intensity=base*(0.55+0.45*interiorFade);
-  }
+  prev=pose;
  }
 
  function dispose():void{
+  host.dispose();
   root.removeFromParent();
   for(const geometry of geometries)geometry.dispose();
   for(const material of materials)material.dispose();

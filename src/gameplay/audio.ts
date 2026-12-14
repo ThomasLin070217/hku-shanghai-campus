@@ -3,7 +3,7 @@ import type {Settings} from './save';
 import type {Gait} from '../characters/gait';
 import {STORY_AUDIO_URLS} from './storyAudioAssets';
 import {StoryAudio,OPENING_AUDIO_NAMES} from './storyAudio';
-type Point={x:number;y:number;z:number};
+import {type Point,type Room,roomAt,roomSends,floorAt,prepareStep} from './acoustics';
 const audioUrls:Record<string,URL>={
  'select':new URL('../../assets/audio/select.wav',import.meta.url),
  'equip':new URL('../../assets/audio/equip.wav',import.meta.url),
@@ -39,6 +39,7 @@ export const GAMEPLAY_AUDIO_NAMES=Array.from(new Set([
 export class CampusAudio {
  context:AudioContext|null=null;buffers=new Map<string,AudioBuffer>();ambient:AudioBufferSourceNode|null=null;master:GainNode|null=null;groups:Record<string,GainNode>={};loading:Promise<void>|null=null;
  settings:Settings;counts:Record<string,number>={};failed=false;failedFiles:string[]=[];active=false;ambientStarts=0;events:{kind:string;surface:string;serial:number;time:number;position:number[]}[]=[];
+ private room:Room='outside';private sends?:ReturnType<typeof roomSends>;private lastStep=-1;
  private disposed=false;private pending=new Map<string,{abort:AbortController;promise:Promise<void>}>();private previewEpoch=0;private resumeError='';private listenerPose:number[]=[];private stepGate:GainNode|null=null;private ambientGate:GainNode|null=null;private seenSteps=0;private seenLand=0;private previousGait:Gait|null=null;private variant=0;private capture:MediaStreamAudioDestinationNode|null=null;
  private openingAmbienceGain:GainNode|null=null;
  private openingAmbienceNodes:{osc:OscillatorNode[];noise:AudioBufferSourceNode|null;filter:BiquadFilterNode|null}|null=null;
@@ -159,10 +160,10 @@ export class CampusAudio {
   * player's effects volume and mute apply — the private `AudioContext` it replaces played
   * straight to `destination` and ignored both (S-31).
   */
- beep(hz:number,duration=.13,gain=.05){
+ beep(hz:number,duration=.13,gain=.05,voice:OscillatorType='square'){
   const c=this.context;if(!c||this.disposed||c.state!=='running')return;
   const t=c.currentTime,osc=c.createOscillator(),level=c.createGain();
-  osc.type='square';osc.frequency.value=hz;
+  osc.type=voice;osc.frequency.value=hz;
   level.gain.setValueAtTime(.0001,t);
   level.gain.exponentialRampToValueAtTime(Math.max(.0002,gain),t+.012);
   level.gain.exponentialRampToValueAtTime(.0001,t+duration);
@@ -178,6 +179,7 @@ export class CampusAudio {
    if(!this.context){
     this.context=new AudioContext({latencyHint:'interactive'});this.master=this.context.createGain();this.master.connect(this.context.destination);
     for(const n of ['ambient','steps','ui','music','sfx']){const g=this.context.createGain();g.connect(this.master);this.groups[n]=g;}
+    if(this.story&&typeof this.context.createConvolver==="function")this.sends=roomSends(this.context,this.groups.steps,this.groups.sfx,this.master);
     this.groups.feedback=this.context.createGain();this.groups.feedback.connect(this.groups.sfx);
     this.stepGate=this.context.createGain();this.stepGate.gain.value=0;this.stepGate.connect(this.groups.steps);
     this.ambientGate=this.context.createGain();this.ambientGate.gain.value=0;this.ambientGate.connect(this.groups.ambient);this.apply(this.settings);
@@ -255,7 +257,7 @@ export class CampusAudio {
   const bus=preview?this.groups[group]:group==='steps'?this.stepGate!:this.groups[group];
   if(position){panner=c.createPanner();panner.panningModel='equalpower';panner.distanceModel='inverse';panner.refDistance=2;panner.rolloffFactor=.6;panner.positionX.value=position.x;panner.positionY.value=position.y;panner.positionZ.value=position.z;volume.connect(panner);panner.connect(bus);}else volume.connect(bus);
   this.shots.set(source,{group,gain:volume,panner,preview});source.onended=()=>this.releaseShot(source);
-  if(preview){const duration=Math.min(source.buffer.duration/rate,2.5),t=c.currentTime;volume.gain.value=0;volume.gain.setTargetAtTime(gain,t,.012);volume.gain.setTargetAtTime(0,t+Math.max(.02,duration-.08),.012);source.start();source.stop(t+duration);}else source.start();
+  if(preview||name==='cc0_celebration_applause_loop'){const duration=Math.min(source.buffer.duration/rate,preview?2.5:4.8),t=c.currentTime;volume.gain.value=0;volume.gain.setTargetAtTime(gain,t,.012);volume.gain.setTargetAtTime(0,t+Math.max(.02,duration-(preview?.08:1.3)),preview?.012:.19);source.start();source.stop(t+duration);}else source.start();
   this.counts[name]=(this.counts[name]??0)+1;
  }
  /**
@@ -338,22 +340,37 @@ export class CampusAudio {
  }
  stopOpeningCues(){this.stopShots('opening',true);this.stopShots('sfx',true);}
  update(gait:Gait,paused:boolean,surface:'grass'|'paving',position:Point,listener:Point,yaw:number){
-  this.setActive(!paused);const c=this.context,pose=[listener.x,listener.y,listener.z,yaw];if(c&&pose.some((v,i)=>v!==this.listenerPose[i])){this.listenerPose=pose;const l=c.listener,t=c.currentTime;l.positionX.setValueAtTime(listener.x,t);l.positionY.setValueAtTime(listener.y,t);l.positionZ.setValueAtTime(listener.z,t);l.forwardX.setValueAtTime(-Math.sin(yaw),t);l.forwardY.setValueAtTime(0,t);l.forwardZ.setValueAtTime(-Math.cos(yaw),t);l.upX.value=0;l.upY.value=1;l.upZ.value=0;}
+  this.setActive(!paused);
+  if(this.story&&!paused){this.room=roomAt(position);this.sends?.set(this.room);}
+  const c=this.context,pose=[listener.x,listener.y,listener.z,yaw];if(c&&pose.some((v,i)=>v!==this.listenerPose[i])){this.listenerPose=pose;const l=c.listener,t=c.currentTime;l.positionX.setValueAtTime(listener.x,t);l.positionY.setValueAtTime(listener.y,t);l.positionZ.setValueAtTime(listener.z,t);l.forwardX.setValueAtTime(-Math.sin(yaw),t);l.forwardY.setValueAtTime(0,t);l.forwardZ.setValueAtTime(-Math.cos(yaw),t);l.upX.value=0;l.upY.value=1;l.upZ.value=0;}
   if(this.previousGait!==gait){this.previousGait=gait;this.seenSteps=gait.steps;this.seenLand=gait.landings;this.seenGrounded=gait.grounded;this.seenY=position.y;return;}
   const jump=this.seenGrounded&&!gait.grounded&&position.y>this.seenY+.001;this.seenGrounded=gait.grounded;this.seenY=position.y;
   const step=gait.steps>this.seenSteps,land=gait.landings>this.seenLand;this.seenSteps=gait.steps;this.seenLand=gait.landings;
   if(!paused&&jump&&this.story){this.story.cue('step_jump');this.events.push({kind:'jump',surface,serial:gait.steps,time:c?.currentTime??0,position:[position.x,position.y,position.z]});}
   if(paused||!gait.grounded)return;
-  if(land||step&&gait.speed>.04){const kind=land?'landing':'footstep',serial=land?gait.landings:gait.steps;const index=[0,3,1,4,2][this.variant++%5],rate=[.98,1.02,1,.96,1.03][this.variant%5];
-   this.play(land&&this.story&&this.buffers.has('step_land')?'step_land':this.story&&gait.motion==='run'&&this.buffers.has(`run-${surface}-${index}`)?`run-${surface}-${index}`:`step-${surface}-${index}`,'steps',undefined,land ? (this.story ? .6+gait.impact*.35 : .75+gait.impact*.4) : gait.motion==='run'?(this.story?.78:1.08):.82,land ? .88 : rate);
-   this.events.push({kind,surface,serial,time:c?.currentTime??0,position:[position.x,position.y,position.z]});if(this.events.length>1200)this.events.shift();
+  if(land||step&&gait.speed>.04){
+   const kind=land?'landing':'footstep',serial=land?gait.landings:gait.steps;
+   const floor=this.story?floorAt(position,surface,this.room):surface;
+   // Draw from the four *other* takes instead of repeating a five-step sequence.
+   let index=Math.floor(Math.random()*(this.lastStep<0?5:4));
+   if(this.lastStep>=0&&index>=this.lastStep)index++;
+   this.lastStep=index;
+   const running=gait.motion==='run';
+   const take=[running?'run-'+floor+'-'+index:'','step-'+floor+'-'+index,'step-'+surface+'-'+index]
+    .find(id=>this.buffers.has(id));
+   const name=land&&this.story&&this.buffers.has('step_land')?'step_land':take;
+   const rate=land?.88:.95+Math.random()*.075+(serial%2?.017:0);
+   const gain=land?(this.story?.53+gait.impact*.36:.75+gait.impact*.4):
+    (running?(this.story?.89:1.08):.82)*(.92+Math.random()*.13);
+   if(name)this.play(name,'steps',undefined,gain,rate);
+   this.events.push({kind,surface:floor,serial,time:c?.currentTime??0,position:[position.x,position.y,position.z]});if(this.events.length>1200)this.events.shift();
   }
  }
  /** Explicit recording tap: captures the same final mix sent to the output, no mic permission. */
  recordingStream(){if(!this.context||!this.master)throw Error('Start audio from a user click first');if(!this.capture){this.capture=this.context.createMediaStreamDestination();this.master.connect(this.capture);}return this.capture.stream;}
  get diagnostics(){
   const running=this.context?.state==='running',gains=Object.fromEntries(Object.entries(this.groups).map(([k,v])=>[k,v.gain.value]));
-  return{state:this.context?.state??'uninitialized',active:this.active,running,muted:this.settings.muted,resumeError:this.resumeError,
+  return{room:this.room,state:this.context?.state??'uninitialized',active:this.active,running,muted:this.settings.muted,resumeError:this.resumeError,
    masterGain:this.master?.gain.value??0,gates:{steps:this.stepGate?.gain.value??0,ambient:this.ambientGate?.gain.value??0},
    ambientEligible:running&&this.active&&!this.settings.muted&&this.settings.ambient>0&&(!!this.ambient||!!this.story?.diagnostics.loops.some(k=>k.startsWith('ambient:'))),
    ambientVoices:(this.ambient?1:0)+(this.story?.diagnostics.loops.filter(k=>k.startsWith('ambient:')).length??0),ambientStarts:this.ambientStarts,activeShots:this.shots.size,previewShots:[...this.shots.values()].filter(n=>n.preview).length,

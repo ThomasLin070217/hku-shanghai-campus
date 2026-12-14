@@ -1,5 +1,6 @@
 import type {CampusGame} from '../exploration/game';
-import {SPORTS_DOOR} from '../model/sportsDoor';
+import * as T from 'three';
+import {SPORTS_DOOR,sportsDoorWorld} from '../model/sportsDoor';
 import {SPORTS_HALL_PUZZLE,checkCode,checkPassword} from './sudokuPuzzle';
 
 /**
@@ -8,8 +9,8 @@ import {SPORTS_HALL_PUZZLE,checkCode,checkPassword} from './sudokuPuzzle';
  * End", and no player-path banner may link out of the one-world page.
  */
 export function rescueBannerMarkup(campaign:boolean):string{
- if(campaign)return '<div role="status" aria-live="polite"><span class="eyebrow">SPORTS HALL · EAST DOOR</span><h2>The students are free.</h2><p>100 students are safe. The east hall door is open.</p><small>Click anywhere to dismiss</small></div>';
- return '<div role="status" aria-live="polite"><span class="eyebrow">SPORTS HALL · EAST DOOR</span><h2>You rescued the students.</h2><p>100 students are safe. The hall is clear.</p><p class="rescue-ending">The End. Thanks for playing HKU: Barrier 2030.</p><p class="rescue-links"><a href="?experience=levels">Back to chapters</a></p><small>Click anywhere to dismiss</small></div>';
+ if(campaign)return '<div role="status" aria-live="polite"><span class="eyebrow">SPORTS HALL · EAST DOOR</span><h2>East door unlocked</h2><p>100 students are free to leave.</p><small>Wait for the headcount</small></div>';
+ return '<div role="status" aria-live="polite"><span class="eyebrow">SPORTS HALL · EAST DOOR</span><h2>You rescued the students.</h2><p>100 students are safe. The hall is clear.</p><p class="rescue-ending">The End. Thanks for playing BARRIER 2030.</p><p class="rescue-links"><a href="?experience=levels">Back to chapters</a></p><small>Click anywhere to dismiss</small></div>';
 }
 
 /**
@@ -54,3 +55,13 @@ export function createSportsDoorCore(options:{game:()=>CampusGame;notify?:(text:
  };
 }
 export type SportsDoorCore=ReturnType<typeof createSportsDoorCore>;
+
+ /** Nearest point on the doorway, so the lock is reachable from the jambs too. */
+export function nearSportsLock(g:CampusGame){
+  const c=sportsDoorWorld(g.site.sportsZ),p=g.body.position,dx=c.x-p.x;
+  const dz=T.MathUtils.clamp(c.z-p.z,-SPORTS_DOOR.width/2,SPORTS_DOOR.width/2),d=Math.hypot(dx,dz);
+  if(d>3.4)return false;if(d<.45)return true;
+  const facing=new T.Vector3(-Math.sin(g.yaw),0,-Math.cos(g.yaw));
+  const target=new T.Vector3(dx,0,dz);if(target.lengthSq()<1e-6)return true;
+  return facing.dot(target.normalize())>.35;
+ }

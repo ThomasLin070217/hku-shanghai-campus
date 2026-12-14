@@ -1,3 +1,4 @@
+import {borrowStool} from '../src/campaign/keyboardSeat';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {CampusGame} from '../src/exploration/game';
@@ -7,7 +8,7 @@ import {OPENING as O} from '../src/opening/spatialLayout';
 import {B4_PHRASE,createKeyboardState,pressKeyboard,createFlipState,flipTiles,flipSolved,pullBreaker,connectMacBook,b4StepOf,sweepTiles,autoFinishTiles} from '../src/campaign/b4Puzzle';
 import {B4_LAYOUT,B4_LOUNGE,B4_OBSTACLES,B4_STATIONS,B4_DOOR_OBSTACLE,B4_FOCUS_FRAME,setB4FlipPanel,partBounds} from '../src/opening/b4Layout';
 import {buildB4Shell,B4_RACK_LED} from '../src/opening/b4Shell';
-import {buildObservedFeatureRoom,flipWallTiles} from '../src/model/observedFeatureRooms';
+import {keyboardKeycaps,buildObservedFeatureRoom,flipWallTiles} from '../src/model/observedFeatureRooms';
 import {B6_FLIP_COOLDOWN,B6_FLIP_MOUNT_NAME,B6_FLIP_PLAQUE_LINE_NAME,B6_FLIP_PLAQUE_NAME,B6_FLIP_TILES_DARK_NAME,B6_FLIP_TILES_LIGHT_NAME,B6_FLIP_TRIGGER,B6_FLIP_WALL_ORIGIN,createB6FlipWall} from '../src/opening/b6FlipWall';
 import {createCampaignState,reduceCampaign,type CampaignState} from '../src/campaign/state';
 import type {ChapterContext,Explorer} from '../src/campaign/types';
@@ -15,22 +16,24 @@ import {createB4Chapter} from '../src/campaign/b4Chapter';
 import {buildSite} from '../src/model/buildSite';
 import {disposeAsset} from '../src/model/buildCampus';
 import {firstPersonVisible} from '../src/exploration/viewmodel';
+import {CAMPUS_SUN_POSITION} from '../src/viewer/siteViewer';
 
 // (a) Pure puzzle rules.
 {
  let s=createKeyboardState();
- for(const ch of 'I LOVE CDS'){const r=pressKeyboard(s,ch);s=r.state;assert.notEqual(r.result,'reset',`"${ch}" is part of the phrase`);}
- assert.equal(s.typed,B4_PHRASE);assert.equal(s.solved,false,'the phrase alone does not boot CPU 01; Enter does');
- const done=pressKeyboard(s,'Enter');assert.equal(done.result,'solved');assert.equal(done.state.solved,true);
- // A wrong cap resets the sequence.
- let w=createKeyboardState();for(const ch of 'ILO')w=pressKeyboard(w,ch).state;
- const wrong=pressKeyboard(w,'X');assert.equal(wrong.result,'reset');assert.equal(wrong.state.typed,'');
- // Enter before the phrase is complete is rejected and resets.
- let early=createKeyboardState();for(const ch of 'ILOVE')early=pressKeyboard(early,ch).state;
- const e=pressKeyboard(early,'Enter');assert.equal(e.result,'reset');assert.equal(e.state.solved,false);assert.equal(e.state.typed,'');
- // An extra letter after the full phrase is a wrong cap too.
- let extra=createKeyboardState();for(const ch of B4_PHRASE)extra=pressKeyboard(extra,ch).state;
- assert.equal(pressKeyboard(extra,'S').result,'reset');
+ for(const key of 'V VOCX')s=pressKeyboard(s,key).state;
+ assert.equal(s.typed,'OVC','only unique gold keys return, in socket order');
+ assert.equal(pressKeyboard(s,'Enter').result,'missing');
+ assert.equal(pressKeyboard(s,'Enter').state,s,'early Enter keeps seated caps');
+ assert.equal(pressKeyboard(s,'Backspace').state,s,'a seated cap stays in its socket');
+ s=createKeyboardState(['C','X','V','O','O']);
+ assert.equal(s.typed,'OVC','partial restore filters invalid and duplicated caps');
+ for(const key of 'elid')s=pressKeyboard(s,key).state;
+ const ready=pressKeyboard(s,'s');assert.equal(ready.result,'ready');
+ assert.equal(ready.state.typed,B4_PHRASE);
+ assert.equal(ready.state.solved,false,'Enter is required');
+ const done=pressKeyboard(ready.state,'Enter');assert.equal(done.result,'solved');
+ assert.equal(pressKeyboard(done.state,'Enter').result,'ignored','CPU boots only once');
  // Other words never solve it.
  let other=createKeyboardState();for(const ch of 'ILOVEHKU')other=pressKeyboard(other,ch).state;assert.equal(pressKeyboard(other,'Enter').state.solved,false);
  // Lower case is the same cap.
@@ -86,13 +89,13 @@ const order=['keyboard','breaker','port'] as const;
 // entry→keyboard leg: at the end of the full loop the body stands at the port, so the old
 // placement silently tested the port stand instead.
 {
- const s=B4_STATIONS.keyboard;route('entry -> keyboard',[[53.6,19.6],[53.6,12.2],[s.stand[0],s.stand[2]]]);
+ const s=B4_STATIONS.keyboard;route('entry -> keyboard',[[58,O.b4.z1-2.79],[s.stand[0],s.stand[2]]]);
  assert.ok(Math.abs(g.body.position.y-O.b4.floor)<.05,`the keyboard stand is on the B04 floor, y=${g.body.position.y}`);
 }
 let from='keyboard';
 for(const id of ['breaker','port'] as const){
  const s=B4_STATIONS[id];
- const legs=id==='breaker'?[[53.6,12.2],[53.6,9.0]]:[[59.2,9.0]];
+ const legs=id==='breaker'?[[53.6,O.b4.z1-8.3],[53.6,O.b4.z1-11.5]]:[[59.2,O.b4.z1-11.5]];
  route(from+' -> '+id,[...legs,[s.stand[0],s.stand[2]]]);from=id;
 }
 // The closed service shutter is solid; with it gone the closet mouth is open. Sample 0.10 m off
@@ -137,7 +140,7 @@ const doorRay=()=>new T.Raycaster(new T.Vector3(O.b4.door,O.b4.floor+1.3,O.hando
  const freshShell=buildB4Shell();
  let shellLights=0;freshShell.traverse(o=>{if(o instanceof T.Light)shellLights++;});assert.equal(shellLights,0,'the B04 shell carries no lights: the room cannot glow by itself in the daytime');
  // The CDS-1 gate bank: four pedestals and three glass wings across the main
- // entrance, seated inside the door. It is scenery — no collision rect — and the
+ // entrance, seated inside the door. Each post is solid; the
  // centre lane at the door axis must stay clear so the walk in is unchanged.
  const bank=freshShell.getObjectByName('B04_gate_bank');
  assert.ok(bank,'the CDS-1 gate bank stands at the B04 entrance');
@@ -158,7 +161,7 @@ const doorRay=()=>new T.Raycaster(new T.Vector3(O.b4.door,O.b4.floor+1.3,O.hando
  assert.ok(bankMinX<=O.b4.door-1.25&&bankMaxX>=O.b4.door+1.25,`the bank spans the 2.6 m doorway, ${bankMinX.toFixed(2)}..${bankMaxX.toFixed(2)}`);
  const lane=new T.Raycaster(new T.Vector3(O.b4.door,O.b4.floor+1.3,O.b4.z1-.05),new T.Vector3(0,0,-1),0,3).intersectObject(bank!,true)[0];
  assert.ok(!lane,`the centre approach lane is clear, got ${lane?lane.object.name:'nothing'} at ${lane?.distance}`);
- assert.equal(B4_OBSTACLES.filter(r=>/gate/i.test(r.name)).length,0,'the gate bank adds no collision rect');
+ assert.equal(B4_OBSTACLES.filter(r=>/gate/i.test(r.name)).length,4,'the four pedestals are solid');
  const roomLights:string[]=[];site.root.traverse(o=>{if(o instanceof T.Light){const p=o.getWorldPosition(new T.Vector3());if(p.x>O.b4.x0&&p.x<O.b4.x1&&p.z>O.b4.z0&&p.z<O.b4.z1)roomLights.push(o.name||o.type);}});
  assert.deepEqual(roomLights,[],'Chapter 1: no light inside the B04 rooms');
  console.log('PASS Chapter 1: closed, solid B04 door; capped room shell; no room lights');
@@ -224,8 +227,24 @@ cs={...cs,stage:'b4_keyboard'};step();
  // The Keyboard Wall is built from the observed panel, square-on to the entrance: compare in
  // world space. The union (timber backing + panel) matches `keyboardBox`; the panel alone is
  // what the player sees.
+ // A floor stool is a movable prop, not the wall envelope. Measure the fixed sockets.
+ const wall=props!.getObjectByName('Keyboard_wall')!;
+ const seats=keyboardKeycaps(wall as T.Group);
+ assert.equal(seats.length,52);
+ for(const cap of seats){
+  const start=cap.position.clone(),rot=cap.quaternion.clone(),seat=borrowStool(cap);
+  seat.update(1);assert.ok(seat.ready);
+  seat.sit();assert.ok(seat.seated);
+  seat.putBack();assert.ok(seat.update(1));assert.ok(!seat.seated);
+  assert.ok(start.distanceTo(cap.position)<1e-6&&rot.angleTo(cap.quaternion)<1e-6,'seat returns to its original slot or step');
+ }
+ const loose=seats.filter(c=>c.userData.phrase);
+ assert.equal(loose.length,8);
+ const parents=loose.map(cap=>cap.parent!);
+ for(const cap of loose)cap.removeFromParent();
  const kb=partBounds(props!,'Keyboard_timber_wall').union(partBounds(props!,'Keyboard_wall')),kbox=B4_LAYOUT.keyboardBox,kp=B4_LAYOUT.keyboardPanel;
  near(kb.min.x,kbox.x0,'keyboard x0');near(kb.max.y,kbox.y1,'keyboard top');near(kb.min.z,kbox.z0,'keyboard z0');near(kb.max.z,kbox.z1,'keyboard z1');
+
  const panel=partBounds(props!,'Keyboard_wall');
  near(panel.min.x,kp.x0,'panel x0');near(panel.max.y,kp.y1,'panel top');near(panel.min.z,kp.z0,'panel z0');near(panel.max.z,kp.z1,'panel z1');
  // Owner ruling 2026-11-27: the wall is the presentation room's north wall, facing the doors.
@@ -252,6 +271,7 @@ cs={...cs,stage:'b4_keyboard'};step();
  for(const [name,id] of [['Aux_breaker_panel','breaker'],['Aux_power_rail','port']] as const){const b=partBounds(props!,name),s=B4_STATIONS[id].box;
   near(b.min.x,s.x0,name+' x0');near(b.max.x,s.x1,name+' x1');near(b.min.y,s.y0,name+' y0');near(b.max.y,s.y1,name+' y1');near(b.max.z,s.z1,name+' z1');}
  const panelFace=partBounds(props!,'Keyboard_wall').max.z,kpt=B4_STATIONS.keyboard.point;near(panelFace,kpt[2],'keyboard point z');
+ loose.forEach((cap,i)=>parents[i].add(cap));
  assert.throws(()=>partBounds(new T.Group(),'Keyboard_wall'),/missing/,'a missing builder part throws');
  console.log('PASS render vs nav: builder parts match the layout rects within 5 cm');
 }
@@ -271,9 +291,15 @@ cs={...cs,stage:'b4_keyboard'};step();
  site.root.traverse(o=>{if(o instanceof T.Mesh)for(const p of (o.userData.authorParts??[]) as {name:string;bounds:number[]}[])if(p.name==='Curved_seat_module'){seatTraces++;
   seatUnion.union(new T.Box3(new T.Vector3().fromArray(p.bounds),new T.Vector3().fromArray(p.bounds,3)).applyMatrix4(o.matrixWorld));}});
  assert.equal(seatTraces,7,`the observed sofa keeps its seven seat modules (${seatTraces})`);
- const sofaRect=B4_OBSTACLES.find(o=>o.name==='opening-b4-lounge-sofa')!;
- assert.ok(seatUnion.min.x>=sofaRect.x0-.05&&seatUnion.max.x<=sofaRect.x1+.05&&seatUnion.min.z>=sofaRect.z0-.05&&seatUnion.max.z<=sofaRect.z1+.05,
-  `the sofa modules stay inside their collision rect (modules ${seatUnion.min.x.toFixed(2)}..${seatUnion.max.x.toFixed(2)} × ${seatUnion.min.z.toFixed(2)}..${seatUnion.max.z.toFixed(2)}, rect ${sofaRect.x0}..${sofaRect.x1} × ${sofaRect.z0}..${sofaRect.z1})`);
+ const segments=B4_OBSTACLES.filter(o=>o.name.startsWith('opening-b4-lounge-sofa-'));
+ assert.equal(segments.length,7);
+ const occupied=new T.Box3();
+ for(const r of segments)occupied.union(new T.Box3(new T.Vector3(r.x0,r.bottom,r.z0),new T.Vector3(r.x1,r.top,r.z1)));
+ assert.ok(occupied.expandByScalar(.105).containsBox(seatUnion),'seven independent sofa footprints contain the modules');
+ const gates=new T.Box3().setFromObject(buildB4Shell().getObjectByName('B04_gate_bank')!);
+ assert.ok(gates.min.z-seatUnion.max.z>1,'a metre of uninterrupted clearance behind the sofa');
+ for(let z=O.b4.z1-.2;z>B4_STATIONS.keyboard.stand[2];z-=.08)
+  assert.ok(!B4_OBSTACLES.some(o=>/gate|armchair|sofa|table|plant/.test(o.name)&&o.x0<58.43&&o.x1>57.57&&o.z0<z&&o.z1>z),'clear direct entrance at '+z);
  const chair=partBounds(site.root,'Upholstered_armchair');
  assert.ok(chair.max.y>B4_LAYOUT.room.floor+.5,`the observed armchairs are real seat height (top ${chair.max.y.toFixed(2)})`);
  const rackRect=B4_OBSTACLES.find(o=>o.render==='rack')!;
@@ -431,7 +457,15 @@ function poweredState(when:string){
  g2.body.position.set(...B4_STATIONS.keyboard.stand);step(1);
  dbg.focus('keyboard');assert.equal(viewHidden,true,'entering focus hides the view model at once');step(1);assert.equal(viewHidden,true,'focus view keeps the view model hidden');assert.equal(arms.visible,true,'B4 never writes the arms itself (one owner)');
  framed('keyboard');
- dbg.type('ILOVECDS');dbg.enter();step(1);assert.equal(cs.stage,'b4_flip');
+ const keys=keyboardKeycaps(site.root.getObjectByName('Keyboard_wall')!).filter(c=>c.userData.phrase);
+ for(const key of keys){
+  const v=key.getWorldPosition(new T.Vector3()).project(camera);
+  assert.ok(Math.abs(v.x)<1&&v.y>-.7&&v.y<1,'loose keys are in frame above the controls');
+ }
+ dbg.type('vxxC');dbg.enter();assert.equal(cs.stage,'b4_keyboard');assert.equal(dbg.state().typed,'VC');
+ dbg.leave();dbg.focus('keyboard');assert.equal(dbg.state().typed,'VC');
+ dbg.type('sIDoLe');dbg.enter();step(1);assert.equal(cs.stage,'b4_flip');
+ for(const key of keys)assert.ok(key.position.distanceTo(new T.Vector3(...key.userData.rest))<.015,'key returned to its own socket');
  // Spelling the phrase lights every cap: the solved wall reads clearly at a glance.
  assert.ok((dbg.caps() as {intensity:number}[]).every(c=>c.intensity>0),'every cap glows once CPU 01 is online');
  // b4_flip is the automatic beat: the service wall lifts by itself and no station is in reach.

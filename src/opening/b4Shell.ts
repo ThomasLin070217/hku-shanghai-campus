@@ -1,3 +1,4 @@
+import {LOUNGE_PLAN as plan} from '../model/loungePlan';
 import * as T from 'three';
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -70,9 +71,43 @@ function buildLiftCar(m:LiftMats){
  box(root,'B4_lift_door_head',TH,H-L.door.height,L.door.z1-L.door.z0,L.x1-TH/2,(L.door.height+H)/2,mid,m.car);
  box(root,'B4_lift_car_sill',.10,.02,L.door.z1-L.door.z0,L.x1-.05,.01,mid,m.doorSill);
  box(root,'B4_lift_car_lamp',.90,.03,.90,cx,H-.02,cz,m.lamp);
- box(root,'B4_lift_car_rail',.05,.05,1.40,L.x0+.07,1.02,cz,m.carDark);
+ box(root,'B4_lift_car_rail',.05,.05,1.60,L.x0+TH+.078,1.02,cz,m.carDark);
+ // Panel joints, handrails and warm perimeter lights give the cabin a human scale.
+ const ix=L.x1-TH;
+ for(const side of [-1,1]){
+  const wall=cz+side*(D/2-TH);
+  box(root,'B6_side_rail',W-.52,.045,.045,cx,1.02,wall-side*.075,m.carDark);
+  box(root,'B6_side_light',W-.45,.026,.065,cx,H-.018,wall-side*.16,m.lamp);
+  box(root,'B6_side_plinth',W-.24,.12,.028,cx,.06,wall-side*.014,m.carDark);
+  for(const x of [cx-.63,cx+.63]){
+   box(root,'B6_rail_fixing',.04,.04,.09,x,1.02,wall-side*.044,m.doorSill);
+   box(root,'B6_panel_join',.012,H-.16,.008,x,H/2+.04,wall-side*.004,m.doorSill);
+  }
+  box(root,'B6_back_rail_fixing',.09,.04,.04,L.x0+TH+.044,1.02,cz+side*.65,m.doorSill);
+  box(root,'B6_car_jamb_trim',.035,L.door.height,.055,ix-.016,L.door.height/2,mid+side*(half+.03),m.carDark);
+ }
+ // One lit pip crosses the five engraved levels with the real car, in both directions.
+ const displayY=2.445;
+ box(root,'B6_level_display',.035,.21,.96,ix-.02,displayY,mid,m.officePlate);
+ const digits=new TextGeometry('1   2   3   4   5',{font:campusFont,size:.082,depth:.002,curveSegments:1});
+ digits.center();
+ const legend=new T.Mesh(digits,m.officeText);
+ legend.name='B6_level_legend';legend.position.set(ix-.045,displayY+.024,mid);legend.rotation.y=-Math.PI/2;root.add(legend);
+ const pip=box(root,'B6_level_indicator',.008,.018,.082,ix-.046,displayY-.058,mid,m.lamp.clone());
+ const panelZ=mid+.91;
+ box(root,'B6_cabin_panel',.033,.72,.22,ix-.018,1.20,panelZ,m.carDark);
+ for(let i=0;i<2;i++){
+  const y=1.34-i*.22;
+  box(root,'B6_cabin_key',.02,.105,.105,ix-.045,y,panelZ,m.doorSill);
+  box(root,'B6_cabin_key_light',.02,.014,.068,ix-.050,y-.065,panelZ,m.lamp);
+  const label=new T.Mesh(new TextGeometry(i?'1':'5',{font:campusFont,size:.065,depth:.002,curveSegments:1}).center(),m.lamp);
+  label.name='B6_cabin_key_text';label.position.set(ix-.059,y,panelZ);label.rotation.y=-Math.PI/2;root.add(label);
+ }
  const leaves=[-1,1].map(direction=>{
-  const leafMesh=box(root,direction<0?'B4_lift_door_north':'B4_lift_door_south',.06,L.door.height,half,L.x1-TH/2,L.door.height/2,mid+direction*half/2,m.door);
+  const leafMesh=box(root,direction<0?'B4_lift_door_north':'B4_lift_door_south',.06,L.door.height,half,L.x1-TH/2,L.door.height/2,mid+direction*half/2,direction<0?m.door:m.door.clone());
+  // compact() merges direct siblings with one material. Distinct leaves must
+  // survive that pass, or the logic opens while a stationary steel wall remains.
+  box(leafMesh,'B6_leaf_edge',.065,L.door.height,.018,0,0,-direction*(half/2-.009),m.carDark);
   // `lift.ts` reads these: the closed centre and which way the leaf slides clear.
   leafMesh.userData.closedZ=mid+direction*half/2;
   leafMesh.userData.slideDirection=direction;
@@ -86,7 +121,17 @@ function buildLiftCar(m:LiftMats){
   :std('B4 lift car screen',0x0a0f12);
  const carScreen=box(root,'B4_lift_car_screen',.012,.15,.25,L.x0+TH+.008,1.60,cz,screenMat);
  box(root,'B4_lift_car_screen_frame',.02,.19,.29,L.x0+TH+.004,1.60,cz,m.carDark);
- return{root,leaves,carScreen};
+ // The floor doors cover the shaft when the car is on the other floor.
+ const shutters=group(root,'B6_landing_shutters');
+ for(const y of [L.ground,L.landing])for(const side of [-1,1]){
+  const panel=group(shutters,'B6_landing_shutter');
+  panel.position.set(L.x1+.006,y,mid+side*half/2);
+  panel.userData.closedZ=panel.position.z;
+  panel.userData.slideDirection=side;
+  box(panel,'B6_waiting_doors',.03,L.door.height,half,0,L.door.height/2,0,m.door);
+  box(panel,'B6_waiting_seal',.032,L.door.height,.012,.003,L.door.height/2,-side*(half/2-.006),m.carDark);
+ }
+ return{root,leaves,carScreen,pip,shutters};
 }
 
 /** Floor, walls, ceiling, corridor and the closed principal's door — D.3's landing, built
@@ -106,7 +151,21 @@ function buildLiftLanding(m:LiftMats){
  // The door plate names the room behind it, so the landing reads as an office door and
  // not as the end of a corridor. Scenery only: Task E owns the room.
  const door=boxes.find(b=>b.name==='opening-lift-5f-office-door')!;
- const signZ=(door.z0+door.z1)/2,signY=L.landing+1.55,signX=door.x0-.012;
+ const signZ=(door.z0+door.z1)/2,signY=L.landing+2.43,signX=LIFT_LANDING.corridorX1-.023;
+ const A=LIFT_LANDING;
+ for(const z of [A.officeZ0-.035,A.officeZ1+.035])
+  box(root,'B6_office_jamb',.09,L.officeDoor.height,.07,A.corridorX1-.02,L.landing+L.officeDoor.height/2,z,m.officeDoor);
+ box(root,'B6_office_architrave',.09,.065,L.officeDoor.width+.14,A.corridorX1-.02,L.landing+L.officeDoor.height+.0325,signZ,m.officeDoor);
+ const cx=(A.lobbyX1+A.corridorX1)/2;
+ for(const side of [-1,1]){
+  const z=signZ+side*(L.corridorWidth/2-.013);
+  box(root,'B6_corridor_skirting',L.corridorLength,.135,.026,cx,L.landing+.068,z,m.carDark);
+  box(root,'B6_corridor_dado',L.corridorLength,.034,.025,cx,L.landing+.93,z,m.officeDoor);
+  box(root,'B6_corridor_border',L.corridorLength,.005,.05,cx,L.landing+.003,z-side*.11,m.carDark);
+  box(root,'B6_corridor_strip',L.corridorLength-.12,.028,.055,cx,top-.018,z-side*.15,m.lamp);
+  for(const offset of [-1.55,0,1.55])box(root,'B6_corridor_reveal',.014,.79,.01,cx+offset,L.landing+.53,z+side*.01,m.doorSill);
+ }
+ // Place the landing seal in the fixed shell, never on the moving car.
  box(root,'B4_lift_office_sign_plate',.02,.22,door.z1-door.z0+.10,signX,signY,signZ,m.officePlate);
  const glyphs=new TextGeometry('PRINCIPAL',{font:campusFont,size:.115,depth:.006,curveSegments:1});
  glyphs.computeBoundingBox();
@@ -155,16 +214,34 @@ function buildOffice(m:OfficeMats){
   // Both shaft guards are collision only; the shell seals those openings with the lift's own
   // door leaves (and leaves the 5F doorway open when the car is there).
   if(b.name==='opening-office-shaft-guard'||b.name==='opening-office-ground-guard')continue;
+  // Keep collision volumes intact and give their visible surfaces a real silhouette.
+  if(b.name==='opening-office-chair'){
+   box(root,b.name,.072,O.chair.seat-.055,.072,O.chair.x,F+.20,O.chair.z,m.chairFabric);
+   continue;
+  }
+  if(b.name==='opening-office-desk'){
+   const x=(b.x0+b.x1)/2,z=(b.z0+b.z1)/2;
+   box(root,b.name,b.x1-b.x0,.068,b.z1-b.z0,x,b.top-.034,z,m.deskWood);
+   box(root,'B6_desk_modesty',.045,.36,1.62,b.x0+.095,b.top-.25,z,m.deskWood);
+   box(root,'B6_desk_pedestal',.62,.69,.40,x,F+.345,b.z0+.27,m.deskWood);
+   for(const dx of [-.29,.29])box(root,'B6_desk_leg',.05,.70,.05,x+dx,F+.35,b.z1-.1,m.coat);
+   continue;
+  }
   const material=b.name.includes('floor')?m.landingFloor:b.name.includes('ceiling')?m.landingCeiling
    :b.name.includes('desk')||b.name.includes('shelf')?m.deskWood:b.name.includes('chair')?m.chairFabric:m.landingWall;
   box(root,b.name,b.x1-b.x0,b.top-b.bottom,b.z1-b.z0,(b.x0+b.x1)/2,(b.top+b.bottom)/2,(b.z0+b.z1)/2,material);
  }
  // The door leaf hangs on a hinge at the north jamb; `b4Office` swings it.
  const hinge=group(root,'B04_office_door_hinge');
- hinge.position.set(O.door.x0+.03,F,O.door.z0);
+ hinge.position.set(O.door.x0+.06,F,O.door.z0);
  const leafW=O.door.z1-O.door.z0-.02;
  const leaf=box(hinge,'B4_office_door_leaf',.06,O.door.height,leafW,0,O.door.height/2,leafW/2+.01,m.officeDoor);
  leaf.userData.authorKey='B4_office_door_leaf';
+ for(const side of [-1,1]){
+  box(hinge,'B6_escutcheon',.018,.19,.074,side*.035,1.03,leafW-.09,m.officePlate);
+  box(hinge,'B6_door_spindle',.08,.026,.026,side*.06,1.07,leafW-.09,m.officeText);
+  box(hinge,'B6_door_handle',.026,.028,.136,side*.10,1.07,leafW-.15,m.officeText);
+ }
  // Desk dressing: a blotter, two papers and the MacBook.
  const D=O.desk,dx=(D.x0+D.x1)/2,dz=(D.z0+D.z1)/2,top=F+D.h;
  box(root,'B4_office_blotter',.42,.006,1.10,dx,top+.004,dz,m.coat);
@@ -181,7 +258,12 @@ function buildOffice(m:OfficeMats){
  const screen=box(laptop,'B4_office_macbook_screen',.29,.185,.002,0,.103566,-.096129,m.macScreen);screen.rotation.x=.18;
  // A chair turned away from the desk, and a coat over its back.
  const C=O.chair,chair=group(root,'B4_office_chair');
- chair.position.set(C.x,F,C.z);chair.rotation.y=.62;
+ chair.position.set(C.x,F,C.z);chair.rotation.y=-1.45;
+ for(let i=0;i<5;i++){
+  const a=i*Math.PI*2/5;
+  box(chair,'B6_chair_spoke',.038,.032,.21,.105*Math.sin(a),.08,.105*Math.cos(a),m.coat).rotation.y=a;
+  box(chair,'B6_chair_caster',.055,.066,.06,.2*Math.sin(a),.033,.2*Math.cos(a),m.chairFabric);
+ }
  box(chair,'B4_office_chair_seat',C.size,.06,C.size,0,C.seat-.03,0,m.chairFabric);
  box(chair,'B4_office_chair_back',C.size,.46,.06,0,C.seat+.23,-C.size/2+.03,m.chairFabric);
  box(chair,'B4_office_coat',C.size*.8,.34,.10,0,C.seat+.30,-C.size/2-.02,m.coat);
@@ -236,14 +318,14 @@ function buildLobbyDevices(m:OfficeMats){
  // Both it and the plate derive from the ground call's own pose: the shaft stands inside the
  // B6 hall now, so the hall-facing wall plane and the hall floor are the call plate's, not
  // zeros borrowed from the old B04 lobby.
- const glyphs=new TextGeometry('5F BY LIFT',{font:campusFont,size:.09,depth:.004,curveSegments:1});
+ const glyphs=new TextGeometry('5F',{font:campusFont,size:.105,depth:.004,curveSegments:1});
  glyphs.computeBoundingBox();
  const bb=glyphs.boundingBox!;
  glyphs.translate(-(bb.min.x+bb.max.x)/2,-(bb.min.y+bb.max.y)/2,0);
  const sign=new T.Mesh(glyphs,m.officeText);
- sign.name='B4_lift_sign_text';sign.position.set(g.x+.019,g.y+.87,g.z);sign.rotation.y=Math.PI/2;
+ sign.name='B4_lift_sign_text';sign.position.set(g.x+.019,g.y+.345,g.z);sign.rotation.y=Math.PI/2;
  sign.userData={...SOURCE,authorKey:'B4_lift_sign_text'};root.add(sign);
- box(root,'B4_lift_sign_plate',.02,.20,.78,g.x+.006,g.y+.87,g.z,m.officePlate);
+ box(root,'B4_lift_sign_plate',.02,.19,.28,g.x+.006,g.y+.345,g.z,m.officePlate);
  attachOfficeVisual({
   screen:feed?{canvas:feed.canvas,texture:feed.texture}:undefined,
   callGround:{material:lampGround.material as T.MeshStandardMaterial},
@@ -273,7 +355,7 @@ function buildCorridorDressing(m:OfficeMats){
  };
  line('EVACUATION',.058,.040,'B4_lift_5f_evac_text');
  line('ASSEMBLY POINT',.038,-.052,'B4_lift_5f_evac_subtext');
- // E.8/E.11: a trolley left mid-corridor where someone stopped pushing it — angled across
+ // The five-floor service trolley now sits lengthwise along the north wall, clear of
  // the walk, clear of both walls, and the one object in the beat that says people left in a
  // hurry. Scenery only: no collision, so it can never stop the player.
  const TR=B4_OFFICE.dressing.trolley;
@@ -321,7 +403,7 @@ export function buildB4Shell(){
   door:std('B4 lift door',0x8f9a9d),doorSill:std('B4 lift door sill',0x6d787b),
   landingFloor:std('B4 5F floor',0xcfc6b4),landingWall:std('B4 5F wall',0xe3ddcf),
   landingCeiling:std('B4 5F ceiling',0xe9e5da),officeDoor:std('B4 5F office door',0x6b4a2f),
-  officePlate:std('B4 5F office plate',0x2a2f31),officeText:std('B4 5F office lettering',0xe7c877,.45,.35),
+  officePlate:std('B4 5F office plate',0x2a2f31),officeText:std('B4 5F office lettering',0xe7c877,0xe7c877,.35,.45),
   /* Task E: the principal's office and the lobby monitor. Emissive, never a light: the shell
      must carry zero lights (`check-campaign-b4` asserts it), so "warm practical lighting" is
      a warm-emitting shade and ceiling panel, not a lit room. */
@@ -380,7 +462,7 @@ export function buildB4Shell(){
  // Long curved white LED lines and recessed linear fixtures under a structured bronze
  // ceiling. Emissive geometry, not lights: the shell's zero-light contract is unchanged.
  const ceilingY=F+R.clearHeight-.115,ceilingMidZ=(R.z0+R.z1)/2;
- for(const side of [-1,1])box(shell,'B4_dropped_ceiling_perimeter',.16,.16,R.z1-R.z0-.30,R.x0+.15+side*(R.x1-R.x0-.30),ceilingY-.11,ceilingMidZ,mats.ceilingSlat);
+ for(const x of [R.x0+.15,R.x1-.15])box(shell,'B4_dropped_ceiling_perimeter',.16,.16,R.z1-R.z0-.30,x,ceilingY-.11,ceilingMidZ,mats.ceilingSlat);
  for(const z of [R.z0+.15,R.z1-.15])box(shell,'B4_dropped_ceiling_perimeter',R.x1-R.x0,.16,.16,(R.x0+R.x1)/2,ceilingY-.11,z,mats.ceilingSlat);
  for(let x=R.x0+.45;x<R.x1-.30;x+=.78)box(shell,'B4_ceiling_slat',.060,.060,R.z1-R.z0-.55,x,ceilingY-.075,ceilingMidZ,mats.ceilingSlat);
  const ceilingRibbon=(points:T.Vector3[],width:number,name:string,yOffset:number)=>{
@@ -470,15 +552,13 @@ export function buildB4Shell(){
   pane.name='B4_side_door_leaf_panel';pane.position.set(0,SD.height/2,0);pane.userData={...SOURCE,authorKey:'B4_side_door_leaf_panel'};leaf.add(pane);
  }
  // The CDS-1 gate bank from the lobby photographs: four brushed pedestals with
- // top readers and glass wings across the main entrance. Scenery only — no
- // collision rect — so the walk in and out of the room is unchanged, and the
- // 0.72 m centre lane lines up with the player's approach.
+ // top readers. The wings park beside the posts, never across the walkway.
  const gates=group(root,'B04_gate_bank'),gateZ=D.z-1.15;
  const gateScreen=new T.MeshBasicMaterial({name:'B4 gate reader screen',color:0xcfe8e8});
  // Its own glazing: the façade glass is nearly invisible indoors, and the wings
  // have to read as glass from the plaza, so this one is denser and catches light.
  const gateGlass=mats.windowGlass.clone();gateGlass.name='B4 gate glazing';gateGlass.opacity=.34;gateGlass.emissiveIntensity=.45;
- for(const dx of [-1.15,-.50,.50,1.15]){
+ for(const dx of plan.gates){
   const x=mid+dx,side=dx<0?-1:1;
   box(gates,'B4_gate_pedestal',.28,1.15,1.30,x,F+.595,gateZ,mats.car);
   box(gates,'B4_gate_cap',.30,.045,1.32,x,F+1.192,gateZ,mats.white);
@@ -486,21 +566,21 @@ export function buildB4Shell(){
   const screen=new T.Mesh(new T.BoxGeometry(.09,.012,.14),gateScreen);
   screen.name='B4_gate_reader_screen';screen.position.set(x+side*.065,F+1.278,gateZ+.42);screen.userData={...SOURCE};gates.add(screen);
  }
- for(const [lane,clear] of [[-.825,.33],[0,.68],[.825,.33]] as const){
-  const flap=new T.Mesh(new T.BoxGeometry(clear,.95,.02),gateGlass);
-  flap.name='B4_gate_flap';flap.position.set(mid+lane,F+.51,gateZ+.35);flap.userData={...SOURCE};gates.add(flap);
-  box(gates,'B4_gate_flap_rail',clear+.02,.025,.03,mid+lane,F+.035,gateZ+.35,mats.frame);
-  // A metal edge on each wing: clear glass alone disappears against the dark lobby.
-  for(const side of [-1,1])box(gates,'B4_gate_flap_stile',.03,.95,.03,mid+lane+side*(clear/2-.015),F+.51,gateZ+.35,mats.frame);
-  box(gates,'B4_gate_flap_head',clear,.03,.03,mid+lane,F+.955,gateZ+.35,mats.frame);
+ for(const dx of plan.gates.slice(0,3)){
+  const x=mid+dx+.167;
+  const flap=new T.Mesh(new T.BoxGeometry(.018,.85,.54),gateGlass);
+  flap.name='B4_gate_flap';flap.position.set(x,F+.54,gateZ);flap.userData={...SOURCE};gates.add(flap);
+  box(gates,'B4_gate_flap_rail',.026,.025,.55,x,F+.116,gateZ,mats.frame);
+  for(const side of [-1,1])box(gates,'B4_gate_flap_stile',.026,.85,.024,x,F+.54,gateZ+side*.26,mats.frame);
+  box(gates,'B4_gate_flap_head',.026,.024,.55,x,F+.965,gateZ,mats.frame);
  }
  // The core lift and the fifth floor it opens onto. The car is the one part of the shell
  // that moves: `lift.ts` owns the pose and rewrites these transforms from the same tick
  // that moves the car's collision.
  const lift=buildLiftCar(mats);
- root.add(lift.root);
+ root.add(lift.root,lift.shutters);
  root.add(buildLiftLanding(mats));
- attachLiftVisual({root:lift.root,leaves:lift.leaves});
+ attachLiftVisual({root:lift.root,leaves:lift.leaves,shutters:lift.shutters.children,pip:lift.pip});
  // Task E: the principal's office behind the 5F door, and the lobby's monitor and call plates.
  // The office door hinge and the car's screen are the two visuals `b4Office` animates; the
  // monitor canvas and the two call lamps were registered by `buildLobbyDevices`.

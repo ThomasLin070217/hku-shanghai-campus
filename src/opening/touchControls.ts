@@ -238,8 +238,29 @@ export function createTouchControls(explorer: TouchExplorer): TouchControls | nu
     setRunning(!running);
     explorer.touchRun(running);
   });
-  for (const name of ['jump', 'bag', 'interact', 'menu', 'computer'] as const) {
+  // In the guardian encounter the green ring requires a held F, not a tap.
+  let usePointer:number|null=null;
+  const use=buttons.interact;
+  function releaseUse(e?:PointerEvent){
+    if(usePointer===null||(e&&usePointer!==e.pointerId))return;
+    usePointer=null;
+    window.dispatchEvent(new KeyboardEvent('keyup',{...KEYS.interact,bubbles:true}));
+  }
+  use.addEventListener('pointerdown',e=>{
+    if(e.button!==0||usePointer!==null)return;
+    e.preventDefault();
+    if(document.body.dataset.guardian!=='field'){press('KeyF','f');return;}
+    usePointer=e.pointerId;
+    use.setPointerCapture(e.pointerId);
+    window.dispatchEvent(new KeyboardEvent('keydown',{...KEYS.interact,bubbles:true,cancelable:true}));
+  },{signal});
+  for(const event of ['pointerup','pointercancel','lostpointercapture'] as const)use.addEventListener(event,releaseUse,{signal});
+  use.addEventListener('click',e=>{if(e.detail===0)press('KeyF','f');},{signal});
+  window.addEventListener('blur',()=>releaseUse(),{signal});
+  signal.addEventListener('abort',()=>releaseUse(),{once:true});
+  for (const name of ['jump', 'bag', 'menu', 'computer'] as const) {
     onTap(buttons[name], () => {
+      if(name==='jump'&&document.body.dataset.guardian==='field'){press('KeyQ','q');return;}
       const key = KEYS[name]!;
       press(key.code, key.key);
     });
@@ -259,10 +280,12 @@ export function createTouchControls(explorer: TouchExplorer): TouchControls | nu
   const interact = buttons.interact!;
   function syncFocus(): void {
     const focused = document.body.hasAttribute('data-campaign-focus');
-    interact.textContent = focused ? 'BACK' : 'USE';
+    const guardian=document.body.dataset.guardian==='field';
+    buttons.jump.textContent=guardian?(document.body.hasAttribute('data-chime')?'CHIME':'REDIRECT'):'JUMP';
+    interact.textContent = document.body.dataset.guardian==='intro' ? 'SKIP' : guardian&&!focused?'HOLD':focused ? 'BACK' : 'USE';
   }
   const focusObserver = new MutationObserver(syncFocus);
-  focusObserver.observe(document.body, {attributes: true, attributeFilter: ['data-campaign-focus']});
+  focusObserver.observe(document.body, {attributes: true, attributeFilter: ['data-campaign-focus','data-guardian','data-chime']});
   syncFocus();
 
   // ------------------------------------------------------- Portrait rotate.

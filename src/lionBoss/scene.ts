@@ -5,7 +5,7 @@ import {LION} from '../model/lionParameters';
 import {NOV13} from '../model/nov13Parameters';
 import {
   AWAKEN_SECONDS, BOSS, canSubmit, CHARGE_HALF_WIDTH, CHARGE_LENGTH, NODES, SAFE,
-  SWIPE_HALF_ANGLE, SWIPE_RADIUS, type CombatState,
+  SWIPE_HALF_ANGLE, SWIPE_RADIUS, PULSE_RADIUS, PULSE_WARNING, type CombatState,
 } from './combat';
 import {createLionRig} from './lionRig';
 
@@ -100,7 +100,12 @@ function telegraphs() {
     floorRect(ray,0,SWIPE_RADIUS/2,.045,SWIPE_RADIUS,edge);
     ray.rotation.y=angle;swipe.add(ray);
   }
-  return {root,charge,swipe,fill};
+  const pulse=new T.Group();
+  const field=new T.Mesh(new T.CircleGeometry(PULSE_RADIUS,48),floorMaterial(0xa47aec,.24));
+  field.rotation.x=-Math.PI/2;
+  const beat=ring(PULSE_RADIUS,.12,0xebd9ff);
+  pulse.add(field,beat,ring(PULSE_RADIUS,.086,0xbda0ff));root.add(pulse);
+  return {root,charge,swipe,fill,pulse,beat};
 }
 
 /** Own only transient props. Move the authored L001 body, leaving its base in place. */
@@ -118,22 +123,34 @@ export function createBossScene(campusRoot:T.Object3D,world:Navigation,scene:T.S
   // Skeleton and skinning are created at boss runtime only; the campus statue stays authored.
   const rig=createLionRig(body);
   // The campus uses a baked sun shadow; the moving lion has its own contact shadow.
-  // Merged campus meshes retain each eye's authored local bounds. Child meshes of a SkinnedMesh
-  // do not follow the skin, so each eye is parented to the head bone instead.
-  const eyeGeometry=new T.SphereGeometry(1,12,8);
-  const eyeLight=new T.MeshBasicMaterial({color:0xff291b,transparent:true,depthWrite:false,toneMapped:false});
-  const eyes:T.Mesh[]=[];
-  body.traverse(object=>{
-    object.castShadow=false;
-    if(!(object instanceof T.Mesh))return;
-    for(const part of (object.userData.authorParts??[]) as PrimitiveTrace[]){
-      if(part.name!=='Eye')continue;
-      const [x,y,z,xx,yy,zz]=part.bounds,eye=new T.Mesh(eyeGeometry,eyeLight);
-      eye.position.set((x+xx)/2,(y+yy)/2,(z+zz)/2+.025);
-      eye.scale.set((xx-x)*.56,(yy-y)*.55,(zz-z)*.68);
-      eyes.push(eye);rig.attachToHead(eye);
+  // Shade the actual skinned eye triangles. A second, transparent eyeball
+  // can float off the surface during the close-up, especially mid-awakening.
+  const eyeLight=new T.MeshStandardMaterial({color:0x241c1f,roughness:.45,emissive:0xff291b,emissiveIntensity:0});
+  const originals=new Map<T.SkinnedMesh,T.BufferGeometry['groups']>();
+  const fabric:T.MeshStandardMaterial[]=[];
+  for(const mesh of rig.meshes){
+    if(!(mesh.material instanceof T.MeshStandardMaterial))continue;
+    const parts=(mesh.userData.authorParts??[]) as PrimitiveTrace[];
+    const eyes=parts.filter(p=>p.name==='Eye').sort((a,b)=>a.start-b.start);
+    if(!eyes.length){
+      // A little reflected light from the projections keeps the mane and
+      // gown legible at night, without adding a light to the whole campus.
+      const m=mesh.material.clone();
+      m.emissive.copy(m.color);m.emissiveIntensity=.13;
+      mesh.material=m;fabric.push(m);
+      continue;
     }
-  });
+    const g=mesh.geometry;
+    originals.set(mesh,g.groups);g.clearGroups();
+    let cursor=0;
+    for(const {start,count} of eyes){
+      if(cursor<start)g.addGroup(cursor,start-cursor,0);
+      g.addGroup(start,count,1);cursor=start+count;
+    }
+    const end=g.index?.count??g.getAttribute('position').count;
+    if(cursor<end)g.addGroup(cursor,end-cursor,0);
+    mesh.material=[mesh.material,eyeLight];
+  }
 
   const props=new T.Group();
   props.name='L001_boss_gameplay';
@@ -192,7 +209,7 @@ export function createBossScene(campusRoot:T.Object3D,world:Navigation,scene:T.S
   let completionStarted:number|null=null;
   let previouslyActive=false;
   const frost=new T.Color(0x58d0ff),hostile=new T.Color(0xff291b);
-  function render(state:CombatState, dt=0) {
+  function render(state:CombatState, dt=0, terminalReady=true) {
     const phase=state.phase;
     syncCollision(state);
     const localYaw=state.yaw-LION.yaw;
@@ -204,19 +221,23 @@ export function createBossScene(campusRoot:T.Object3D,world:Navigation,scene:T.S
     else {previouslyActive=true;completionStarted=null;}
     const powerOff=completionStarted===null?0:Math.min((performance.now()-completionStarted)/1600,1);
     const boot=phase==='awakening'?1-state.remaining/AWAKEN_SECONDS:state.awakened?1:0;
-    eyeLight.opacity=boot*(1-powerOff);
-    eyeLight.color.copy(phase==='stunned'?frost:hostile);
-    for(const eye of eyes)eye.visible=eyeLight.opacity>.005;
+    eyeLight.emissiveIntensity=boot*(1-powerOff)*(phase==='chargeWarn'?2.2:1.3);
+    eyeLight.emissive.copy(phase==='stunned'||phase==='calmed'?frost:hostile);
     // Translation and facing stay on the pivot; bow/lean/crouch now live in the animation clips.
     pivot.rotation.order='YXZ';pivot.rotation.set(0,localYaw,0);
     rig.update(dt,state);
     telegraph.charge.visible=phase==='chargeWarn'||phase==='charge';
     telegraph.swipe.visible=phase==='swipeWarn';
+    telegraph.pulse.visible=phase==='pulseWarn';
+    if(telegraph.pulse.visible)telegraph.beat.scale.setScalar(Math.max(.04,Math.min(1,1-state.remaining/PULSE_WARNING)));
     telegraph.root.position.set(state.origin.x,GROUND+.045,state.origin.z);
     telegraph.root.rotation.y=state.yaw;
+    const redirected=state.target==='signal'&&state.signal;
+    telegraph.charge.scale.z=redirected?Math.hypot(redirected.x-state.origin.x,redirected.z-state.origin.z)/CHARGE_LENGTH:1;
+    telegraph.fill.color.setHex(redirected?ONLINE:phase==='swipeWarn'?0xffac35:DANGER);
     telegraph.fill.opacity=.44+.09*Math.sin(state.elapsed*10);
-    statusRing.visible=phase==='stunned'||phase==='lured'||phase==='ghosted';
-    statusRing.material.color.setHex(phase==='stunned'?0x58d0ff:phase==='ghosted'?0x57e7ff:ONLINE);
+    statusRing.visible=phase==='calmed'||phase==='stunned'||phase==='lured'||phase==='ghosted';
+    statusRing.material.color.setHex(phase==='calmed'?0xe4c3ff:phase==='stunned'?0x58d0ff:phase==='ghosted'?0x57e7ff:ONLINE);
     statusRing.position.set(state.lion.x,GROUND+.08,state.lion.z);
     beacon.visible=state.signal!==null;
     if(state.signal){
@@ -227,14 +248,15 @@ export function createBossScene(campusRoot:T.Object3D,world:Navigation,scene:T.S
     dog.position.set(state.helper.x,GROUND+(phase==='helperRun'?.045*Math.abs(Math.sin(state.elapsed*21)):0),state.helper.z);
     dog.rotation.y=state.helperYaw;
     for(const node of nodes) {
-      const color=canSubmit(state)?ONLINE:phase==='complete'?INACTIVE:ACTIVE;
+      const color=terminalReady&&canSubmit(state)?ONLINE:phase==='complete'?INACTIVE:ACTIVE;
       node.lamp.color.setHex(color);node.boundary.material.color.setHex(color);
     }
   }
   function dispose() {
     contactMap?.dispose();
-    for(const eye of eyes)eye.removeFromParent();
-    eyeGeometry.dispose();eyeLight.dispose();
+    for(const [mesh,groups] of originals)mesh.geometry.groups=groups;
+    for(const m of fabric)m.dispose();
+    eyeLight.dispose();
     rig.dispose();
     anchor!.add(body!);pivot.removeFromParent();
     if(originalCollision && obstacle) Object.assign(obstacle,originalCollision);

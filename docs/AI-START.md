@@ -4,6 +4,10 @@
 
 > 先读仓库根目录 AGENTS.md。我要修改 S001（学院石牌）：〔填写问题〕。查询这个编号，找到源码和依据，再修改、运行、检查碰撞并交付对照图。
 
+## 自动试玩
+
+[本机试玩入口](http://127.0.0.1:8788/playtest) 与 MCP 工具 `campus_playtest` 返回同一份说明。页面授权后运行 `npm run agent:playtest`，只读状态用 `npm run agent -- playtest`。隔离回归用 `npm run check:playtest`。详见[操作说明和交接提示](AGENT-PLAYTEST.md)。
+
 ## 给团队：怎么报问题
 
 页面右上角点 **场景编号** → 搜索或点选模型 → **复制修改任务**。把复制的文字和截图发给负责同学。编号模式暂停游戏，不改变玩家位置；退出编号后可从“校园工具”返回室外探索。
@@ -70,7 +74,7 @@ node scripts/agent-native-demo.mjs --control
 }
 ```
 
-v2 提供 15 个工具：`campus_observe`、`campus_entities`、`campus_entity`、`campus_acquire_control`、`campus_act`、`campus_command`、`campus_select_entity`、`campus_stop`、`campus_release_control`、`campus_screenshot`、`campus_events`、`campus_path`、`campus_world`、`campus_walk_to`、`campus_look_at`。工具描述和输入 JSON Schema 会由 `tools/list` 返回；另有 3 个文档 resources 与 `campus-patrol` prompt。
+v2 提供 16 个工具，包括 `campus_playtest`、`campus_observe`、`campus_entities`、`campus_entity`、`campus_acquire_control`、`campus_act`、`campus_command`、`campus_select_entity`、`campus_stop`、`campus_release_control`、`campus_screenshot`、`campus_events`、`campus_path`、`campus_world`、`campus_walk_to`、`campus_look_at`。工具描述和输入 JSON Schema 会由 `tools/list` 返回；另有 3 个文档 resources 与 `campus-patrol` prompt。
 
 MCP 使用 stdio JSON-RPC，初始化协议版本为 2024-11-05；底层仍调用同一个本机 HTTP/WebSocket 服务。仅接 MCP 不会自动启动校园或开启 AI 权限。浏览器未连时返回 `not_ready`。
 

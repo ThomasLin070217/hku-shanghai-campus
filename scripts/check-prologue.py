@@ -190,7 +190,9 @@ with open(os.path.join(ROOT, 'assets/audio/prologue/clips.json'), encoding='utf-
     manifest = json.load(handle)
 LINES = []
 cursor = 0.0
-for clip in manifest['clips']:
+with open(os.path.join(ROOT,'assets/audio/npc/staff/clips.json'),encoding='utf-8') as handle:
+    greeting=json.load(handle)['clips'][0]
+for clip in [manifest['clips'][0],manifest['clips'][3],greeting]:
     LINES.append({'id': clip['id'], 'text': clip['text'], 'start': cursor, 'end': cursor + clip['duration']})
     cursor += clip['duration'] + GAP
 TOTAL = LINES[-1]['end']
@@ -198,7 +200,7 @@ TOTAL = LINES[-1]['end']
 # recorded duration instead of two hardcoded seconds (review N7).
 if LINES[0]['end'] <= 0.5:
     fatal(f"line 1 ({LINES[0]['id']}) ends at {LINES[0]['end']:.3f}s; the shot A samples need a window longer than 0.5 s")
-SHOT_A = (LINES[0]['end'] * 0.4, LINES[0]['end'] * 0.75)  # both inside line 1's window: the first shot
+SHOT_A = (LINES[0]['end'] * 0.2, LINES[0]['end'] * 0.45)  # both inside line 1's window: the first shot
 SHOT_B = LINES[1]['start'] + 0.5  # inside line 2's window: the second shot
 
 with sync_playwright() as p:
@@ -310,12 +312,14 @@ with sync_playwright() as p:
         first = page.evaluate(READ_TEXT)
         check('begin: the subtitle text is not empty', norm(first['text']) != '' and first['visible'], first)
 
-        # 3. Every line start seeks to that line's recorded text.
+        # 3. Seek each sentence and reconstruct the complete recorded line.
+        offsets = [[0,6.55],[0,2.9,10.4,16.65],[0]]
         for index, line in enumerate(LINES):
-            seen = page.evaluate(SEEK_TEXT, line['start'])
-            check(f'seek {line["start"]:.3f}s: subtitle is line {index + 1} ({line["id"]})',
-                  seen['visible'] and norm(seen['text']) == norm(line['text']),
-                  {'expected': norm(line['text'])[:80], 'actual': norm(seen['text'])[:80], 'visible': seen['visible']})
+            seen = [page.evaluate(SEEK_TEXT,line['start']+offset) for offset in offsets[index]]
+            text = norm(' '.join(item['text'] or '' for item in seen))
+            check(f'subtitles: all sentences of {line["id"]} are timed and visible',
+                  all(item['visible'] for item in seen) and text == norm(line['text']),
+                  {'expected': norm(line['text']), 'actual': text})
 
         # 4. The shot A camera moves between two cinematic times 1 s apart.
         a = page.evaluate(SEEK_POSE, SHOT_A[0])

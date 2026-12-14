@@ -1,6 +1,6 @@
 /**
- * BARRIER 2030 prologue: the single-take skippable in-engine cinematic that
- * plays before the player first takes control, timed to the four recorded
+ * BARRIER 2030 prologue: the exterior, skippable in-engine cinematic that
+ * plays before the player first takes control, timed to the selected
  * narration lines. The gate mounts on `play()`; the clock
  * starts after the BEGIN click has resumed the audio context and the audio pack
  * has loaded, and the first line starts with the clock. The camera is driven
@@ -8,10 +8,10 @@
  */
 import * as T from 'three';
 import type {CampusAudio} from '../gameplay/audio';
-import {PROLOGUE_LINES,PROLOGUE_TOTAL,PROLOGUE_URLS} from './prologueVoice';
-import {prologuePath,type PrologueWaypoint} from './prologueTimeline';
+import {PROLOGUE_CAPTIONS,PROLOGUE_LINES,PROLOGUE_TOTAL,PROLOGUE_URLS} from './prologueVoice';
+import {prologuePath,exteriorPose} from './prologueTimeline';
 import {createPrologueVisuals,type PrologueVisuals} from './prologueVisuals';
-import {findB4DoorLeaves,setB4DoorLeaves} from './b4Shell';
+import {createInvitation} from './letter';
 import './prologue.css';
 
 export interface PrologueOptions {
@@ -29,8 +29,9 @@ export interface PrologueOptions {
 export interface PrologueDebug {
   seek(seconds: number): void;
   state(): {t: number; line: number; shot: number};
-  /** The timed waypoints of the one-shot path, for the browser continuity gate. */
-  waypoints(): {t: number; position: [number, number, number]}[];}
+  /** Each exterior shot starts a new track; no paths through walls between shots. */
+  waypoints(): {t: number; position: [number, number, number]}[];
+}
 
 
 export interface Prologue {
@@ -41,7 +42,6 @@ export interface Prologue {
   debug: PrologueDebug;
 }
 
-type ShotWindow = {start: number; end: number};
 type VoiceHandle = {stop(): void};
 type Phase = 'idle' | 'gate' | 'starting' | 'running' | 'done';
 
@@ -59,9 +59,12 @@ const GAME_CODES = new Set([
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   ...Array.from({length: 9}, (_, index) => `Digit${index + 1}`),
 ]);
-const MARKUP = `<div class="prologue-gate"><h1>HKU: Barrier 2030</h1><p>A CDS campus story</p><button class="prologue-begin" type="button">BEGIN</button></div>
+const MARKUP = `<div class="prologue-gate"><p class="prologue-locator">HKU SHANGHAI &nbsp; / &nbsp; 17:56</p>
+<h1>BARRIER <em>2030</em></h1>
+<p class="prologue-lead">Four minutes until dinner.<br>They’re expecting you.</p>
+<button class="prologue-begin" type="button" aria-label="Begin"><span>Begin</span><span aria-hidden="true">→</span></button></div>
 <div class="prologue-frame"><div class="prologue-bar top"></div><div class="prologue-bar bottom"></div><p class="prologue-subtitle" aria-live="polite"></p><button class="prologue-skip" type="button">Skip</button></div>
-<div class="prologue-endcard" hidden><p>RESTORE THE TOWERS</p><p>FREE THE STUDENTS</p></div>`;
+<div class="prologue-endcard" hidden><p>HIGH TABLE DINNER</p><p>BUILDING 5 · 18:00</p></div>`;
 
 export function createPrologue(options: PrologueOptions): Prologue {
   const {viewer, explorer, audio, scene, atmosphere} = options;
@@ -83,7 +86,7 @@ export function createPrologue(options: PrologueOptions): Prologue {
   let seekDelta = 0;
   let lastT = 0;
   let nextLine = 0;
-  let activeLine = -1;
+
   let silent = false;
   let noticeUntil = -1;
   // One clock base per run, captured at begin(): audio time when the context is
@@ -98,15 +101,11 @@ export function createPrologue(options: PrologueOptions): Prologue {
   let generation = 0;
   let decodeRun: AbortController | null = null;
   let spawnPosition: T.Vector3 | null = null;
-  let spawnLook: T.Vector3 | null = null;
   let finalQuaternion: T.Quaternion | null = null;
-  let waypoints: PrologueWaypoint[] = [];
-  let positionCurve: T.CatmullRomCurve3 | null = null;
-  let lookCurve: T.CatmullRomCurve3 | null = null;
-  let windows: ShotWindow[] = [];
+  const shots=prologuePath(PROLOGUE_LINES);
   let visuals: PrologueVisuals | null = null;
-  let doorLeaves: T.Object3D[] = [];
-  let doorsOpened = false;
+  let letter:ReturnType<typeof createInvitation>|undefined;
+  let gateTime=0;
   let ducked = false;
   const scratchPosition = new T.Vector3();
   const scratchLook = new T.Vector3();
@@ -120,73 +119,26 @@ export function createPrologue(options: PrologueOptions): Prologue {
     if (spawnPosition) return;
     spawnPosition = explorer.camera.position.clone();
     finalQuaternion = explorer.camera.quaternion.clone();
-    spawnLook = spawnPosition.clone().add(new T.Vector3(0, 0, -1).applyQuaternion(explorer.camera.quaternion).multiplyScalar(12));
-    buildPath();
   }
 
-  /** One Catmull-Rom spline through every timed waypoint of the whole take. The
-   * waypoint table is pure data in prologueTimeline.ts; the last waypoint is the
-   * captured spawn pose. Look targets ride their own spline so the camera does
-   * not whip through the doorway turns. */
-  function buildPath(): void {
-    waypoints = prologuePath(PROLOGUE_LINES, {
-      position: spawnPosition!.toArray() as [number, number, number],
-      look: spawnLook!.toArray() as [number, number, number],
-    });
-    positionCurve = new T.CatmullRomCurve3(
-      waypoints.map((waypoint) => new T.Vector3(...waypoint.position)), false, 'centripetal', 0.5);
-    lookCurve = new T.CatmullRomCurve3(
-      waypoints.map((waypoint) => new T.Vector3(...waypoint.look)), false, 'centripetal', 0.5);
-    windows = PROLOGUE_LINES.map((line, index) => ({
-      start: line.start,
-      end: index + 1 < PROLOGUE_LINES.length ? PROLOGUE_LINES[index + 1].start : PROLOGUE_TOTAL,
-    }));
+  function shotIndex(t:number):number{
+    const i=shots.findIndex(s=>s.end>t);
+    return i<0?shots.length-1:i;
   }
 
-  function shotIndex(t: number): number {
-    for (let index = windows.length - 1; index >= 0; index--) if (t >= windows[index].start) return index;
-    return 0;
-  }
-
-  /** Index of the waypoint segment that holds `t`. */
-  function segmentIndex(t: number): number {
-    let index = 0;
-    while (index < waypoints.length - 2 && t > waypoints[index + 1].t) index++;
-    return index;
-  }
-
-  /**
-   * Sample the one-shot path by the prologue clock. No cuts: the position and
-   * look splines are sampled at the same parameter. Reduced motion walks the
-   * same spline at constant arc-length speed. After the last narration line the
-   * camera holds the captured spawn pose, so the first frame of player control
-   * is identical to the last frame of the cinematic.
-   */
-  function applyShot(t: number): void {
-    if (!waypoints.length || !positionCurve || !lookCurve || !spawnPosition || !finalQuaternion) return;
-    const camera = explorer.camera;
-    if (t >= PROLOGUE_TOTAL) {
+  function applyShot(t:number):void{
+    if(!spawnPosition||!finalQuaternion)return;
+    const camera=explorer.camera;
+    if(t>=PROLOGUE_TOTAL){
       camera.position.copy(spawnPosition);
       camera.quaternion.copy(finalQuaternion);
-      camera.updateMatrixWorld();
-      return;
+    }else{
+      const pose=exteriorPose(shots,t,reduced?.matches);
+      scratchPosition.fromArray(pose.position);
+      scratchLook.fromArray(pose.look);
+      camera.position.copy(scratchPosition);
+      camera.quaternion.setFromRotationMatrix(lookMatrix.lookAt(scratchPosition,scratchLook,UP));
     }
-    if (reduced?.matches) {
-      const u = positionCurve.getUtoTmapping(T.MathUtils.clamp(t / PROLOGUE_TOTAL, 0, 1), 0);
-      positionCurve.getPoint(u, scratchPosition);
-      lookCurve.getPoint(u, scratchLook);
-    } else {
-      const index = segmentIndex(t);
-      const from = waypoints[index];
-      const to = waypoints[Math.min(index + 1, waypoints.length - 1)];
-      const span = Math.max(1e-6, to.t - from.t);
-      const local = T.MathUtils.clamp((t - from.t) / span, 0, 1);
-      const u = waypoints.length > 1 ? (index + local) / (waypoints.length - 1) : 0;
-      positionCurve.getPoint(u, scratchPosition);
-      lookCurve.getPoint(u, scratchLook);
-    }
-    camera.position.copy(scratchPosition);
-    camera.quaternion.setFromRotationMatrix(lookMatrix.lookAt(scratchPosition, scratchLook, UP));
     camera.updateMatrixWorld();
   }
 
@@ -198,15 +150,9 @@ export function createPrologue(options: PrologueOptions): Prologue {
       subtitle.classList.add('is-visible');
       return;
     }
-    const index = PROLOGUE_LINES.findIndex(line => t >= line.start && t <= line.end);
-    if (index !== activeLine) {
-      activeLine = index;
-      if (index >= 0) {
-        subtitle.textContent = PROLOGUE_LINES[index].text;
-        subtitle.classList.toggle('is-player', PROLOGUE_LINES[index].speaker === 'player');
-      }
-    }
-    subtitle.classList.toggle('is-visible', index >= 0);
+    const caption=PROLOGUE_CAPTIONS.find(c=>t>=c.start&&t<c.end);
+    if(caption&&subtitle.textContent!==caption.text)subtitle.textContent=caption.text;
+    subtitle.classList.toggle('is-visible',!!caption);
   }
 
   /** Narration ducks the music bed and restores it after the last line. */
@@ -245,36 +191,21 @@ export function createPrologue(options: PrologueOptions): Prologue {
     duck(false);
   }
 
-  /** Prologue-only scenery (mesh die-shot, traces, shaft, window lights, sky,
+  /** Prologue-only scenery (twilight sky, host, window lights,
    * practicals) lives in one owned group and is disposed on stop/skip/replay. */
   function mountVisuals(): void {
     if (visuals) return;
+    letter=createInvitation(explorer.camera);gateTime=performance.now()*.001;
     visuals = createPrologueVisuals();
     scene.add(visuals.root);
     visuals.update(0);
   }
 
   function disposeVisuals(): void {
+    letter?.dispose();letter=undefined;
     if (!visuals) return;
     visuals.dispose();
     visuals = null;
-  }
-
-  /** The camera flies through the closed B4 entrance, so the authored leaves are
-   * opened for the take and closed again when the cinematic stops. */
-  function openDoors(): void {
-    if (doorsOpened) return;
-    doorLeaves = findB4DoorLeaves(scene);
-    if (!doorLeaves.length) return;
-    setB4DoorLeaves(doorLeaves, 1);
-    doorsOpened = true;
-  }
-
-  function closeDoors(): void {
-    if (!doorsOpened) return;
-    setB4DoorLeaves(doorLeaves, 0);
-    doorsOpened = false;
-    doorLeaves = [];
   }
 
   /** Seconds since the base captured at begin(). The base never changes inside a
@@ -329,7 +260,7 @@ export function createPrologue(options: PrologueOptions): Prologue {
     try { sessionStorage.setItem(STORAGE_KEY, '1'); } catch {}
     if (gate) gate.hidden = true;
     if (frame) frame.hidden = false;
-    // `start()` creates the context synchronously, so the five narration clips
+    // `start()` creates the context synchronously, so the narration clips
     // can decode while it finishes loading the rest of the audio pack. Both
     // settle before the clock starts; the first line then starts with the clock.
     const started = audio.start();
@@ -384,9 +315,21 @@ export function createPrologue(options: PrologueOptions): Prologue {
   /** The only frame callback: it runs after the explorer's update, so the
    * cinematic camera wins the frame while control is paused. */
   function update(): void {
-    if (phase !== 'starting' && phase !== 'running') return;
+    if (phase !== 'gate' && phase !== 'starting' && phase !== 'running') return;
     captureSpawn();
-    const t = phase === 'running' ? Math.max(0, runClock() - origin + seekDelta) : lastT;
+    const time=reduced?.matches?0:performance.now()*.001-gateTime;
+    if(phase==='gate'||phase==='starting'){
+      const camera=explorer.camera;
+      // A human-height view of the exact staircase where the introduction ends.
+      camera.position.set(4.9+.14*Math.sin(time*.38),2.12,-28.4);
+      camera.lookAt(0,9.7,-54);
+      camera.updateMatrixWorld();
+      letter?.show('title',time);
+      return;
+    }
+    const t = Math.max(0, runClock() - origin + seekDelta);
+    const lower=reduced?.matches?1:T.MathUtils.smootherstep(t,0,1.75);
+    letter?.show(lower<1?'title':'off',time,lower);
     lastT = t;
     applyShot(t);
     visuals?.update(t);
@@ -424,7 +367,6 @@ export function createPrologue(options: PrologueOptions): Prologue {
     explorer.camera.fov = FOV;
     explorer.camera.updateProjectionMatrix();
     atmosphere?.enterDusk();
-    openDoors();
     mountVisuals();
     if (!registered) { viewer.beforeRender.add(update); registered = true; }
     window.addEventListener('keydown', onKey, true);
@@ -443,7 +385,6 @@ export function createPrologue(options: PrologueOptions): Prologue {
     stopVoices();
     buffers.clear();
     disposeVisuals();
-    closeDoors();
     atmosphere?.endDusk();
     phase = 'idle';
     promise = null;
@@ -452,16 +393,10 @@ export function createPrologue(options: PrologueOptions): Prologue {
     seekDelta = 0;
     lastT = 0;
     nextLine = 0;
-    activeLine = -1;
     silent = false;
     noticeUntil = -1;
     spawnPosition = null;
-    spawnLook = null;
     finalQuaternion = null;
-    waypoints = [];
-    positionCurve = null;
-    lookCurve = null;
-    windows = [];
   }
 
   /** Idempotent and safe before `play()`. Removes the overlay, callback and
@@ -476,11 +411,11 @@ export function createPrologue(options: PrologueOptions): Prologue {
     stopVoices();
     buffers.clear();
     disposeVisuals();
-    closeDoors();
     atmosphere?.endDusk();
     if (registered) { viewer.beforeRender.delete(update); registered = false; }
     window.removeEventListener('keydown', onKey, true);
     document.removeEventListener('visibilitychange', onHidden);
+    if(spawnPosition&&finalQuaternion){explorer.camera.position.copy(spawnPosition);explorer.camera.quaternion.copy(finalQuaternion);explorer.camera.updateMatrixWorld();}
     if (fovSaved) { explorer.camera.fov = previousFov; fovSaved = false; explorer.camera.updateProjectionMatrix(); }
     if (overlay) {
       overlay.remove();
@@ -491,7 +426,6 @@ export function createPrologue(options: PrologueOptions): Prologue {
       endcard = null;
     }
     document.body.classList.remove('prologue-active');
-    activeLine = -1;
     noticeUntil = -1;
     const resolve = resolvePlay;
     resolvePlay = null;
@@ -537,7 +471,7 @@ export function createPrologue(options: PrologueOptions): Prologue {
     return {
       t,
       line: PROLOGUE_LINES.findIndex(line => t >= line.start && t <= line.end),
-      shot: windows.length ? shotIndex(t) : 0,
+      shot: shotIndex(t),
     };
   }
 
@@ -549,7 +483,7 @@ export function createPrologue(options: PrologueOptions): Prologue {
     debug: {
       seek,
       state,
-      waypoints: () => waypoints.map((waypoint) => ({t: waypoint.t, position: [...waypoint.position] as [number, number, number]})),
+      waypoints: () => shots.map((shot) => ({t: shot.start, position: [...shot.from.position] as [number, number, number]})),
     },
   };
 }

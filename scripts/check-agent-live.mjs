@@ -10,7 +10,7 @@ const call=async(name,args={})=>{const r=await rpc('tools/call',{name,arguments:
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const commandStatus=async commandId=>{let status;for(let i=0;i<40;i++){const r=await call('campus_command',{commandId});status=r.command?.status;if(!['accepted','running'].includes(status))break;await sleep(250);}return status;};
 try{
- await rpc('initialize',{protocolVersion:'2024-11-05',capabilities:{},clientInfo:{name:'hku-live-verifier',version:'1'}});assert.equal((await rpc('tools/list')).result.tools.length,15);
+ await rpc('initialize',{protocolVersion:'2024-11-05',capabilities:{},clientInfo:{name:'hku-live-verifier',version:'1'}});assert.equal((await rpc('tools/list')).result.tools.length,16);
  const initial=await call('campus_observe');assert.equal(initial.ok,true);assert.equal(initial.state.aiEnabled,true,'Enable AI in the page first');
  const world=await call('campus_world');assert.equal(world.ok,true);assert.equal(world.protocolVersion,'hku-campus/2.0');assert.ok(Array.isArray(world.buildings)&&world.buildings.length>0,'world summary missing buildings');
  const beforeEvents=await call('campus_events',{afterSeq:0,limit:100});assert.equal(beforeEvents.ok,true);assert.ok(Array.isArray(beforeEvents.events));
