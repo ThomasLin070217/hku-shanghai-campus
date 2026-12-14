@@ -1,4 +1,4 @@
-.live-decoder{position:absolute;z-index:16;right:clamp(16px,3vw,44px);bottom:clamp(32px,6vh,78px);width:min(320px,35vw);box-sizing:border-box;padding:12px 14px;color:#e5eee8;background:#0b1715e8;border:1px solid #a0c4a873;border-radius:10px;box-shadow:0 10px 32px #0007;font:12px/1.35 ui-monospace,monospace;pointer-events:none}
+.live-decoder{position:absolute;z-index:16;right:clamp(16px,3vw,44px);max-width:calc(100% - 32px);bottom:clamp(32px,6vh,78px);width:min(320px,35vw);box-sizing:border-box;padding:12px 14px;color:#e5eee8;background:#0b1715e8;border:1px solid #a0c4a873;border-radius:10px;box-shadow:0 10px 32px #0007;font:12px/1.35 ui-monospace,monospace;pointer-events:none}
 .live-decoder[hidden],.live-decoder [hidden],.guardian-impact[hidden]{display:none!important}
 .live-decoder header,.decoder-label,.live-decoder footer{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .live-decoder header strong{font-size:10px;letter-spacing:.11em;color:#a5d6b9}
@@ -18,3 +18,12 @@
 @keyframes guardian-impact{0%{opacity:.92}100%{opacity:0}}
 @media(pointer:coarse){.live-decoder{right:max(10px,env(safe-area-inset-right));top:max(98px,calc(env(safe-area-inset-top) + 70px));bottom:auto;width:min(238px,61vw);padding:7px 9px}.live-decoder button,.live-decoder .decoder-close{min-height:44px}.live-decoder strong{letter-spacing:0}}
 @media(prefers-reduced-motion:reduce){.guardian-impact.firing{animation:none;opacity:.34}}
+
+/* Keyboard play reads the actual held screen. Touch keeps the compact real hit targets. */
+@media(pointer:fine){[data-held-guardian] .live-decoder{clip-path:inset(50%);width:1px;height:1px;padding:0;border:0;overflow:hidden}}
+@media(pointer:coarse){[data-held-guardian] .live-decoder{top:max(76px,calc(env(safe-area-inset-top) + 52px));width:min(208px,56vw)}}
+@media(pointer:coarse){
+ [data-held-guardian] .live-decoder header,[data-held-guardian] .decoder-label,
+ [data-held-guardian] .decoder-progress,[data-held-guardian] .live-decoder p{display:none}
+ [data-held-guardian] .live-decoder footer button{flex:1;letter-spacing:0}
+}

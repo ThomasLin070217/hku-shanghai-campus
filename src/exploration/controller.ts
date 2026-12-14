@@ -1,3 +1,4 @@
+import {createHeldDecoderScreen,type HeldDecoderFrame} from './heldDecoderScreen';
 import * as T from 'three';
 import {disposeAsset} from '../model/buildCampus';
 import {EXPLORATION as C,KEYS} from './config';
@@ -29,6 +30,7 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
  const camera=new T.PerspectiveCamera(72,1,.045,700);camera.name='Exploration_Camera';scene.add(camera);
  const firstPerson=createFirstPersonArms();const arms=firstPerson.root;camera.add(arms);
  const deviceView=createDeviceView(camera,arms);
+ const heldDecoder=createHeldDecoderScreen();let decoderFrame:HeldDecoderFrame|null=null;let decoderClock=0,mountedDecoder=false;
  const keys=new Set<string>(),ray=new T.Raycaster();let bob=false;let distance=Number(C.cameraDistance),actualDistance=distance,sensitivity=Number(C.mouseSensitivity);
  /** Milliseconds left in which a queued jump may still fire on landing. */
  let jumpBuffer=0,storyCamera=false;
@@ -127,7 +129,7 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
  function touchRun(on:boolean){if(!enabled)return;touchSprint=!!on;}
  /** The one writer of the first-person arms and held item (Ruling 36): visibility and the
   * story carry pose are set together, so the open MacBook never shows one frame in the walking pose. */
- const showViewModel=()=>{if(opening)firstPerson.setCarry(deviceOpen);arms.visible=firstPersonVisible({enabled,first:game.view==='first',story:opening,deviceOpen,hidden:firstPersonHidden});};
+ const showViewModel=()=>{const using=deviceOpen||!!decoderFrame;if(opening)firstPerson.setCarry(using);arms.visible=firstPersonVisible({enabled,first:game.view==='first',story:opening,deviceOpen:using,hidden:firstPersonHidden});};
  function updateCamera(dt:number){const p=game.body.position;
   // Scripted cameras hide the body without changing the saved walking preference.
   const scripted=storyCamera||game.cameraLift>0||!!document.body.dataset.campaignFocus||document.body.classList.contains('prologue-active');
@@ -151,7 +153,10 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
   }
   camera.updateMatrixWorld();
  }
- function update(dt:number){inventoryUI.refresh();if(viewLock)game.view=viewLock;if(!enabled)return;const held=game.inventory.equipped?.itemId??null;student.equip(held);firstPerson.equip(held);dt=Math.min(dt,.1);const before=game.body.position.clone();
+ function update(dt:number){inventoryUI.refresh();if(viewLock)game.view=viewLock;if(!enabled)return;const held=game.inventory.equipped?.itemId??null;student.equip(held);
+  if(!decoderFrame||game.view!=='first')heldDecoder.detach();
+  firstPerson.equip(decoderFrame&&game.view==='first'?'macbook-air-13-silver':held);
+  dt=Math.min(dt,.1);decoderClock+=dt;const before=game.body.position.clone();
   if(!game.paused)impactLeft=Math.max(0,impactLeft-dt);
   const shocked=impactLeft>0;
   game.human=shocked?{forward:0,right:0,sprint:false}:{forward:Number(keys.has(KEYS.forward))-Number(keys.has(KEYS.back))+touchForward,right:Number(keys.has(KEYS.right))-Number(keys.has(KEYS.left))+touchRight,sprint:keys.has(KEYS.sprint)||keys.has('ShiftRight')||touchSprint};
@@ -169,10 +174,24 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
   student.root.position.copy(game.body.position);student.root.rotation.y=turn;student.animate(game.paused?0:dt,travel,game.body.grounded,game.body.velocity.y,Math.hypot(game.body.velocity.x,game.body.velocity.z));updateCamera(dt);
   const first=game.view==='first';
   deviceView.update(dt,first,first?firstPerson.held:student.held);
+  const physical=!!decoderFrame&&first&&arms.visible&&!game.paused&&!game.panel&&heldDecoder.update(firstPerson.held,decoderFrame,decoderClock);
+  if(physical){
+   const hinge=firstPerson.held?.getObjectByName('Lid_Hinge');
+   if(hinge)hinge.rotation.x=-1.72;
+   arms.position.set(0,.035,-Math.max(0,.83-camera.aspect)*.23);
+  }else if(mountedDecoder){
+   heldDecoder.detach();
+   if(!deviceOpen){
+    arms.position.set(0,0,0);
+    const hinge=firstPerson.held?.getObjectByName('Lid_Hinge');if(hinge)hinge.rotation.x=-1.15;
+   }
+  }
+  if(physical!==mountedDecoder){document.body.toggleAttribute('data-held-guardian',physical);mountedDecoder=physical;}
  }
  function reset(){impactLeft=0;pause('reset');game.spawn();student.gait.reset();student.animate(.02,0,true,0);turn=game.yaw;actualDistance=distance;updateCamera(1);}
  reset();student.root.visible=false;
  return{camera,student,interactions,computers,enter,enterCompat,touchMove,touchRun,touchPreferred,update,reset,pause,openInventory,closeInventory,firstPerson,openPanel(panel:'computer'|'settings'|'door',physicalScreen=false){deviceOpen=physicalScreen&&panel==='computer';deviceView.show(deviceOpen);clear();compat=false;game.openPanel(panel);showViewModel();if(locked())document.exitPointerLock();},closePanel(){deviceOpen=false;deviceView.show(false);clear();game.closePanel();showViewModel();},
+  showHeldDecoder(frame:HeldDecoderFrame|null){decoderFrame=frame;},
   /** Lock motion for a chapter briefing. Only its explicit skip may use F. */
   setStoryCamera(active:boolean,onSkip?:()=>void){skipStoryCamera=active?onSkip:undefined;if(storyCamera===active)return;storyCamera=active;clear();if(!active)updateCamera(0);},
   applyImpact(seconds:number,side:number,strength:number){impactLeft=impactTotal=seconds;impactSide=side<0?-1:1;impactStrength=strength;game.humanJump=false;jumpBuffer=0;},
@@ -185,5 +204,5 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
   setEnabled(v:boolean){if(!v)deviceView.show(false);game.inventoryOpen=false;enabled=v;pause('mode_change');student.root.visible=v&&game.view==='third';showViewModel();if(v)updateCamera(1);},
   inspectAt(x:number,y:number,z:number,heading=0){pause('qa_inspection');student.gait.reset();student.animate(.02,0,true,0);game.body.position.set(x,y,z);game.body.velocity.set(0,0,0);game.yaw=heading;game.pitch=0;turn=heading;student.root.position.copy(game.body.position);updateCamera(1);},
   resize(w:number,h:number){if(w<=0||h<=0||!Number.isFinite(w/h)||camera.aspect===w/h)return;camera.aspect=w/h;camera.updateProjectionMatrix();},
-  rebuild(next:BuildingSpec[],s:SiteParameters){pause('rebuild');world.dispose();specs=next;site=s;world=createNavigation(specs,site,opening);game.replaceWorld(world,specs,site);reset();},dispose(){if(disposed)return;disposed=true;enabled=false;deviceView.show(false);events.abort();pause('dispose');interactions.clear();computers.clear();world.dispose();student.root.removeFromParent();camera.removeFromParent();student.dispose();inventoryUI.dispose();firstPerson.dispose();firstPerson.root.removeFromParent();disposeAsset(camera);}};
+  rebuild(next:BuildingSpec[],s:SiteParameters){pause('rebuild');world.dispose();specs=next;site=s;world=createNavigation(specs,site,opening);game.replaceWorld(world,specs,site);reset();},dispose(){if(disposed)return;disposed=true;enabled=false;heldDecoder.dispose();document.body.removeAttribute('data-held-guardian');deviceView.show(false);events.abort();pause('dispose');interactions.clear();computers.clear();world.dispose();student.root.removeFromParent();camera.removeFromParent();student.dispose();inventoryUI.dispose();firstPerson.dispose();firstPerson.root.removeFromParent();disposeAsset(camera);}};
 }

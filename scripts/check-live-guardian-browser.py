@@ -2,7 +2,7 @@
 from playwright.sync_api import sync_playwright
 import math
 import os
-URL=os.environ.get('CAMPUS_URL','http://127.0.0.1:5268/').rstrip('/')+'/?experience=opening&intro=0&checkpoint=lawn&quality=low'
+URL=os.environ.get('CAMPUS_URL','http://127.0.0.1:5270/').rstrip('/')+'/?experience=opening&intro=0&checkpoint=lawn&quality=low'
 P="""([x,z])=>{const c=__CAMPUS,g=c.explorer.game;g.body.position.set(x,c.explorer.world.support(x,z,2)??0,z);g.body.velocity.set(0,0,0);g.body.grounded=true;}"""
 R="""()=>{const c=__CAMPUS,d=c.campaign.debug.lawn,g=c.explorer.game;return {s:d.state(),hearts:d.hearts(),decoder:d.decoder(),paused:g.paused,pose:g.body.position.toArray(),camera:c.viewer.activeCamera.rotation.z};}"""
 with sync_playwright() as p:
@@ -21,6 +21,13 @@ with sync_playwright() as p:
    if phone: page.locator('[data-touch=computer]').tap()
    else: page.keyboard.press('c')
    panel=page.locator('.live-decoder');assert panel.is_visible() and not page.evaluate(R)['paused']
+   page.wait_for_function("()=>document.body.hasAttribute('data-held-guardian')")
+   bounds=page.evaluate('''()=>{const c=__CAMPUS,cam=c.viewer.activeCamera,screen=cam.getObjectByName('Live_guardian_MacBook_display');
+    screen.updateWorldMatrix(true,false);const V=screen.position.constructor;
+    return [[-.137,-.086],[.137,-.086],[-.137,.086],[.137,.086]].map(([x,y])=>screen.localToWorld(new V(x,y,0)).project(cam).toArray());
+   }''')
+   assert all(abs(x)<.98 and -.98<y<.15 for x,y,_ in bounds), bounds
+   assert (panel.evaluate("n=>getComputedStyle(n).clipPath")=='none')==phone
    rect=panel.bounding_box();assert rect['width']<page.viewport_size['width']*.63
    if phone:
     calibration=page.get_by_role('button',name='R · Calibrate')
@@ -65,6 +72,11 @@ with sync_playwright() as p:
     page.wait_for_function("()=>{const d=__CAMPUS.campaign.debug.lawn.decoder();return d.move&&d.at>=(d.from+d.to)/2-.037&&d.at<=(d.from+d.to)/2+.037}",timeout=9000,polling=15)
     page.keyboard.press('r'); print('decode',page.evaluate(R)['decoder']['progress'],flush=True)
    assert page.evaluate(R)['decoder']['progress']==100
+   # The rendered MacBook screen (not just the DOM fallback) displays the earned full meter.
+   page.wait_for_function('''()=>{const s=__CAMPUS.viewer.activeCamera.getObjectByName('Live_guardian_MacBook_display');
+     const pixel=s?.material.map.image.getContext('2d').getImageData(450,107,1,1).data;
+     return pixel&&pixel[1]>160;
+   }''')
    page.evaluate(P,[origin['x']-2,origin['z']+6])
    page.keyboard.press('q')
    page.wait_for_function("()=>__CAMPUS.campaign.debug.lawn.state().phase==='stunned'")

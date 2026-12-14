@@ -270,7 +270,12 @@ export function createLawnChapter():Chapter{
     const field=fighting();
     if(typeof document!=='undefined')document.body.toggleAttribute('data-live-guardian',field);
     terminal?.show(field&&terminalOpen&&running());
-    terminal?.update(live.state,canSubmit(combat.state),stagger>0);
+    const decoding=live.state,frozen=canSubmit(combat.state);
+    terminal?.update(decoding,frozen,stagger>0);
+    ctx.explorer.showHeldDecoder?.(field&&terminalOpen&&running()?{
+     progress:decoding.progress,status:stagger>0?'STAGGERED · recover then move':frozen?'Guardian frozen · hold F at the power ring':decoding.caption||decoding.verdict||'Dodge, then decode during recovery.',
+     active:!!decoding.move,at:decoding.at,from:decoding.from,to:decoding.to,
+    }:null);
     if(stagger<=0&&grace<=0)terminal?.hideImpact();
    }
    if(link)relays?.update(link,clock,dt,ctx.stage()==='lawn'&&!finished);
@@ -328,7 +333,7 @@ export function createLawnChapter():Chapter{
    if(bed)ctx?.stopMusic?.();bed="";
    releaseCamera();prompt?.dispose();prompt=null;
    relays?.dispose();relays=null;link=null;clock=note=noteDelay=0;
-   terminal?.dispose();terminal=null;terminalOpen=false;live=null;stagger=0;ctx?.explorer.clearImpact?.();
+   terminal?.dispose();terminal=null;terminalOpen=false;live=null;stagger=0;ctx?.explorer.clearImpact?.();ctx?.explorer.showHeldDecoder?.(null);
    if(typeof document!=='undefined')document.body.removeAttribute('data-live-guardian');
    visuals?.dispose();visuals=null;
    ctx=null;combat=null;holding=false;started=false;finished=false;localHearts=OPENING_MAX_HEARTS;

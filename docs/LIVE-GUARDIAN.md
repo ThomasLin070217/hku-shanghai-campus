@@ -1,7 +1,9 @@
 # Live guardian
 
-On a new lawn run, C opens a compact MacBook overlay without pausing play or
-changing the camera or movement controls. Existing saves with a committed West
+On a new lawn run, C raises the actual MacBook into the lower part of the
+first-person view. Its screen shows the decoder without pausing play or moving
+the camera. Touch keeps compact calibration buttons; third person uses the
+side panel. Existing saves with a committed West
 or East relay retain the circuit fight. The classic route can also be replayed
 with `guardian=classic`, including for the full legacy browser regression.
 
@@ -21,7 +23,7 @@ with `guardian=classic`, including for the full legacy browser regression.
   or an external model. Existing AI-control consent rules are unchanged.
 
 Run `npm run check:campaign` for the rules and legacy saves, and use
-`CAMPUS_URL=http://127.0.0.1:5268/ npm run check:live-guardian-browser` for the
+`CAMPUS_URL=http://127.0.0.1:5270/ npm run check:live-guardian-browser` for the
 desktop and touch-emulation regression in isolated Chrome profiles. It checks
 that the MacBook leaves the world moving, a hit removes hearts and staggers,
 calibration progresses, and the earned freeze ends in a held-F shutdown.
