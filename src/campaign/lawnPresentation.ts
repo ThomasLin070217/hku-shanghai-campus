@@ -81,22 +81,24 @@ export function lawnOverlay(){
  }
  return {
   hide:()=>mode(''),
-  intro(t:number){
+  intro(t:number,live=false){
    mode('intro');
    const shot=shots[t<WAKE_AT?0:t<8?1:2];
-   set(label,shot.tag);set(heading,shot.title);set(copy,shot.line);
+   set(label,shot.tag);
+   if(live&&shot.at===8){set(heading,'Decode it while it hunts');set(copy,'Open the MacBook with C. Dodge, then hit R in the gold zone. At 100%, Q sends your Agent. Get to the power ring.');}
+   else{set(heading,shot.title);set(copy,shot.line);}
    bar.style.transform='scaleX('+t/INTRO_SECONDS+')';
   },
-  field(link:GuardianLink,s:CombatState,line:string){
+  field(link:GuardianLink,s:CombatState,line:string,decodeProgress?:number){
    mode('field');
-   const warn=(s.phase==='chargeWarn'||s.phase==='pulseWarn'||s.phase==='swipeWarn')&&s.target==='player',open=link.count===2&&s.phase==='stunned';
+   const warn=(s.phase==='chargeWarn'||s.phase==='pulseWarn'||s.phase==='swipeWarn')&&s.target==='player',open=(decodeProgress!==undefined||link.count===2)&&s.phase==='stunned';
    el.classList.toggle('warning',warn);
-   set(label,`L001   /   WEST ${link.count?'OFF':'ON'}   ·   EAST ${link.count===2?'OFF':'ON'}`);
+   set(label,decodeProgress!==undefined?`L001   /   DEFENSE DECODE ${decodeProgress}%`:`L001   /   WEST ${link.count?'OFF':'ON'}   ·   EAST ${link.count===2?'OFF':'ON'}`);
    set(heading,line);
    if(el.dataset.move!==s.phase)el.dataset.move=s.phase;
-   document.body.toggleAttribute('data-chime',s.phase===link.refrain);
+   document.body.toggleAttribute('data-chime',decodeProgress===undefined&&s.phase===link.refrain);
    const duration=s.phase==='pulseWarn'?PULSE_WARNING:s.phase==='swipeWarn'?SWIPE_WARNING:CHARGE_WARNING;
-   const value=warn?s.remaining/duration:open?(s.submit||s.remaining/12):link.count/2;
+   const value=warn?s.remaining/duration:open?(s.submit||s.remaining/(decodeProgress!==undefined?6:12)):(decodeProgress!==undefined?decodeProgress/100:link.count/2);
    bar.style.transform='scaleX('+Math.min(1,value)+')';
   },
   dispose(){mode('');el.remove();},

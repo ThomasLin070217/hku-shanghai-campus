@@ -6,7 +6,7 @@ export type Move=Omit<Action,'controlEpoch'|'commandId'>;
 export interface Mission{
  stage:string;target:readonly number[]|null;route?:readonly (readonly number[])[];
  waiting?:string|null;interactions:string[];
- mechanic?:{stand?:number[];tiles?:number[];phase?:string;feedsDown?:number;armed?:boolean;
+ mechanic?:{stand?:number[];tiles?:number[];phase?:string;feedsDown?:number;armed?:boolean;decode?:{progress:number;move:string|null};
   door?:number[];open?:boolean;puzzle?:{prefix:string;rows?:string[];hint:string}};
 }
 
@@ -42,6 +42,23 @@ export function decide(m:Mission,position:number[]):Move|null{
  }
  if(m.waiting)return null;
  if(stage==='lawn'){
+  if(k?.decode&&target){
+   for(const action of ['hold_ring','freeze_guardian','calibrate','open_live_mac'])if(ids.includes(action))return press(action);
+   if(k.phase==='stunned')return distance(target)>1.4?walk(target):null;
+   // Use short corrective steps, not a multi-second movement directive that
+   // blocks the next recovery calibration. The game still owns collisions.
+   const lion=(k as {lion?:{x:number;z:number}}).lion;
+   if(!lion)return null;
+   const dx=lion.x-x,dz=lion.z-z,d=Math.hypot(dx,dz);
+   if(k.phase==='chargeWarn'||k.phase==='swipeWarn'||k.phase==='pulseWarn'){
+    const fx=dz/(d||1),fz=-dx/(d||1);
+    return {durationMs:900,directive:{type:'followPath',path:[[x,z],[x+fx*3.7,z+fz*3.7]],sprint:true,toleranceM:1}};
+   }
+   if(!k.decode.move&&d>7.1){
+    return {durationMs:1300,directive:{type:'followPath',path:[[x,z],[x+dx/d*3,z+dz/d*3]],sprint:true,toleranceM:1}};
+   }
+   return null;
+  }
   if(!k?.tiles||!target)return null;
   if(ids.includes('redirect'))return press('redirect');
   if(ids.includes('hold_ring'))return press('hold_ring');

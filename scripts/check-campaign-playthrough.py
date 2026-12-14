@@ -148,7 +148,7 @@ def main_run(browser):
     page = context.new_page()
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    boot(page, '?experience=opening&intro=0')
+    boot(page, '?experience=opening&intro=0&guardian=classic')
     href = page.evaluate('() => location.href')
     D = 'window.__CAMPUS.openingDebug'
     check('fresh run starts in the plaza crowd', snap(page)['story'] == 'crowd', snap(page))

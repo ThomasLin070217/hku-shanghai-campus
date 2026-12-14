@@ -24,7 +24,7 @@ for(const [id,gain] of Object.entries({
 }))cues.set(id,{id,bus:'sfx',loop:false,spatial:true,gain});
 const [x,y,z]=B4_LAYOUT.lights.rack.p;
 const rack={x,y,z};
-export const LAWN_SOUNDS=['boss_roar','boss_footstep','boss_attack_windup','boss_damage','boss_defeat'];
+export const LAWN_SOUNDS=['boss_roar','boss_footstep','boss_attack_windup','boss_damage','boss_defeat','cc0_impact_metal_hit'];
 export const HALL_SOUNDS=['cc0_celebration_applause_loop','gym_ambience'];
 
 export const OPENING_AUDIO_NAMES=[

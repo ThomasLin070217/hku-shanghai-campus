@@ -37,6 +37,7 @@ export interface Chapter{
  objective(stage:CampaignStage):Objective|null;
  detach():void;
  guardian?:()=>import('./guardianLink').GuardianLink|null;
+ toggleLiveGuardian?:()=>boolean;
  debug?:Record<string,(...args:never[])=>unknown>;
 }
 export type ChapterId=Chapter['id'];

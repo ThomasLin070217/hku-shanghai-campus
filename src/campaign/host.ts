@@ -165,6 +165,7 @@ export function createCampaignHost(o:CampaignHostOptions){
   },
   playAction:(id:string)=>!!state&&!!active()?.playAction?.(id),
   guardian:()=>active()?.guardian?.()??null,
+  toggleLiveGuardian:()=>active()?.toggleLiveGuardian?.()??false,
   /** Debug hooks of every attached chapter, by id (DEV/review only, via window.__CAMPUS.campaign). */
   get debug(){return Object.fromEntries([...attached].map(([id,c])=>[id,c.debug??{}])) as Partial<Record<ChapterId,NonNullable<Chapter['debug']>>>;},
   dispose(){detachAll();},

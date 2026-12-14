@@ -70,12 +70,18 @@ function initial(done:number):CombatState {
     lion:{...BOSS},helper:offset(-3,8),helperTarget:offset(-3,8),signal:null,yaw:LION.yaw,helperYaw:Math.PI,
     origin:{...BOSS},cooldown:{stun:0,lure:0,ghost:0},target:null};
 }
-export function createCombat(repaired=0,adaptive=false) {
+export function createCombat(repaired=0,adaptive=false,precision=false) {
   const state=initial(repaired);
   let patrolIndex=0,relayStop=0,turnIndex=0,closing=0,calmCooldown=0;
   // The relay route is always available on the first approach and at least
   // every other turn. Close actions have a bounded approach, not infinite pursuit.
   const order=['chargeWarn','swipeWarn','chargeWarn','pulseWarn'] as const;
+  let lastPlayer:Point|null=null,vx=0,vz=0;
+  function predicted(p:Point,lead:number):Point{return {x:p.x+vx*lead,z:p.z+vz*lead};}
+  function freezeFromAgent(player:Point){
+    if(!precision||atMaintenance(player)||distance(player,BOSS)>LEASH||['safe','complete','awakening','stunned'].includes(state.phase))return false;
+    transition('stunned',6);return true;
+  }
   function calm(){
     if(!adaptive||calmCooldown>0||state.target!=='player'||(state.phase!=='swipeWarn'&&state.phase!=='pulseWarn'))return false;
     calmCooldown=CALM_COOLDOWN;
@@ -96,7 +102,7 @@ export function createCombat(repaired=0,adaptive=false) {
     if(phase!=='ghosted'&&target!=='signal')state.signal=null;
   }
   function reset(done:number) {
-    Object.assign(state,initial(done));patrolIndex=turnIndex=closing=calmCooldown=0;
+    Object.assign(state,initial(done));patrolIndex=turnIndex=closing=calmCooldown=0;lastPlayer=null;vx=vz=0;
   }
   function awaken(){
     if(state.phase==='safe'&&!state.awakened){state.awakened=true;transition('awakening',AWAKEN_SECONDS,'player');}
@@ -146,6 +152,14 @@ export function createCombat(repaired=0,adaptive=false) {
   }
   function step(dt:number,player:Point,holding:boolean):'hit'|'repair'|null{
     if(!Number.isFinite(dt)||dt<=0||state.phase==='safe'||state.phase==='complete')return null;
+    if(precision){
+      const old=lastPlayer,k=Math.min(1,dt*9);
+      if(old){
+        const dx=(player.x-old.x)/dt,dz=(player.z-old.z)/dt,speed=Math.hypot(dx,dz),q=speed>7?7/speed:1;
+        vx+=(dx*q-vx)*k;vz+=(dz*q-vz)*k;
+      }
+      lastPlayer={...player};
+    }
     const before=state.remaining;
     calmCooldown=Math.max(0,calmCooldown-dt);
     state.elapsed+=dt;state.remaining=Math.max(0,before-dt);
@@ -180,16 +194,20 @@ export function createCombat(repaired=0,adaptive=false) {
         const reach=move==='swipeWarn'?SWIPE_RADIUS-.65:move==='pulseWarn'?PULSE_RADIUS-.55:7;
         if(d>reach&&closing<2.5){
           if(d<=7)closing+=dt;
-          pursue(player,2.8+state.repaired*.36,dt,reach-.2);break;
+          pursue(precision?predicted(player,.24):player,(precision?3.75:2.8)+state.repaired*.36,dt,reach-.2);break;
         }
-        if(d>7){pursue(player,2.8,dt,6.8);break;}
-        state.origin={...state.lion};state.yaw=face(state.lion,player);
+        if(d>7){pursue(precision?predicted(player,.24):player,precision?3.75:2.8,dt,6.8);break;}
+        state.origin={...state.lion};state.yaw=face(state.lion,precision?predicted(player,.22):player);
         turnIndex++;
         if(d>reach||move==='chargeWarn')transition('chargeWarn',CHARGE_WARNING,'player');
         else transition(move,move==='swipeWarn'?SWIPE_WARNING:PULSE_WARNING,'player');
         break;
       }
       case 'chargeWarn':
+        // Track only during the initial tell. The lane is locked for the final .95 s:
+        // changing direction then consistently beats a commitment to your old path.
+        if(precision&&state.target==='player'&&state.remaining>.95)
+          state.yaw=turn(state.yaw,face(state.origin,predicted(player,.27)),dt*2.2);
         if(!state.remaining)transition('charge',CHARGE_TIME,state.target);
         break;
       case 'charge':{
@@ -210,6 +228,7 @@ export function createCombat(repaired=0,adaptive=false) {
         break;
       }
       case 'swipeWarn':
+        if(precision&&state.remaining>.58)state.yaw=turn(state.yaw,face(state.origin,predicted(player,.13)),dt*1.8);
         if(!state.remaining){
           transition('swipeRecover',1.5-state.repaired*.12);
           if(!atMaintenance(player)&&inSwipe(state.lion,state.yaw,player))return 'hit';
@@ -251,5 +270,5 @@ export function createCombat(repaired=0,adaptive=false) {
     transition('complete');
     return 'repair';
   }
-  return {state,awaken,start,reset,step,check,cast,redirect,calm,get calmCooldown(){return calmCooldown;}};
+  return {state,awaken,start,reset,step,check,cast,redirect,calm,freezeFromAgent,get calmCooldown(){return calmCooldown;}};
 }

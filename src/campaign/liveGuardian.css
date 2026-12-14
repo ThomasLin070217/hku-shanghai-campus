@@ -1,0 +1,20 @@
+.live-decoder{position:absolute;z-index:16;right:clamp(16px,3vw,44px);bottom:clamp(32px,6vh,78px);width:min(320px,35vw);box-sizing:border-box;padding:12px 14px;color:#e5eee8;background:#0b1715e8;border:1px solid #a0c4a873;border-radius:10px;box-shadow:0 10px 32px #0007;font:12px/1.35 ui-monospace,monospace;pointer-events:none}
+.live-decoder[hidden],.live-decoder [hidden],.guardian-impact[hidden]{display:none!important}
+.live-decoder header,.decoder-label,.live-decoder footer{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.live-decoder header strong{font-size:10px;letter-spacing:.11em;color:#a5d6b9}
+.live-decoder button{pointer-events:auto;border:1px solid #8cb9a16b;background:#142922;color:#e5eee8;padding:4px 7px;border-radius:5px;font:inherit;min-height:36px;touch-action:manipulation}
+.live-decoder button:disabled{opacity:.45;pointer-events:none}
+.live-decoder .decoder-close{min-height:32px;min-width:32px}
+.decoder-label{margin-top:4px}
+.decoder-progress,.decoder-timing{position:relative;height:7px;margin:6px 0 8px;background:#23332b;border-radius:4px}
+.decoder-progress i{display:block;width:100%;height:100%;background:#93dca9;border-radius:4px;transform-origin:left}
+.decoder-timing{height:11px;margin:5px 0 9px}
+.decoder-timing i{position:absolute;left:var(--from,0%);width:var(--width,0%);inset-block:0;background:#c5aa64}
+.decoder-timing b{position:absolute;top:-2px;bottom:-2px;width:3px;transform:translateX(-50%);background:#fff3bf}
+.live-decoder p{min-height:1.45em;margin:5px 0 7px}
+.guardian-impact{pointer-events:none;position:absolute;inset:0;z-index:17;box-shadow:inset 0 0 110px #8f302ab0;opacity:0}
+.guardian-impact strong{position:absolute;top:20%;left:50%;transform:translateX(-50%);font:700 13px ui-monospace,monospace;letter-spacing:.1em;color:#ffe2d7;text-shadow:0 2px 9px #200;white-space:nowrap}
+.guardian-impact.firing{animation:guardian-impact .85s ease-out both}
+@keyframes guardian-impact{0%{opacity:.92}100%{opacity:0}}
+@media(pointer:coarse){.live-decoder{right:max(10px,env(safe-area-inset-right));top:max(98px,calc(env(safe-area-inset-top) + 70px));bottom:auto;width:min(238px,61vw);padding:7px 9px}.live-decoder button,.live-decoder .decoder-close{min-height:44px}.live-decoder strong{letter-spacing:0}}
+@media(prefers-reduced-motion:reduce){.guardian-impact.firing{animation:none;opacity:.34}}
