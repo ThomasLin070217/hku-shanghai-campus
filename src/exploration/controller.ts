@@ -31,7 +31,7 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
  const deviceView=createDeviceView(camera,arms);
  const keys=new Set<string>(),ray=new T.Raycaster();let bob=false;let distance=Number(C.cameraDistance),actualDistance=distance,sensitivity=Number(C.mouseSensitivity);
  /** Milliseconds left in which a queued jump may still fire on landing. */
- let jumpBuffer=0;
+ let jumpBuffer=0,storyCamera=false;
  /** Analog stick intent from the touch layer, in [-1, 1]; zero on the keyboard path. */
  let touchForward=0,touchRight=0,touchSprint=false;
  /** Touch controls are for phones and tablets: a coarse primary pointer, or touch without hover. */
@@ -62,6 +62,7 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
  });
  listenWindow('keydown',e=>{
   if(!enabled||e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey||game.panel)return;
+  if(storyCamera&&!game.armed&&e.code!==KEYS.pause)return;
   // The touch layer dispatches its synthetic key events on `window`, whose
   // target is not an Element; a bare `?.` guards the target, not the method,
   // and `.matches` threw on every BAG tap (measured 2026-11-26: five taps,
@@ -88,9 +89,9 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
   if(movement||viewKey){e.preventDefault();keys.add(e.code);if(!e.repeat&&e.code===KEYS.jump){game.humanJump=true;jumpBuffer=C.jumpBufferMs;}if(!e.repeat&&viewKey)game.view=game.view==='first'?'third':'first';}
  });
  listenWindow('keyup',e=>keys.delete(e.code));
- listenDocument('mousemove',e=>{if(enabled&&locked()&&!game.paused){game.yaw-=e.movementX*sensitivity;game.pitch=T.MathUtils.clamp(game.pitch+e.movementY*sensitivity,C.minPitch,C.maxPitch);}});
- listenCanvas('pointerdown',e=>{if(!enabled||!compat||game.paused||e.button!==0)return;canvas.focus();dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);});
- listenCanvas('pointermove',e=>{if(!compat||!dragging||game.paused)return;const touchScale=e.pointerType === 'touch'?2.4:1;game.yaw-=(e.clientX-lastX)*sensitivity*touchScale;game.pitch=T.MathUtils.clamp(game.pitch+(e.clientY-lastY)*sensitivity*touchScale,C.minPitch,C.maxPitch);lastX=e.clientX;lastY=e.clientY;});
+ listenDocument('mousemove',e=>{if(enabled&&!storyCamera&&locked()&&!game.paused){game.yaw-=e.movementX*sensitivity;game.pitch=T.MathUtils.clamp(game.pitch+e.movementY*sensitivity,C.minPitch,C.maxPitch);}});
+ listenCanvas('pointerdown',e=>{if(!enabled||storyCamera||!compat||game.paused||e.button!==0)return;canvas.focus();dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);});
+ listenCanvas('pointermove',e=>{if(storyCamera||!compat||!dragging||game.paused)return;const touchScale=e.pointerType === 'touch'?2.4:1;game.yaw-=(e.clientX-lastX)*sensitivity*touchScale;game.pitch=T.MathUtils.clamp(game.pitch+(e.clientY-lastY)*sensitivity*touchScale,C.minPitch,C.maxPitch);lastX=e.clientX;lastY=e.clientY;});
  listenCanvas('pointerup',()=>dragging=false);listenCanvas('pointercancel',()=>dragging=false);
  listenCanvas('wheel',e=>{if(enabled&&!game.inventoryOpen&&!game.panel){e.preventDefault();game.takeover('human_hotbar_wheel');game.selectHotbar((game.inventory.selectedHotbar+(e.deltaY>0?1:8))%9);if(!controlled())game.paused=true;}},{passive:false});canvas.tabIndex=0;
  /** Drag-to-look entry, shared by the compat button and the touch path. */
@@ -156,6 +157,7 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
  reset();student.root.visible=false;
  return{camera,student,interactions,computers,enter,enterCompat,touchMove,touchRun,touchPreferred,update,reset,pause,openInventory,closeInventory,firstPerson,openPanel(panel:'computer'|'settings'|'door',physicalScreen=false){deviceOpen=physicalScreen&&panel==='computer';deviceView.show(deviceOpen);clear();compat=false;game.openPanel(panel);showViewModel();if(locked())document.exitPointerLock();},closePanel(){deviceOpen=false;deviceView.show(false);clear();game.closePanel();showViewModel();},
   /** A chapter's request to hide the arms and held item (B4: inside B04 and in a focus view). */
+  setStoryCamera(active:boolean){if(storyCamera===active)return;storyCamera=active;clear();if(!active)updateCamera(0);},
   setFirstPersonHidden(hidden:boolean){firstPersonHidden=hidden;showViewModel();},setComfort(fov:number,shake:boolean){camera.fov=T.MathUtils.clamp(fov,60,90);camera.updateProjectionMatrix();bob=shake;}, get game(){return game;},get position(){return game.body.position;},get world(){return world;},get enabled(){return enabled;},get state(){return{...game.observe(),yaw:game.yaw,pitch:game.pitch,distance,actualDistance,locked:locked(),compat,touchSprint,keys:[...keys]};},
   setSensitivity(v:number){sensitivity=T.MathUtils.clamp(v,.0004,.006);},
   /** Pin the view (story mode keeps first person) or pass null to give the V toggle back. */

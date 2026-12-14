@@ -187,16 +187,17 @@ export function createPrologueVisuals():PrologueVisuals{
  const tracePositions:number[]=[];
  const trace=(a:[number,number,number],b:[number,number,number])=>tracePositions.push(...a,...b);
  const F=O.b4.floor,cH=O.b4.clearHeight;
+ const lobbyZ=(z:number)=>O.b4.z1+(z-20.5);
  // B4: rack front, room seams, ceiling cove and the tier noses.
- trace([47.2,F+.05,8.45],[53.5,F+.05,8.45]);
- for(const x of [47.4,48.9,50.4,51.9,53.2])trace([x,F+.05,8.45],[x,F+.05,8.9]);
- trace([46.5,F+.05,19.9],[69.5,F+.05,19.9]);
- trace([46.5,F+.05,8.9],[46.5,F+.05,19.9]);
- trace([69.5,F+.05,8.9],[69.5,F+.05,19.9]);
- trace([46.5,F+cH-.35,8.9],[46.5,F+cH-.35,19.9]);
- trace([69.5,F+cH-.35,8.9],[69.5,F+cH-.35,19.9]);
- trace([46.5,F+cH-.35,8.9],[69.5,F+cH-.35,8.9]);
- for(const tier of [68.05,68.57,69.09])trace([tier,F+.96,9.7],[tier,F+.96,17.5]);
+ trace([47.2,F+.05,lobbyZ(8.45)],[53.5,F+.05,lobbyZ(8.45)]);
+ for(const x of [47.4,48.9,50.4,51.9,lobbyZ(53.2)])trace([x,F+.05,lobbyZ(8.45)],[x,F+.05,lobbyZ(8.9)]);
+ trace([46.5,F+.05,lobbyZ(19.9)],[69.5,F+.05,lobbyZ(19.9)]);
+ trace([46.5,F+.05,lobbyZ(8.9)],[46.5,F+.05,lobbyZ(19.9)]);
+ trace([69.5,F+.05,lobbyZ(8.9)],[69.5,F+.05,lobbyZ(19.9)]);
+ trace([46.5,F+cH-.35,lobbyZ(8.9)],[46.5,F+cH-.35,lobbyZ(19.9)]);
+ trace([69.5,F+cH-.35,lobbyZ(8.9)],[69.5,F+cH-.35,lobbyZ(19.9)]);
+ trace([46.5,F+cH-.35,lobbyZ(8.9)],[69.5,F+cH-.35,lobbyZ(8.9)]);
+ trace([54.49,F+.243,lobbyZ(12.72)],[63.39,F+.243,lobbyZ(12.72)]);
  // B5: lobby seams, the partition opening and the dinner-hall table aisles.
  const B=O.b5;
  trace([54.4,B.floor+.05,-55.2],[59.8,B.floor+.05,-55.2]);

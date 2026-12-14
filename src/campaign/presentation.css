@@ -1,0 +1,168 @@
+/* Opening and pause share the same controls. The key art is an in-engine
+   still from the lawn. A paused game keeps the actual scene behind it. */
+body.game-shell.opening-mode #pause-panel:not([hidden]){
+ display:flex;align-items:center;justify-content:flex-start;box-sizing:border-box;
+ padding:12px clamp(14px,7vw,128px);
+ background:linear-gradient(90deg,#031716fa,#06191cec 31%,#090f1529 80%);
+ backdrop-filter:none
+}
+body.game-shell.opening-mode #pause-panel:has(.story-new){
+ background:
+ linear-gradient(90deg,#04090df5,#101822d4 23%,#141a2266 51%,transparent 73%),
+ linear-gradient(0deg,#070a0ee8,transparent 44%,transparent 75%,#0d182526),
+ url('./forecourt.jpg') 84% center / cover no-repeat,#101416
+}
+body.game-shell:has(#pause-panel:not([hidden])) :is(.opening-hud,.opening-hearts,.opening-mapcard,.shell-hint,.opening-prompt,.opening-warning,#inventory-hud,.stage-bottom,.opening-cinema,.opening-save-toast){visibility:hidden}
+body.game-shell.opening-mode #pause-panel .pause-card{
+ display:flex;flex-direction:column;align-items:flex-start;width:min(510px,100%);min-width:0;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+ padding:10px 6px;max-height:calc(100dvh - 28px);border:0;box-shadow:none;background:none;
+ font-family:Arial,system-ui,sans-serif;text-align:left;color:#fff;
+ --gold:#f3c76d;--jade:#7de1bd
+}
+body.game-shell.opening-mode #pause-panel .pause-card>*{flex-shrink:0;box-sizing:border-box;min-width:0;max-width:100%;overflow-wrap:anywhere}
+body.game-shell.opening-mode #pause-panel .pause-card .eyebrow{
+ display:block;color:#e1e4e2;font:600 clamp(9px,1vw,12px)/1.5 ui-monospace,monospace;letter-spacing:.14em
+}
+body.game-shell.opening-mode #pause-panel .pause-card h2{
+ width:min(100%,54vh,490px);margin:6px 0 16px;line-height:0
+}
+.pause-card .campus-signature{margin-bottom:clamp(12px,2.8vh,30px)}
+body.game-shell.opening-mode #pause-panel .pause-card.story-new h2{margin-bottom:clamp(20px,5vh,72px)}
+.story-track{display:flex;width:min(345px,100%);list-style:none;gap:6px;padding:0;margin:0 0 15px}
+.story-track li{flex:1;border-top:2px solid #e7e5dd52;color:#c1c1bc;font:600 10px/2 ui-monospace,monospace;letter-spacing:.14em}
+.story-track [aria-current]{color:var(--gold);border-color:var(--gold)}
+.story-track .cleared{color:var(--jade);border-color:currentColor}
+.story-track .cleared::after{content:" ✓"}
+.story-task{font:700 19px/1.2 system-ui,sans-serif;color:#fff;margin:0}
+body.game-shell.opening-mode #pause-panel .pause-card h3+p{max-width:370px;margin:7px 0 18px;font-size:14px;line-height:1.5;color:#d7dbda;text-wrap:pretty}
+body.game-shell #pause-panel .story-new :is(.story-track,.key-guide,#reset),body.game-shell .pause-card .desktop-note{display:none}
+body.game-shell #pause-panel .story-new .story-task{font:600 12px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--gold)}
+body.game-shell.opening-mode #pause-panel .pause-card :is(button,.shell-chapters){
+ position:static;box-sizing:border-box;border:0;border-radius:0;background:none;box-shadow:none;
+ color:#edece7;font:600 17px/1.35 system-ui,sans-serif;letter-spacing:0;text-transform:none;
+ text-align:left;text-decoration:none;padding:10px 14px;margin:0;min-height:48px;
+ width:min(330px,100%);border-left:3px solid transparent;backdrop-filter:none;cursor:pointer
+}
+body.game-shell.opening-mode #pause-panel .pause-card :is(button,.shell-chapters):is(:hover,:focus-visible),
+body.game-shell.opening-mode #pause-panel .pause-card:not(:has(:is(button,a,summary):is(:focus-visible,:hover))) #enter-game{
+ background:linear-gradient(90deg,rgba(0,135,106,.52),transparent);border-left-color:var(--gold);color:#fff9df
+}
+body.game-shell #pause-panel .pause-card :focus-visible{outline:2px solid #eee;outline-offset:-2px}
+body.game-shell.opening-mode #pause-panel .pause-card .key-guide,
+body.game-shell.opening-mode #pause-panel .pause-card #session-save,
+.game-shell .pause-options summary{font:12px/1.6 system-ui,sans-serif;color:#c1c7cb}
+body.game-shell.opening-mode #pause-panel .pause-card .key-guide{order:1;max-width:340px;margin-top:15px}
+body.game-shell.opening-mode #pause-panel .pause-card #session-save{margin:20px 0 5px}
+.game-shell .pause-options summary{cursor:pointer}
+.game-shell .pause-options{width:100%}
+@media(max-width:640px){
+ body.game-shell.opening-mode #pause-panel:has(.story-new){
+  background:linear-gradient(0deg,#070b10 6%,#0b1119ed 50%,transparent 85%),url('./forecourt.jpg') 89% top / auto 55% no-repeat,#101416;
+  align-items:flex-end
+ }
+ body.game-shell.opening-mode #pause-panel .pause-card.story-new h2{width:min(100%,52vh);margin-bottom:16px}
+ body.game-shell.opening-mode #pause-panel .pause-card.story-new{background:linear-gradient(0deg,#070b10bb,transparent)}
+}
+@media(max-height:800px){
+ .pause-card .campus-signature{margin-bottom:10px}
+ body.game-shell.opening-mode #pause-panel .pause-card:not(.story-new) h2{width:min(100%,48vh);margin-bottom:9px}
+ body.game-shell.opening-mode #pause-panel .pause-card h3+p{margin:5px 0 10px;max-width:min(100%,420px)}
+ body.game-shell.opening-mode #pause-panel .pause-card #session-save{margin:9px 0 2px}
+ body.game-shell.opening-mode #pause-panel .pause-card .key-guide{margin-top:6px;max-width:100%}
+}
+@media(max-height:610px){
+ body.game-shell.opening-mode #pause-panel .pause-card{padding-block:2px}
+ body.game-shell.opening-mode #pause-panel .pause-card:not(.story-new) h2{width:min(100%,41vh);margin:2px 0 4px}
+ body.game-shell.opening-mode #pause-panel .pause-card h3+p{margin:3px 0 4px;font-size:13px}
+ body.game-shell.opening-mode #pause-panel .pause-card .key-guide{font-size:11px;line-height:1.35}
+ .pause-card .campus-signature{margin-bottom:4px}
+ .story-track li{line-height:1.5}
+ body.game-shell.opening-mode #pause-panel .pause-card.story-new h2{margin-bottom:14px}
+ body.game-shell.opening-mode #pause-panel .pause-card #session-save{margin-top:8px}
+}
+.story-radio{
+ position:absolute;z-index:7;bottom:24px;left:24px;width:min(332px,32vw);
+ background:#0c1115dc;color:#e8f4ee;pointer-events:none;padding:13px 16px;
+ border-left:2px solid #ffbc5d;
+}
+.story-radio strong{font:600 10px/1.4 ui-monospace,monospace;letter-spacing:.08em;color:#ffcc85}
+.story-radio p{margin:5px 0 0;font:14px/1.5 system-ui,sans-serif}
+@media(max-height:640px),(max-width:850px){
+ body.game-shell.opening-mode #pause-panel:not([hidden]){padding:14px 5vw}
+
+ .story-track{margin-bottom:6px}
+ .story-radio{left:12px;bottom:12px;width:min(280px,35vw);padding:9px}
+ .story-radio p{font-size:12px}
+}
+@media(max-width:640px){
+ .story-radio{width:calc(100% - 24px)}
+}
+body:not(.game-shell) .story-track,body:not(.game-shell) .story-task{display:none}
+
+body.game-shell:has(#ending-credits) #pause-panel:not([hidden]){display:none}
+
+.story-guide{
+ position:absolute;z-index:4;transform:translate(-50%,-50%);pointer-events:none;
+ text-align:center;color:#ffce80;font:700 11px/1.5 ui-monospace,monospace;
+ letter-spacing:.08em;filter:drop-shadow(0 1px 2px #000)
+}
+.story-guide::before{
+ content:"";display:block;width:13px;height:13px;margin:0 auto 7px;
+ border:2px solid currentColor;transform:rotate(45deg);box-shadow:0 0 1px #291500;
+ background:radial-gradient(circle,#ffda96 20%,#29150055 23%)
+}
+.story-guide span{background:#061613cf;padding:2px 5px;white-space:nowrap}
+.story-guide[data-edge="left"]::before{border-width:0 0 3px 3px;background:none;box-shadow:none}
+.story-guide[data-edge="right"]::before{border-width:3px 3px 0 0;background:none;box-shadow:none}
+
+/* A panel freezes movement but remains an active puzzle. */
+body[data-campaign-focus="keyboard"] :is(#pause-panel,.campaign-card,.shell-hint,.opening-hud,.opening-prompt,.opening-hearts){
+ display:none!important
+}
+.cds-keyboard{
+ position:absolute;z-index:22;left:50%;bottom:max(10px,env(safe-area-inset-bottom));
+ transform:translateX(-50%);box-sizing:border-box;width:min(96%,720px);padding:12px 16px;
+ background:#031916f5;color:#fff;outline:none;border-top:2px solid #58b896;
+ font:14px/1.4 system-ui,sans-serif;display:grid;grid-template-columns:1fr auto;gap:4px 16px
+}
+.cds-readout,.cds-keys,#loose-keys:not([hidden]){display:flex;align-items:center;gap:6px}
+.cds-readout{justify-content:space-between;gap:10px;font:700 12px monospace;color:#8ae2c3}
+.cds-readout output{font:700 17px monospace;color:#f3c76d;letter-spacing:.18em;white-space:pre}
+.cds-keys{grid-column:2;grid-row:1/3}
+.cds-keyboard button{
+ flex:1;cursor:pointer;background:#143a35;color:white;border:1px solid #53897a;
+ font:600 14px system-ui,sans-serif;padding:0 13px;min-height:42px;min-width:0
+}
+.cds-keyboard button:disabled{opacity:.48;cursor:default}
+.cds-keyboard .boot:enabled,#loose-keys button:enabled{background:#f2c671;color:#151c19;border-color:#f2c671}
+.cds-keyboard button:enabled:is(:hover,:focus-visible){outline:2px solid white;outline-offset:1px}
+#loose-keys{grid-column:1/-1;margin-top:6px}
+#loose-keys button{padding:0}
+#mac-clue{grid-column:1/-1;color:#a3edce;border-top:1px solid #39584e;padding-top:6px}
+.cds-keyboard button[aria-expanded="true"]{border-color:#8ae2c3;color:#8ae2c3}
+@media(max-width:720px){
+ .cds-keyboard{grid-template-columns:1fr;width:min(96%,400px);padding:9px;font-size:13px}
+ .cds-keys{grid-column:1;grid-row:auto}
+ .cds-keys button{padding:0 4px;font-size:13px}
+}
+@media(max-height:520px){
+ .cds-keyboard{bottom:0;padding:4px 10px;font-size:12px;gap:2px 8px}
+ .cds-keyboard button{min-height:34px}
+}
+.cds-keys button{padding-inline:9px;flex:1 0 auto}
+.cds-keys button[hidden]{display:none}
+@media(max-width:780px){
+ .cds-keyboard{grid-template-columns:minmax(0,1fr);width:min(96%,420px);padding:8px}
+ .cds-keys{grid-column:1;grid-row:auto;flex-wrap:wrap;gap:4px}
+ .cds-keys button{padding-inline:4px;font-size:13px}
+}
+
+/* Keep the shared shell's settings and chapter controls readable on the dark pause card. */
+body.game-shell.opening-mode #pause-panel .pause-group{width:100%;min-width:0;border-color:#7de1bd52;grid-template-columns:repeat(2,minmax(0,1fr))}
+body.game-shell.opening-mode #pause-panel .pause-group :is(button,summary){width:100%;min-height:48px}
+body.game-shell.opening-mode #pause-panel .pause-group-title{color:#a4ead4}
+body.game-shell.opening-mode #pause-panel .pause-chapter-select{background:#0a221f;color:#effaf4;border-color:#467267}
+body.game-shell.opening-mode #pause-panel .pause-chapter-select :is(a,summary,b){color:#fff}
+body.game-shell.opening-mode #pause-panel .pause-chapter-select :is(span,p){color:#a4ead4}
+body.game-shell.opening-mode #pause-panel .pause-chapter-select a:is(:focus-visible,:hover){background:#195244}
+@media(max-width:520px){body.game-shell.opening-mode #pause-panel .pause-group{grid-template-columns:minmax(0,1fr)}}

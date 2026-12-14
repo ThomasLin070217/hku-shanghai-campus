@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import {
  CAMPAIGN_SAVE_KEY,CAMPAIGN_STAGES,CAMPAIGN_TRANSITIONS,campaignChapterOf,createCampaignState,
- fleetStandsDown,parseCampaignState,reduceCampaign,stageIndex,type CampaignEvent,type CampaignStage,
+ fleetStandsDown,encodeCampaignState,parseCampaignState,reduceCampaign,stageIndex,type CampaignEvent,type CampaignStage,
 } from '../src/campaign/state';
+
+import {PerspectiveCamera,Vector3} from 'three';
+import {nextWaypoint,projectGuide} from '../src/campaign/route';
+import {relayAt} from '../src/campaign/story';
 
 let passed=0;
 const failures:string[]=[];
@@ -11,14 +15,38 @@ function group(name:string,fn:()=>void):void{
  catch(error){failures.push(name);console.log('  FAIL',name,'\n        ',error instanceof Error?error.message:String(error));}
 }
 
-const EVENTS:CampaignEvent[]=['enter_b4','keyboard_solved','flip_solved','breaker_pulled','macbook_connected','reach_lawn','guardian_shutdown','reach_sports','door_opened','ending_finished'];
+group('guidance follows the next corner and finds the path again after a detour',()=>{
+ const route=[[0,0],[0,-20],[20,-20]];
+ assert.deepEqual(nextWaypoint(route,0,-8),[0,-20]);
+ assert.deepEqual(nextWaypoint(route,0,-19),[20,-20]);
+ assert.deepEqual(nextWaypoint(route,10,-9),[0,-9]);
+ assert.deepEqual(nextWaypoint(route,18,-20),[20,-20]);
+ const camera=new PerspectiveCamera(72,1,.1,500);
+ camera.position.y=1.55;
+ assert.equal(projectGuide(route,new Vector3(),camera)?.left,50);
+ assert.equal(projectGuide([[20,0]],new Vector3(),camera)?.edge,'right');
+ assert.equal(projectGuide([[-20,0]],new Vector3(),camera)?.edge,'left');
+ assert.equal(projectGuide([[0,0]],new Vector3(),camera),undefined);
+ assert.equal(relayAt('to_sports',24,87),undefined);
+ assert.equal(relayAt('to_sports',24,12)?.index,1);
+ assert.equal(relayAt('to_sports',24,-83)?.index,2);
+ assert.equal(relayAt('sports',-40,-117),undefined);
+ assert.equal(relayAt('to_b5',24,10),undefined);
+ assert.equal(relayAt('to_b5',24,-10)?.index,1);
+ assert.equal(relayAt('to_b6',24,-48)?.index,1);
+ assert.equal(relayAt('return_b5',7,-57),undefined);
+ assert.equal(relayAt('return_b5',24,-48)?.index,1);
+ assert.equal(relayAt('to_b4',90,18)?.index,1);
+});
+
+const EVENTS:CampaignEvent[]=['enter_b4','keyboard_solved','flip_solved','breaker_pulled','macbook_connected','reach_lawn','guardian_shutdown','reach_sports','door_opened','send_clearance','ending_finished'];
 
 group('a new campaign starts at b4_enter for the device',()=>{
  const s=createCampaignState('mac-1',100);
  assert.deepEqual(s,{schemaVersion:1,stage:'b4_enter',deviceId:'mac-1',updatedAt:100});
 });
 
-group('the ten events walk the stages in order to done',()=>{
+group('the eleven events walk the stages in order to done',()=>{
  let s=createCampaignState('mac-1',1);
  const seen:CampaignStage[]=[s.stage];
  EVENTS.forEach((event,i)=>{
@@ -46,6 +74,16 @@ group('every out-of-order event is rejected with the same object',()=>{
  }
 });
 
+group('old clients can read clearance saves and new clients only restore an explicit marker',()=>{
+ const state={...createCampaignState('mac',123),stage:'roll_call' as const};
+ const raw=encodeCampaignState(state);
+ assert.equal(raw.stage,'ending');
+ assert.deepEqual(parseCampaignState(raw),state);
+ const sent=reduceCampaign(state,'send_clearance',124).state;
+ assert.deepEqual(encodeCampaignState(sent),sent);
+ assert.equal(parseCampaignState({...raw,pendingRollCall:undefined})?.stage,'ending');
+ assert.equal(parseCampaignState({...raw,stage:'done'})?.stage,'done');
+});
 group('parseCampaignState is strict',()=>{
  const good=createCampaignState('mac-1',5);
  assert.deepEqual(parseCampaignState(good),good);
@@ -70,7 +108,7 @@ group('stageIndex follows CAMPAIGN_STAGES',()=>{
 group('campaignChapterOf maps stages to chapters and walking legs to null',()=>{
  const expected:Record<CampaignStage,'b4'|'lawn'|'sports'|'ending'|null>={
   b4_enter:'b4',b4_keyboard:'b4',b4_flip:'b4',b4_breaker:'b4',b4_connect:'b4',
-  to_lawn:null,lawn:'lawn',to_sports:null,sports:'sports',ending:'ending',done:'ending',
+  to_lawn:null,lawn:'lawn',to_sports:null,sports:'sports',roll_call:'sports',ending:'ending',done:'ending',
  };
  for(const stage of CAMPAIGN_STAGES)assert.equal(campaignChapterOf(stage),expected[stage],stage);
 });

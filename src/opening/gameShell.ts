@@ -1,3 +1,4 @@
+import {campusSignature,setWordmark} from '../campaign/identity';
 /**
  * Runtime half of the player shell (see game-shell.css).
  *
@@ -29,6 +30,25 @@ export function applyOpeningShell(): void {
     chapters.href = CHAPTERS_HREF;
     chapters.textContent = 'Chapters';
     stage.append(chapters);
+    const card=document.querySelector<HTMLElement>('#pause-panel .pause-card')??document.querySelector<HTMLElement>('#pause-panel');
+    const primary=card?.querySelector('#enter-game');
+    if(card&&primary){
+
+
+      const title=card.querySelector('h2');
+      if(title){
+        card.prepend(campusSignature());
+        setWordmark(title);
+      }
+      card.addEventListener('keydown',e=>{
+        if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||!['ArrowDown','ArrowUp'].includes(e.key))return;
+        const options=Array.from(card.querySelectorAll<HTMLElement>('button:enabled,a,summary')).filter(el=>el.getClientRects().length);
+        if(!options.length)return;
+        e.preventDefault();
+        const i=options.indexOf(document.activeElement as HTMLElement);
+        options[(i+(e.key==='ArrowDown'?1:-1)+options.length)%options.length].focus();
+      });
+    }
   }
   if (stage && !stage.querySelector('.shell-hint')) {
     const hint = document.createElement('div');

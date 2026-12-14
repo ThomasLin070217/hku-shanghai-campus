@@ -1,0 +1,26 @@
+body[data-guardian=intro] :is(.opening-hud,.opening-hearts,.opening-mapcard,.opening-prompt,.opening-warning,.opening-save-toast,.shell-hint,.story-guide,.story-radio,.stage-bottom,#inventory-hud,.campaign-card,.crosshair,.reticle),
+body[data-guardian=field] :is(.opening-prompt,.story-guide,.stage-bottom,.opening-hud){visibility:hidden!important}
+.lawn-feed{position:absolute;z-index:18;color:#fcf8eb;pointer-events:none;box-sizing:border-box;font:16px/1.45 system-ui,sans-serif}
+.lawn-feed[hidden]{display:none}
+.lawn-feed small,.lawn-feed span{color:#86ebc7;font:700 clamp(10px,1vw,14px) ui-monospace,monospace;letter-spacing:.13em;white-space:pre-wrap}
+.lawn-feed strong{display:block;line-height:1.08;letter-spacing:-.04em;text-wrap:balance}
+.lawn-feed div{height:3px;background:#a6c9c747}
+.lawn-feed i{height:100%;display:block;transform-origin:left;background:#7de1bd}
+.lawn-feed[data-mode=intro]{
+ inset:0;display:flex;justify-content:end;flex-direction:column;padding:0 7vw max(3vh,12px);
+ border-block:6vh solid #030805;background:linear-gradient(0deg,#011616f7,transparent 51%)
+}
+.lawn-feed[data-mode=intro] strong{font-size:clamp(26px,min(5vw,7vh),78px);margin:1vh 0}
+.lawn-feed p{font:500 clamp(14px,min(1.55vw,2.6vh),23px)/1.4 system-ui,sans-serif;color:#f2f4ed;max-width:64ch;margin:0;text-wrap:pretty;text-shadow:0 1px 3px black}
+.lawn-feed[data-mode=intro] div{width:100%;margin-top:2vh}
+.lawn-feed span{position:absolute;right:5vw;top:-4.2vh;color:#dddfd8}
+.lawn-feed[data-mode=field]{top:clamp(10px,3vh,35px);left:50%;transform:translateX(-50%);width:min(460px,52vw);padding:10px 16px 0;background:#031a1be8;text-align:center}
+.lawn-feed[data-mode=field] strong{font-size:clamp(15px,1.7vw,22px);margin:5px 0 10px}
+.lawn-feed[data-mode=field] :is(p,span){display:none}
+.lawn-feed[data-mode=field].warning{background:#491912ee}
+.lawn-feed.warning small{color:#ffce98}
+.lawn-feed.warning i{background:#ffad53}
+@media(max-width:820px){
+ .lawn-feed[data-mode=field]{top:auto;bottom:16%;width:94%}
+ .lawn-feed[data-mode=intro]{background:linear-gradient(0deg,#011616,transparent 64%)}
+}

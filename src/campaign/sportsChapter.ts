@@ -1,6 +1,6 @@
 import {SPORTS_HALL_PUZZLE} from '../gameplay/sudokuPuzzle';
-import {createSportsDoorCore} from '../gameplay/sportsDoorCore';
-import {createStudentCrowd} from '../gameplay/studentCrowd';
+import {createSportsDoorCore,nearSportsLock} from '../gameplay/sportsDoorCore';
+import {CROWD,createStudentCrowd} from '../gameplay/studentCrowd';
 import {SPORTS_DOOR,SPORTS_HALL,sportsDoorWorld} from '../model/sportsDoor';
 import {SITE} from '../model/campusParameters';
 import {stageIndex,type CampaignEvent} from './state';
@@ -12,8 +12,7 @@ const door=sportsDoorWorld(SITE.sportsZ);
 export const SPORTS_ENTRY:Chapter['entry']={point:[door.x+2.6,0,door.z],radius:2.5,event:'reach_sports'};
 /**
  * The rescue holds the campaign on `sports` until the crowd has cleared the
- * doorway, so the player watches the run-out; `door_opened` then advances to the
- * ending. The cap keeps an obstacle from stranding the run.
+ * doorway, so the player watches the run-out; `door_opened` then hands the roll call to the ambassador. The cap keeps an obstacle from stranding the run.
  */
 export const RUNOUT_EMIT_CAP=30;
 /** Chapter checks attach the chapter with a stubbed explorer; the real game always has a world. */
@@ -44,7 +43,7 @@ type SportsDoorRuntime={
  */
 export function createSportsChapter():Chapter{
  let ctx:ChapterContext|null=null,doorRuntime:SportsDoorRuntime|null=null,opened=false;
- let emitted=false,runTime=0,crowd:ReturnType<typeof createStudentCrowd>|null=null,runout:StudentRunout|null=null;
+ let outside=0,emitted=false,runTime=0,crowd:ReturnType<typeof createStudentCrowd>|null=null,runout:StudentRunout|null=null;
  let bed='';
  const isOpen=()=>doorRuntime?.open??false;
  /** The rescue owns the score from the walk in until the last student is through the door. */
@@ -68,7 +67,7 @@ export function createSportsChapter():Chapter{
  /** A run restored past the rescue finds the door open and the crowd already outside. */
  function restore(c:ChapterContext){
   if(!doorRuntime||stageIndex(c.stage())<=stageIndex('sports'))return;
-  doorRuntime.unlock(true);opened=true;emitted=true;runout?.finish();
+  doorRuntime.unlock(true);opened=true;emitted=true;runout?.finish();outside=CROWD.count;
  }
  function attach(c:ChapterContext){
   if(crowd)return;
@@ -106,18 +105,26 @@ export function createSportsChapter():Chapter{
   if(!opened&&ctx?.stage()==='sports'&&isOpen()){
    opened=true;
    runout?.release();
-   playCheer();
+   ctx.sound?.('power_switch',[door.x,1.25,door.z]);
    ctx.notify('The students are running for the gate.');
   }
   runout?.update(dt);
   // Hold `door_opened` until the crowd is through the doorway: the ending's
   // overlay would otherwise hide the whole run-out. The cap keeps a stuck student
   // from stranding the campaign.
-  if(opened&&!emitted){
+  if(opened&&!emitted&&dt>0){
    runTime+=dt;
-   const counts=runout?.counts();
-   if(!counts||(counts.inside===0&&counts.moving===0)||runTime>=RUNOUT_EMIT_CAP){
-    if(ctx?.emit('door_opened'))emitted=true;
+   let counts=runout?.counts();
+   if(!counts)return;
+   outside=counts.outside;
+   if(runTime>=RUNOUT_EMIT_CAP&&(counts.inside||counts.moving)){
+    // Resolve a stranded runner at their assigned stop before enabling clearance.
+    runout!.finish();
+    counts=runout!.counts();outside=counts.outside;
+   }
+   if(outside===CROWD.count&&!counts.moving&&!counts.inside){
+    emitted=ctx?.emit('door_opened')??false;
+    if(emitted)playCheer();
    }
   }
  }
@@ -125,16 +132,42 @@ export function createSportsChapter():Chapter{
   id:'sports',entry:SPORTS_ENTRY,approach:SPORTS_APPROACH,
   attach,
   update,
-  interact(){return doorRuntime?.interact()??false;},
+  playOptions(){
+   const state=doorRuntime?.state;
+   const solved=(typeof state==='function'?state():state)?.sudokuSolved;
+   const {rows,hint,password}=SPORTS_HALL_PUZZLE;
+   const near=!!ctx&&ctx.stage()==='sports'&&!isOpen()&&!!doorRuntime&&nearSportsLock(ctx.explorer.game);
+   const interactions=ctx?.stage()==='roll_call'&&outside===CROWD.count?['send_clearance']:[];
+   const puzzle=near?(solved?{prefix:'password_',length:password.length,hint:password.hint,lead:password.lead}
+     :{prefix:'sudoku_',rows,hint}):undefined;
+   return {interactions,mechanic:{near,door:[door.x,1.4,door.z],open:isOpen(),outside,puzzle}};
+  },
+  playAction(id){
+   if(!ctx||!doorRuntime)return false;
+   if(ctx.stage()==='roll_call'&&id==='send_clearance')return this.interact();
+   if(ctx.stage()!=='sports'||isOpen()||!nearSportsLock(ctx.explorer.game))return false;
+   if(/^sudoku_[1-9]{1,9}$/.test(id))return doorRuntime.submitSudoku([...id.slice(7)]);
+   return /^password_[0-9]{1,32}$/.test(id)&&doorRuntime.submitPassword(id.slice(9));
+  },
+  interact(){
+   if(ctx?.stage()==='roll_call'){
+    if(ctx.explorer.game.paused||!ctx.explorer.enabled||outside!==CROWD.count)return false;
+    return ctx.emit('send_clearance');
+   }
+   if(opened)return true;
+   return doorRuntime?.interact()??false;
+  },
   objective(stage){
+   if(stage==='roll_call')return{text:`${outside} / ${CROWD.count} guests safe · Confirm with F`,evacuated:outside,target:null};
    const open=isOpen();
    return{
-    text:open||stage!=='sports'?'The students are free':'Open the sports hall east door',
+    evacuated:open?outside:undefined,
+    text:open?`Evacuating · ${outside} / ${CROWD.count} outside`:'Open the sports hall east door',
     target:open?null:[SPORTS_ENTRY.point[0],SPORTS_ENTRY.point[1],SPORTS_ENTRY.point[2]],
    };
   },
   // Restart in the same tab: the next run's Chapter 3 starts at a locked door (the state is not saved).
-  detach(){if(bed)ctx?.stopMusic?.();bed='';runout?.dispose();runout=null;crowd?.dispose();crowd=null;doorRuntime?.lock(true);doorRuntime?.update(0);doorRuntime?.dispose();doorRuntime=null;ctx=null;opened=false;emitted=false;runTime=0;},
+  detach(){if(bed)ctx?.stopMusic?.();bed="";runout?.dispose();runout=null;crowd?.dispose();crowd=null;doorRuntime?.lock(true);doorRuntime?.update(0);doorRuntime?.dispose();doorRuntime=null;ctx=null;opened=false;emitted=false;runTime=0;outside=0;},
   debug:{
    open:openDoor,
    door(){const state=doorRuntime?.state;return{...(typeof state==='function'?state():state??{}),entry:SPORTS_ENTRY};},

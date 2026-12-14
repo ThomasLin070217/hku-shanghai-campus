@@ -1,3 +1,4 @@
+import {cds1Z} from '../model/scaleCalibration';
 /**
  * Metres; local gameplay rooms are provisional 2030 scenery, not surveyed interiors.
  *
@@ -5,7 +6,7 @@
  * body runs along +X, its passenger door faces north onto the entrance forecourt.
  * That is why `width` is the road-width across Z and `length` runs along X.
  */
-export const OPENING_WORLD_REVISION='opening-2030-v9-b6-lift';
+export const OPENING_WORLD_REVISION='opening-2030-v10-b6-lift-cds-lane';
 /**
  * The MacBook errand as the minimap draws it (owner ruling 2026-11-27: the errand lives in
  * Building 6, the middle building, and the lift is the first left inside). One array
@@ -15,24 +16,24 @@ export const OPENING_WORLD_REVISION='opening-2030-v9-b6-lift';
 const ROUTE_B6: [number,number][]=[[64,-61],[58,-61.5],[58,-48],[24,-48],[18,-48],[18,-26],[4,-26],[4,-52.2],[4,-55.0],[2.3,-55.0],[2.3,-56.9]];
 export const OPENING={
  bus:{
-  x:64.4,z:30.9,
+  x:64.4,z:cds1Z(10.4),
   /** Body width across the road (Z). */
   width:2.7,
   /** Body length along the road (X). */
   length:7.0,
   floor:.54,
   /** Passenger door, centred on the north face of the bus. */
-  doorX:63.4,doorZ:29.55,doorWidth:1.5,
+  doorX:63.4,doorZ:cds1Z(9.05),doorWidth:1.5,
   wheelRadius:.34,
  },
- spawn:[66.6,.54,30.6] as [number,number,number],spawnYaw:Math.PI/2,
+ spawn:[66.6,.54,cds1Z(10.1)] as [number,number,number],spawnYaw:Math.PI/2,
  /** The physical invitation on the seat beside the player. */
- invitation:[65.5,1.05,31.55] as [number,number,number],
- busExit:[63.4,0,27.8] as [number,number,number],
+ invitation:[65.5,1.05,cds1Z(11.05)] as [number,number,number],
+ busExit:[63.4,0,cds1Z(7.3)] as [number,number,number],
  b5:{id:'B05',x0:54,x1:82,z0:-80,door:58,doorWidth:2.4,floor:.02,z1:-54.7,clearHeight:4.55,doorHeight:3.2},
  /** B04 (CDS-1) ground floor behind the entrance: Keyboard Wall, flip wall, aux closet and racks (campaign B4). */
- b4:{id:'B04',x0:46,x1:70,z0:7,door:58,doorWidth:2.6,floor:.02,z1:20.5,clearHeight:4.3,doorHeight:3.95,
-  /** The doorway cut contains the whole revolving-door drum (x 56.75–59.25, z 20.28–22.83, cap 3.94 m);
+ b4:{id:'B04',x0:46,x1:70,z0:cds1Z(-13.5),door:58,doorWidth:2.6,floor:.02,z1:cds1Z(0),clearHeight:4.3,doorHeight:3.95,
+  /** The doorway cut contains the whole revolving-door drum (x 56.75–59.25, front −0.22 to +2.33, cap 3.94 m);
    * the room shell's sliding door replaces it. */
   doorDepth:2.45},
  /** B06 entrance hall (owner ruling, 2026-11-27): the auditorium's south doors at x=4 open
@@ -47,19 +48,19 @@ export const OPENING={
  presentationDesk:[7.3,5.9,-58.2] as [number,number,number],
  returnPoint:[62,.02,-60] as [number,number,number],
  encounterSafe:[58,0,-53.8] as [number,number,number],
- handoff:[58,.08,25] as [number,number,number],
+ handoff:[58,.08,cds1Z(4.5)] as [number,number,number],
  /** Where the students gather after the light show — the `crowd` objective points here and
   * the crowd walk starts here, so the marker and the people agree. */
- crowdStart:[52,0,33.5] as [number,number,number],
+ crowdStart:[52,0,cds1Z(13)] as [number,number,number],
  patrol:[[63,0,-48],[58,0,-48],[58,0,-59],[63,0,-59]] as [number,number,number][],
  /** Stage checkpoints. The story keeps its progress; capture only moves the body. */
  checkpoints:{
-  bus:[66.6,.54,30.6] as [number,number,number],
+  bus:[66.6,.54,cds1Z(10.1)] as [number,number,number],
   b5:[58,0,-52] as [number,number,number],
   /** The MacBook errand starts at Building 6's front entrance landing, outside the doors. */
   b6:[4,5.1,-52.1] as [number,number,number],
   b5safe:[58,0,-53.8] as [number,number,number],
-  handoff:[58,.08,25] as [number,number,number],
+  handoff:[58,.08,cds1Z(4.5)] as [number,number,number],
  },
  /** The same eight units are visible before lockdown, four on each entrance flank. */
  robotFormation:[
@@ -78,18 +79,18 @@ export const OPENING={
   [[63,0,-52],[61,0,-52],[61,0,-48],[63,0,-48]],
   [[55,0,-51],[51.5,0,-51],[51.5,0,-46.5],[55,0,-46.5]],
   [[71.5,0,-50],[75,0,-50],[75,0,-46.5],[71.5,0,-46.5]],
-  [[55,0,-44],[40,0,-44],[40,0,-36],[55,0,-36]],
+  [[55,0,-48],[40,0,-48],[40,0,-45.7],[55,0,-45.7]],
   [[24,0,-48],[18,0,-48],[18,0,-30],[24,0,-30]],
   [[18,0,-26],[10,0,-26],[4,0,-26],[4,0,-52]],
   [[20,0,-48],[20,0,-20],[20,0,10],[20,0,30]],
-  [[56,0,32.9],[50,0,32.9],[50,0,30.6]],
+  [[56,0,cds1Z(12.4)],[50,0,cds1Z(12.4)],[50,0,cds1Z(10.1)]],
  ] as [number,number,number][][],
- routeB5:[[63.4,27.8],[52,27.8],[52,33.5],[24,33.5],[24,-48],[58,-48],[58,-61.5],[64,-61]],
+ routeB5:[[63.4,cds1Z(7.3)],[52,cds1Z(7.3)],[52,cds1Z(13)],[24,cds1Z(13)],[24,-48],[58,-48],[58,-61.5],[64,-61]],
  /** B5 → Building 6 entrance, then the left turn to the lift (owner ruling 2026-11-27).
   * The same array is the errand's minimap route: the MacBook lives in this building now. */
  routeB6:ROUTE_B6,
  routeErrand:ROUTE_B6,
- routeB4:[[64,-61],[58,-61.5],[58,-26],[90,-26],[90,33.5],[58,33.5],[58,25]],
+ routeB4:[[64,-61],[58,-61.5],[58,-48],[90,-48],[90,cds1Z(13)],[58,cds1Z(13)],[58,cds1Z(4.5)]],
 } as const;
 
 /** B04 room-shell wall thickness (`b4Layout.ts` `WALL`); repeated here so this

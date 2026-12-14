@@ -38,8 +38,8 @@ function memoryStorage(seed:Record<string,string>={}){
 const ENTRIES:Record<ChapterId,{entry:Chapter['entry'];approach:[number,number][];events:CampaignEvent[]}>={
  b4:{entry:{point:[58,.02,18],radius:1.6,event:'enter_b4'},approach:[[58,25],[58,18]],events:['enter_b4','keyboard_solved','flip_solved','breaker_pulled','macbook_connected']},
  lawn:{entry:{point:[1,.13,87],radius:3,event:'reach_lawn'},approach:[[58,25],[58,33.5],[24,33.5],[24,87],[1,87]],events:['reach_lawn','guardian_shutdown']},
- sports:{entry:{point:[-45.9,0,-117],radius:2.5,event:'reach_sports'},approach:[[1,87],[24,87],[24,-117],[-45.9,-117]],events:['reach_sports','door_opened']},
- ending:{entry:{point:[0,0,0],radius:0,event:'door_opened'},approach:[],events:['ending_finished']},
+ sports:{entry:{point:[-45.9,0,-117],radius:2.5,event:'reach_sports'},approach:[[1,87],[24,87],[24,-117],[-45.9,-117]],events:['reach_sports','door_opened','send_clearance']},
+ ending:{entry:{point:[0,0,0],radius:0,event:'send_clearance'},approach:[],events:['ending_finished']},
 };
 const CHAPTER_DATA=(id:ChapterId)=>ENTRIES[id];
 
@@ -128,6 +128,8 @@ group('(b) walking legs emit the entry event only inside entry.radius',()=>{
  place(sports.point[0],sports.point[2]-sports.radius+.5);host.update(1/60);
  assert.equal(host.stage(),'sports');
  host.emit('door_opened');place(0,0);for(let i=0;i<5;i++)host.update(1/60);
+ assert.equal(host.stage(),'roll_call','students wait for the ambassador to confirm');
+ assert.equal(host.emit('send_clearance'),true);
  assert.equal(host.stage(),'ending','the ending has no walking leg');
 });
 
@@ -171,7 +173,7 @@ group('chapter cards at every chapter boundary',()=>{
  const {host,cards}=makeHost();
  host.start('mac-1');
  assert.deepEqual(cards,[['CHAPTER 1 · BUILDING 4','The Keyboard Wall']]);
- for(const e of ['enter_b4','keyboard_solved','flip_solved','breaker_pulled','macbook_connected','reach_lawn','guardian_shutdown','reach_sports','door_opened','ending_finished'] as const)host.emit(e);
+ for(const e of ['enter_b4','keyboard_solved','flip_solved','breaker_pulled','macbook_connected','reach_lawn','guardian_shutdown','reach_sports','door_opened','send_clearance','ending_finished'] as const)host.emit(e);
  assert.deepEqual(cards.slice(1),[['CHAPTER 2','The Lawn Guardian'],['CHAPTER 3','Sports Hall Rescue'],['EPILOGUE','Barrier Down']]);
 });
 
@@ -189,7 +191,7 @@ group('the host announces chapter boundaries only (save toast, M2)',()=>{
  assert.deepEqual(boundaries,['b4_enter'],'the campaign start is a boundary');
  for(const e of ['enter_b4','keyboard_solved','flip_solved','breaker_pulled'] as const)host.emit(e);
  assert.deepEqual(boundaries,['b4_enter'],'steps inside a chapter are not boundaries');
- for(const e of ['macbook_connected','reach_lawn','guardian_shutdown','reach_sports','door_opened','ending_finished'] as const)host.emit(e);
+ for(const e of ['macbook_connected','reach_lawn','guardian_shutdown','reach_sports','door_opened','send_clearance','ending_finished'] as const)host.emit(e);
  assert.deepEqual(boundaries,['b4_enter','to_lawn','to_sports','ending']);
  host.update(1/60);host.update(1/60);
  assert.equal(boundaries.length,4,'frames never announce');
@@ -274,6 +276,9 @@ group('(g) chapterEntry names the spot the pause button returns to',()=>{
  host.emit('reach_sports');
  assert.deepEqual(host.chapterEntry(),CHAPTER_DATA('sports').entry.point,'in Chapter 3: the sports door, not the B5 handoff');
  host.emit('door_opened');
+ assert.equal(host.stage(),'roll_call');
+ assert.deepEqual(host.chapterEntry(),CHAPTER_DATA('sports').entry.point);
+ host.emit('send_clearance');
  assert.equal(host.stage(),'ending');
  assert.equal(host.chapterEntry(),null,'the epilogue has no checkpoint: its entry is a radius-0 placeholder at the origin');
  host.emit('ending_finished');

@@ -19,23 +19,64 @@ scene.add(sun);
 const fill=new T.DirectionalLight(0xc1d8e0,.4);
 scene.add(fill);
 const renderer={toneMappingExposure:1} as unknown as T.WebGLRenderer;
-const atmosphere=createOpeningAtmosphere(scene,renderer,{hemi,sun,fill});
+const eye=new T.Vector3(4,5,-54);
+const warm=new T.MeshStandardMaterial({name:'Night_warm lamps',emissiveIntensity:0});
+const lamp=new T.Mesh(new T.BoxGeometry(),warm);
+lamp.userData.authorParts=[{name:'Walk_light_lamp',bounds:[-.1,4,-.2,.1,4.1,.2]}];
+lamp.position.x=30;scene.add(lamp);
+const atmosphere=createOpeningAtmosphere(scene,renderer,{hemi,sun,fill},eye);
+const pool=()=>atmosphere.root.children.filter(o=>o instanceof T.PointLight&&o.visible);
+const fogAtStart=scene.fog;
+assert.equal(pool().length,2);
+assert.ok(fogAtStart instanceof T.FogExp2&&fogAtStart.density===0);
+const streets=scene.getObjectByName('Opening_day_streets')!;
+const traffic=streets.getObjectByName('Street_traffic_0') as T.InstancedMesh;
+const tx=()=>traffic.instanceMatrix.array[12];
+assert.ok(streets.visible&&traffic.isInstancedMesh);
+const initial=tx();
+atmosphere.update(.1,{incident:false,curtain:false,paused:false});
+assert.notEqual(tx(),initial);
+const stopped=tx();
+atmosphere.update(.3,{incident:false,curtain:false,paused:true});
+assert.equal(tx(),stopped);
 const day=atmosphere.snapshot();
 assert.equal(day.phase,'day');
 assert.equal(day.curtainVisible,false);
 assert.ok(day.hemiIntensity>1,'the opening starts bright');
 const dayFog=day.fogDensity;
 
+// A 400 ms render consumes 400 ms of film time. Pausing does not.
+const seal={incident:true,curtain:true,paused:false};
+atmosphere.update(.1,{...seal,timeMs:100});
+atmosphere.update(.1,{...seal,timeMs:500});
+assert.ok(Math.abs(atmosphere.curtainProgress-.5/OPENING_DOME.seconds)<1e-6);
+atmosphere.update(.1,{...seal,timeMs:800,paused:true});
+atmosphere.update(.1,{...seal,timeMs:1800});
+assert.ok(Math.abs(atmosphere.curtainProgress-.6/OPENING_DOME.seconds)<1e-6);
+atmosphere.reset();
+
 // The curtain descends over several render frames, not in one hard cut.
 for(let i=0;i<60;i++)atmosphere.update(1/60,{incident:true,curtain:true,paused:false});
 const mid=atmosphere.snapshot();
+assert.equal(scene.fog,fogAtStart);
+assert.equal(pool().length,2);
+eye.set(O.b4.door,1.6,O.b4.z1+.5);
 assert.equal(mid.phase,'disturbance');
 assert.ok(mid.curtainVisible,'the boundary becomes visible during deployment');
 assert.ok(mid.curtainProgress>.1&&mid.curtainProgress<1,`deployment is animated (${mid.curtainProgress})`);
 for(let i=0;i<360;i++)atmosphere.update(1/60,{incident:true,curtain:true,paused:false});
 const night=atmosphere.snapshot();
+assert.equal(scene.fog,fogAtStart);
+assert.equal(pool().length,2);
+assert.ok(pool().some(o=>o.position.distanceTo(eye)<5),'nearest beacon follows the view');
 assert.equal(night.phase,'night');
+assert.equal(streets.visible,false);
 assert.equal(night.curtainVisible,true);
+assert.ok(warm.emissiveIntensity>1);
+const halos=scene.getObjectByName('Campus lamp halos') as T.InstancedMesh;
+assert.ok(halos.visible&&halos.count===1);
+const transform=new T.Matrix4();halos.getMatrixAt(0,transform);
+assert.equal(transform.elements[12],30);
 assert.ok(night.curtainProgress>=1,'the curtain reaches the ground');
 assert.ok(night.fogDensity>dayFog,'night fog is present');
 assert.ok(night.hemiIntensity<day.hemiIntensity*.4,'ambient light drops sharply');
@@ -90,9 +131,12 @@ assert.equal(atmosphere.snapshot().curtainProgress,frozenRelease,'pausing freeze
 for(let i=0;i<400;i++)atmosphere.update(1/60,{incident:false,curtain:false,paused:false});
 const cleared=atmosphere.snapshot();
 assert.equal(cleared.phase,'day');
+assert.ok(streets.visible);
 assert.equal(cleared.curtainProgress,0);
 assert.equal(cleared.curtainVisible,false);
 assert.equal(cleared.releasing,false);
+assert.equal(warm.emissiveIntensity,0);
+assert.equal(halos.visible,false);
 assert.ok(Math.abs(cleared.hemiIntensity-day.hemiIntensity)<.01,'the purge restores the day light');
 assert.ok(Math.abs(renderer.toneMappingExposure-1)<.01,'the purge restores tone mapping');
 
@@ -138,4 +182,5 @@ assert.ok(Math.abs(renderer.toneMappingExposure-1)<.01,'reset restores tone mapp
  console.log('PASS FU5: the B04 beacon is on the facade above the door, no ground stem, light follows the sealed state');
 }
 assert.doesNotThrow(()=>atmosphere.dispose(),'dispose is safe');
+assert.equal(streets.parent,null);
 console.log('PASS atmosphere: hemispherical dome clears every roof, animated deployment, instant sealed restore, animated purge to daylight, red beacons and pause freeze');

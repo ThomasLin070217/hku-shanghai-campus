@@ -1,3 +1,4 @@
+import {cds1Z} from '../src/model/scaleCalibration';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {createNavigation} from '../src/exploration/navigation';
@@ -68,7 +69,7 @@ test('perception: bearing sign follows yaw convention (left positive)',()=>{
 });
 test('perception: far landmark line of sight blocked by B04',()=>{
  const saved=game.body.position.clone();
- game.body.position.set(58,supportAt(58,-40),-40);game.yaw=Math.PI; // face south through the teaching building
+ game.body.position.set(58,supportAt(58,-48),-48);game.yaw=Math.PI; // face south through the teaching building
  const p=perceive(game);
  const far=p.interactables.find(a=>a.id==='record-hku-square');
  assert.ok(far,'far landmark present');
@@ -79,7 +80,7 @@ test('perception: far landmark line of sight blocked by B04',()=>{
 });
 test('perception: reachable target when standing at the record',()=>{
  const saved=game.body.position.clone();
- game.body.position.set(58,supportAt(58,32.4),32.4);game.yaw=0;
+ game.body.position.set(58,supportAt(58,cds1Z(11.9)),cds1Z(11.9));game.yaw=0;
  const p=perceive(game);
  const rec=p.interactables.find(a=>a.id==='record-cds-entry')!;
  assert.equal(rec.reachable,true);
@@ -106,7 +107,7 @@ test('perception: hotbar equipment + computer/submit only with MacBook',()=>{
 });
 test('perception: nearby obstacles 12 m / max 8 / HUD lines',()=>{
  const saved=game.body.position.clone();
- game.body.position.set(58,supportAt(58,26),26);
+ game.body.position.set(58,supportAt(58,cds1Z(5.5)),cds1Z(5.5));
  const p=perceive(game);
  assert.ok(p.nearby.length>=2&&p.nearby.length<=8,'nearby count '+p.nearby.length);
  assert.ok(p.nearby.every(n=>n.distance<=12&&Number.isFinite(n.bearingDeg)&&Number.isFinite(n.top)));
@@ -137,7 +138,7 @@ function assertWalkableProfile(path:[number,number,number][]){
  }
 }
 test('pathfind: spawn -> B04 entrance',()=>{
- const from=spawn.toArray() as [number,number,number],to=posAt(58,23.5);
+ const from=spawn.toArray() as [number,number,number],to=posAt(58,cds1Z(3.0));
  const r=findPath(world,from,to);
  assert.ok(r.ok&&r.reachable&&!r.partial,'ok/reachable');
  assert.ok(r.visited>0&&r.path.length>=2);
@@ -148,11 +149,11 @@ test('pathfind: spawn -> B04 entrance',()=>{
  return{length:r.length,points:r.path.length,visited:r.visited,path:r.path.map(p=>p.map(floor2))};
 });
 test('pathfind: detour around B04 from north side',()=>{
- const from=posAt(58,-40),to=posAt(58,23.5);
+ const from=posAt(58,-48),to=posAt(58,cds1Z(3.0));
  const r=findPath(world,from,to);
  assert.ok(r.ok&&r.reachable,'full path');
  assert.ok(r.length>70,'must detour, length '+r.length);
- for(const p of r.path)assert.ok(!(p[0]>28.5&&p[0]<87.5&&p[2]>-24&&p[2]<20),'path enters B04 '+JSON.stringify(p));
+ for(const p of r.path)assert.ok(!(p[0]>28.5&&p[0]<87.5&&p[2]>cds1Z(-44.5)&&p[2]<cds1Z(-.5)),'path enters B04 '+JSON.stringify(p));
  assertWalkableProfile(r.path);
  return{length:r.length,points:r.path.length,visited:r.visited};
 });
@@ -166,14 +167,14 @@ test('pathfind: climbs the auditorium stair (0.17 m treads)',()=>{
  return{length:r.length,points:r.path.length,end:end.map(floor2)};
 });
 test('pathfind: out-of-bounds target -> partial, no throw',()=>{
- const r=findPath(world,posAt(58,-40),[58,0,300]);
+ const r=findPath(world,posAt(58,-48),[58,0,300]);
  assert.equal(r.ok,false);assert.equal(r.reachable,false);assert.equal(r.partial,true);
  assert.equal(r.reason,'unreachable');
  assert.ok(r.path.length>1&&r.path.at(-1)![2]<114,'stops at the rim '+JSON.stringify(r.path.at(-1)));
  return{length:r.length,last:r.path.at(-1)!.map(floor2),reason:r.reason};
 });
 test('pathfind: maxNodes -> partial limit',()=>{
- const r=findPath(world,posAt(58,-40),posAt(58,23.5),{maxNodes:8});
+ const r=findPath(world,posAt(58,-48),posAt(58,cds1Z(3.0)),{maxNodes:8});
  assert.equal(r.ok,false);assert.equal(r.partial,true);assert.equal(r.reason,'limit');
  assert.ok(r.visited<=8&&r.visited>=1,'visited '+r.visited);
  return{visited:r.visited,points:r.path.length,reason:r.reason};
@@ -181,12 +182,12 @@ test('pathfind: maxNodes -> partial limit',()=>{
 test('pathfind: degenerate input never throws',()=>{
  const nan=findPath(world,[NaN,0,0],[0,0,0]);
  assert.equal(nan.ok,false);assert.equal(nan.reason,'blocked');
- const same=findPath(world,posAt(58,33.5),posAt(58,33.5));
+ const same=findPath(world,posAt(58,cds1Z(13.0)),posAt(58,cds1Z(13.0)));
  assert.equal(same.ok,true);assert.equal(same.length,0);
  return{nan:nan.reason,sameOk:same.ok};
 });
 test('pathfind: unreachable walled-in goal -> partial or unreachable',()=>{
- const r=findPath(world,posAt(58,33.5),posAt(58,-2)); // inside B04
+ const r=findPath(world,posAt(58,cds1Z(13.0)),posAt(58,-2)); // inside B04
  assert.equal(r.ok,false);
  assert.ok(r.partial||r.reason==='unreachable','partial/unreachable: '+JSON.stringify(r));
  return{r};
@@ -218,7 +219,7 @@ function run(directive:Directive,body:CharacterPhysics,yaw:number,pitch:number,m
 }
 test('directives: walkTo reaches B04 entrance at 120 Hz',()=>{
  game.spawn();game.paused=false;game.armed=true;game.owner='test';
- const body=game.body,goal=posAt(58,23.5);
+ const body=game.body,goal=posAt(58,cds1Z(3.0));
  const {result,seconds}=run({type:'walkTo',position:goal,toleranceM:.35,sprint:false},body,game.yaw,game.pitch);
  assert.equal(result.done,true);assert.equal(result.reached,true);assert.equal(result.reason,'goal_reached');
  const remaining=Math.hypot(body.position.x-goal[0],body.position.z-goal[2]);
@@ -237,7 +238,7 @@ test('directives: lookAt converges within 540 deg/s',()=>{
  return{lookErrorDeg:result.lookErrorDeg,yawDeg:floor2(yaw/Math.PI*180),pitchDeg:floor2(result.pitch/Math.PI*180)};
 });
 test('directives: approach stops at 2.4 m then looks at target',()=>{
- game.spawn();const body=game.body,goal=posAt(58,30.5);
+ game.spawn();const body=game.body,goal=posAt(58,cds1Z(10.0));
  const {result}=run({type:'approach',position:goal,stopDistanceM:2.4},body,game.yaw,game.pitch);
  assert.equal(result.done,true);assert.equal(result.reached,true);
  const remaining=Math.hypot(body.position.x-goal[0],body.position.z-goal[2]);
@@ -246,7 +247,7 @@ test('directives: approach stops at 2.4 m then looks at target',()=>{
  return{remaining:floor2(remaining),lookErrorDeg:result.lookErrorDeg};
 });
 test('directives: followPath visits a polyline',()=>{
- game.spawn();const body=game.body,path:[number,number,number][]=[posAt(58,31),posAt(58,27),posAt(58,23.5)];
+ game.spawn();const body=game.body,path:[number,number,number][]=[posAt(58,cds1Z(10.5)),posAt(58,cds1Z(6.5)),posAt(58,cds1Z(3.0))];
  const {result}=run({type:'followPath',path},body,game.yaw,game.pitch,15);
  assert.equal(result.done,true);assert.equal(result.reached,true);
  const remaining=Math.hypot(body.position.x-path[2][0],body.position.z-path[2][2]);

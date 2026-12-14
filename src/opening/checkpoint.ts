@@ -14,7 +14,7 @@ import{loadWorldThreat,markLionDefeated,markPowerCut,resetWorldThreat,sealWorld,
  * flags, log prefix and stage are always the ones the story machine would have
  * produced. Nothing here invents a flag or writes a hand-made save.
  */
-export const OPENING_CHECKPOINTS=['b5','b6','incident','b4','b4-inside','lawn','sports','ending'] as const;
+export const OPENING_CHECKPOINTS=['b5','b6','incident','b4','b4-inside','lawn','sports','roll_call','ending'] as const;
 export type OpeningCheckpoint=typeof OPENING_CHECKPOINTS[number];
 
 const CHAPTER_1:readonly OpeningEvent[]=['read_invitation','exit_bus','accept_errand','take_laptop','return_b5','read_alert','reach_b4'];
@@ -28,6 +28,7 @@ const CHECKPOINT_EVENTS:Record<OpeningCheckpoint,readonly OpeningEvent[]>={
  'b4-inside':[...CHAPTER_1],
  lawn:[...CHAPTER_1],
  sports:[...CHAPTER_1],
+ roll_call:[...CHAPTER_1],
  ending:[...CHAPTER_1],
 };
 
@@ -56,9 +57,22 @@ const CHECKPOINT_POSE:Record<OpeningCheckpoint,{position:readonly number[];yaw:n
  // At the lawn entry, after the guardian is down.
  sports:{position:LAWN_ENTRY.point,yaw:routeYaw(LAWN_ENTRY.point,SPORTS_APPROACH)},
  // At the sports hall east door, students freed.
+ roll_call:{position:SPORTS_ENTRY.point,yaw:Math.PI/2},
  ending:{position:SPORTS_ENTRY.point,yaw:Math.PI/2},
 };
 
+// Use the same tested starting poses for the pause menu and story recovery.
+// 'sports' starts the walk from the shelter, 'ending' is the hall east door.
+export function campaignRespawn(stage:CampaignStage):OpeningCheckpoint|null{
+ switch(stage){
+  case 'b4_enter':return null;
+  case 'b4_keyboard':case 'b4_flip':case 'b4_breaker':case 'b4_connect':return 'b4-inside';
+  case 'to_lawn':return 'lawn';
+  case 'lawn':case 'to_sports':return 'sports';
+  case 'roll_call':return 'roll_call';
+  case 'sports':case 'ending':case 'done':return 'ending';
+ }
+}
 export const CHECKPOINT_LABELS:Record<OpeningCheckpoint,string>={
  b5:'B5 · High Table dinner',
  b6:'B6 · Fetch the MacBook',
@@ -67,6 +81,7 @@ export const CHECKPOINT_LABELS:Record<OpeningCheckpoint,string>={
  'b4-inside':'B4 · The Keyboard Wall',
  lawn:'Chapter 2 · The Lawn Guardian',
  sports:'Chapter 3 · Sports Hall Rescue',
+ roll_call: 'Chapter 3 · Confirm evacuation',
  ending:'Epilogue · Barrier Down',
 };
 
@@ -80,6 +95,7 @@ const CHECKPOINT_CAMPAIGN:Partial<Record<OpeningCheckpoint,{stage:CampaignStage;
  'b4-inside':{stage:'b4_keyboard',relay:false,corePower:false},
  lawn:{stage:'to_lawn',relay:true,corePower:false},
  sports:{stage:'to_sports',relay:true,corePower:true},
+ roll_call:{stage:'roll_call',relay:true,corePower:true},
  ending:{stage:'ending',relay:true,corePower:true},
 };
 export function checkpointCampaign(id:OpeningCheckpoint){
@@ -117,6 +133,7 @@ export interface CheckpointThreat{
  */
 const CHECKPOINT_THREAT:Partial<Record<OpeningCheckpoint,CheckpointThreat>>={
  sports:{sealed:true,lionDefeated:true,powerCut:true},
+ roll_call:{sealed:true,lionDefeated:true,powerCut:true},
  ending:{sealed:true,lionDefeated:true,powerCut:true},
 };
 export function checkpointThreat(id:OpeningCheckpoint):CheckpointThreat|null{

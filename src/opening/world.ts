@@ -2,7 +2,7 @@ import * as T from 'three';
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js';
 import {campusFont} from '../model/fonts';
 import {glassMaterial} from '../model/glazing';
-import {compact} from '../model/buildCampus';
+import {compact,mergeTaggedChildren} from '../model/buildCampus';
 import {emblemMaterial} from '../model/heraldry';
 import shield from '../model/hall-crest.json';
 import {OPENING as O,DINNER_LAYOUT as D,DINNER_HEAD as H,B6_HALL,B4_LIFT as L6} from './spatialLayout';
@@ -144,13 +144,15 @@ function buildBus(root:T.Group,materials:ReturnType<typeof busMaterials>){
  box(group,'opening-bus-mirror',.10,.24,.18,doorFrom+.18,floor+1.58,z0-.30,materials.trim);
  box(group,'opening-bus-route-board',1.55,.26,.05,b.x+.55,roofBottom-.03,z1+.045,materials.trim);
 
- // Rear/front seating. The doorway aisle (x doorFrom..doorTo, z < 30.8) stays clear.
+ // Rear/front seating. The doorway aisle (x doorFrom..doorTo, north of the seats) stays clear.
  const seats=tag(new T.Group(),'opening-bus-seating','Opening_bus_seating');
  group.add(seats);
- for(const [x,z] of [[62.1,31.55],[63.8,31.55],[65.5,31.55],[66.9,31.55]]){
-  box(seats,'opening-bus-seat-'+x+'-'+z,.62,.10,.54,x,floor+.44,z,materials.seat);
-  box(seats,'opening-bus-seatback-'+x+'-'+z,.62,.50,.09,x,floor+.72,z+.24,materials.seat);
-  box(seats,'opening-bus-seatleg-'+x+'-'+z,.07,.40,.07,x,floor+.20,z-.18,materials.metal);
+ for(const x of [62.1,63.8,65.5,66.9]){
+  // The old seat keys contain the original Z. Keep them stable when the bus moves.
+  const z=O.invitation[2];
+  box(seats,'opening-bus-seat-'+x+'-31.55',.62,.10,.54,x,floor+.44,z,materials.seat);
+  box(seats,'opening-bus-seatback-'+x+'-31.55',.62,.50,.09,x,floor+.72,z+.24,materials.seat);
+  box(seats,'opening-bus-seatleg-'+x+'-31.55',.07,.40,.07,x,floor+.20,z-.18,materials.metal);
  }
  // The physical invitation on the seat beside the player. It is the first
  // diegetic objective, so it gets a paper body, green ribbon and wax seal.
@@ -431,7 +433,12 @@ function buildDinner(root:T.Group){
  drop('opening-b5-dropped-menu',.21,.02,.30,new T.Vector3(57.3,floorTop+.88,-76),new T.Vector3(63.1,floorTop+.01,-59.4),materials.cloth);
  drop('opening-b5-fallen-lamp',.12,.30,.12,new T.Vector3(56,floorTop+1.01,-76),new T.Vector3(61.7,floorTop+.15,-60.9),materials.accent);
 
- return{group,props,tipping,dropped,strips,roomLights,materials};
+ // The beams have local pixel UVs. Bake transforms only after voxelization, and
+ // leave the named pendant centres, furniture, lights and moving props intact.
+ function batchArchitecture(){
+  mergeTaggedChildren(hallFrame,mesh=>/^opening-b5-(vault|rib|pier|chandelier-arm|chandelier-bulb)-/.test(mesh.name));
+ }
+ return{group,props,tipping,dropped,strips,roomLights,materials,batchArchitecture};
 }
 
 /* ------------------------------------------------------------------ */
@@ -616,5 +623,5 @@ export function createOpeningWorld(){
   materials.forEach(m=>m.dispose());
   root.removeFromParent();
  }
- return{root,update,dispose};
+ return{root,update,dispose,batchArchitecture:dinner.batchArchitecture};
 }

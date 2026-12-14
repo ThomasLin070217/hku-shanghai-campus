@@ -1167,12 +1167,10 @@ body:not(.exploring) .opening-danger-vignette {
   color: #3d4f40;
 }
 .opening-invite-note {
-  margin: 18px 0 0;
+  margin: 10px 0 16px;
   text-align: center;
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #8a7b58;
+  font: italic 15px/1.4 Georgia, serif;
+  color: #78422e;
 }
 .opening-invite-seal {
   position: relative;
@@ -2287,7 +2285,21 @@ body.opening-cinema-letter .opening-dialog--invitation {
   max-height: calc(100dvh - 21vh);
 }
 body.opening-cinema-letter .opening-invite-card {
-  max-height: calc(100dvh - 26vh);
+  max-height: calc(79dvh - 76px);
+}
+body.opening-cinema-letter .opening-invite-actions { padding-top: 23px; }
+@media (min-width: 641px) and (max-height: 990px) {
+  .opening-invite-card { padding: 23px 42px 26px; }
+  .opening-invite-crest { width: 43px; margin: 5px auto; }
+  .opening-invite-host { margin-top: 6px; }
+  .opening-invite-name, .opening-invite-rule { margin-top: 4px; }
+  .opening-invite-title { font-size: clamp(34px, 6vh, 46px); }
+  .opening-invite-subtitle { margin: 4px 0 0; }
+  .opening-invite-note { margin: 9px 0 13px; }
+  .opening-invite-facts { margin-bottom: 12px; }
+  .opening-invite-fact { padding: 7px 12px; }
+  .opening-invite-body { font-size: 13px; line-height: 1.45; }
+  .opening-invite-seal { position: absolute; top: 32px; right: 37px; width: 52px; height: 52px; margin: 0; font-size: 12px; }
 }
 
 /* Staff voice: dim the whole turn and lift the line currently being spoken.
@@ -3438,3 +3450,17 @@ body[data-campaign-focus] .opening-heart {
     animation: none;
   }
 }
+/* Keep the 3D route clear. Full key reference is in the pause menu. */
+body.game-shell.opening-mode.exploring .stage-bottom{display:none}
+body.game-shell.opening-mode.exploring :is(.opening-hud,.opening-hearts,.opening-mapcard,.shell-hint){
+ background:#0c1115cf;box-shadow:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none
+}
+body.game-shell.opening-mode.exploring .opening-hud{
+ background:linear-gradient(90deg,#080c10e6,#0b1015bb 76%,transparent);
+ border-left:2px solid #ffc05a;padding:8px 22px 8px 11px
+}
+body.game-shell .opening-hud::after,body.game-shell .opening-hud .opening-eyebrow::before{display:none}
+body.game-shell .opening-hud .opening-eyebrow{color:#ffca79;letter-spacing:.1em}
+body.game-shell .opening-hud .opening-distance{border:0;color:#e5e9e9;margin:4px 0 0;padding:0}
+body.game-shell .opening-mapcard-label{color:#eceae6}
+body.game-shell.opening-mode.exploring .opening-hearts.is-low{border-left:3px solid #fa543e}

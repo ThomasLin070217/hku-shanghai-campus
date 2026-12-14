@@ -321,7 +321,7 @@ export function buildB4Shell(){
   door:std('B4 lift door',0x8f9a9d),doorSill:std('B4 lift door sill',0x6d787b),
   landingFloor:std('B4 5F floor',0xcfc6b4),landingWall:std('B4 5F wall',0xe3ddcf),
   landingCeiling:std('B4 5F ceiling',0xe9e5da),officeDoor:std('B4 5F office door',0x6b4a2f),
-  officePlate:std('B4 5F office plate',0x2a2f31),officeText:std('B4 5F office lettering',0xe7c877,.45,.35),
+  officePlate:std('B4 5F office plate',0x2a2f31),officeText:std('B4 5F office lettering',0xe7c877,0xe7c877,.35,.45),
   /* Task E: the principal's office and the lobby monitor. Emissive, never a light: the shell
      must carry zero lights (`check-campaign-b4` asserts it), so "warm practical lighting" is
      a warm-emitting shade and ceiling panel, not a lit room. */

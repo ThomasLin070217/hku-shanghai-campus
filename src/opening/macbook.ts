@@ -1,4 +1,7 @@
+import {createGuardianConsole} from '../campaign/guardianConsole';
 import type {OpeningUIActions,OpeningView} from './contracts';
+import {CROWD} from '../gameplay/studentCrowd';
+import {chapterHistory} from '../campaign/story';
 import type {LocalAgent} from './agent';
 import {OPENING_UI} from '../../content/opening/en';
 import {createAssistantApp} from './assistantApp';
@@ -7,7 +10,7 @@ import {action,el,glyph,setLabel,type Glyph} from './deviceGlyphs';
 import './deviceDesktop.css';
 
 export type MacApp='desktop'|'finder'|'map'|'agent'|'mission'|'robotics'|'terminal'|'logs'|'invitation'|'about';
-type MacView=Pick<OpeningView,'objective'|'detail'|'story'|'runtime'|'player'|'computerPage'>;
+type MacView=Pick<OpeningView,'objective'|'detail'|'story'|'runtime'|'player'|'computerPage'|'campaignStage'|'evacuated'>;
 export type ComputeAccess='locked'|'exercise'|'connected';
 interface MountedApp {body:HTMLElement;activate:()=>void}
 export interface MacOptions {
@@ -21,6 +24,7 @@ export interface MacOptions {
   devices?:()=>ReadonlyArray<{id:string;name:string;status:string}>;
   files?:MountedApp;
   logs?:MountedApp;
+  guardian?:()=>import('../campaign/guardianLink').GuardianLink|null;
   robotics?:MountedApp;
   mission?:MountedApp&{title:string;location:string;mapLegend:string;terminal:()=>string[]};
   /** Legend for the Maps window when the caller draws the dark opening map (green objective,
@@ -123,14 +127,17 @@ export function createMacBookExperience(options:MacOptions){
   desktopIcon('Campus Map','map',()=>showApp('map'));
   desktopIcon('Mission Logs','logs',()=>showApp('logs'));
 
+  const guardian=options.guardian?createGuardianConsole(options.onClose):null;
+  const appTitle=(app:WindowApp)=>app==='mission'&&guardian?'Guardian Link':names[app];
   const launchers=new Map<WindowApp,HTMLButtonElement>();
   // Callers that mount Vibe Console / Robotics (the L001 lawn Mac) get Dock launchers for them.
-  const mounted:WindowApp[]=[...(options.mission?['mission' as const]:[]),...(options.robotics?['robotics' as const]:[])];
+  const mounted:WindowApp[]=[...(options.mission||guardian?['mission' as const]:[]),...(options.robotics?['robotics' as const]:[])];
   for(const app of [...dockApps,...mounted]){
     const b=action('',()=>showApp(app),'mac-dock-item');
-    b.dataset.app=app;b.dataset.state='closed';b.title=names[app];b.setAttribute('aria-label',names[app]);
+    b.dataset.app=app;b.dataset.state='closed';b.title=appTitle(app);b.setAttribute('aria-label',appTitle(app));
+    if(app==='mission'&&guardian)b.hidden=true;
     const icon=glyph(app as Glyph);icon.classList.add('mac-dock-icon');
-    b.append(icon,el('span','mac-dock-label',names[app]));
+    b.append(icon,el('span','mac-dock-label',appTitle(app)));
     launchers.set(app,b);dock.append(b);
   }
   const separator=el('span','mac-dock-sep');dock.append(separator);
@@ -143,7 +150,7 @@ export function createMacBookExperience(options:MacOptions){
   /* ------------------------------------------------------- window layer. */
   const manager=createWindowManager(layer,app=>{
     root.dataset.app=app;
-    setLabel(appName,app==='desktop'?'Finder':menuNames[app]);
+    setLabel(appName,app==='desktop'?'Finder':app==='mission'?appTitle(app):menuNames[app]);
     for(const [key,b] of launchers){const state=manager.state(key);b.dataset.state=state;b.classList.toggle('is-running',state!=='closed');b.setAttribute('aria-current',String(app===key));}
   });
 
@@ -298,15 +305,32 @@ export function createMacBookExperience(options:MacOptions){
   const logObjective=el('h2');
   const logDetail=el('p');
   const history=el('ol','mac-history');
+  const list=el('section','mac-guest-list');
+  const count=el('p');
+  const guestProgress=el('progress');
+  guestProgress.max=CROWD.count;
+  guestProgress.setAttribute('aria-label','Dinner guests outside the sports hall');
+  list.append(el('h3','','High Table Dinner · Guest list'),count,guestProgress);
   let logSig='';
-  logRoot.append(el('p','mac-eyebrow','ACTIVE MISSION'),logObjective,logDetail,el('h3','mac-document-h3','Activity'),history);
+  logRoot.append(el('p','mac-eyebrow','ACTIVE MISSION'),logObjective,logDetail,list,el('h3','mac-document-h3','Activity'),history);
   function renderLogs(){
     if(options.logs)return;
     if(!view)return;
     setLabel(logObjective,view.objective);
     setLabel(logDetail,view.detail);
-    const sig=view.story.events.join('|');
-    if(sig!==logSig){logSig=sig;history.replaceChildren(...view.story.events.map(e=>el('li','',eventLabels[e]??e)));}
+    list.hidden=!view.story.laptop_acquired;
+    const safe=view.evacuated;
+    setLabel(count,safe===undefined?CROWD.count+' guests · Local copy on this MacBook':
+      safe+' / '+CROWD.count+' outside · '+(safe===CROWD.count?'All guests accounted for':(CROWD.count-safe)+' still inside'));
+    guestProgress.hidden=safe===undefined;
+    if(safe!==undefined&&guestProgress.value!==safe)guestProgress.value=safe;
+    const sig=view.story.events.join('|')+'|'+(view.campaignStage??'');
+    if(sig!==logSig){
+      logSig=sig;
+      const log=view.story.events.map(e=>eventLabels[e]??e);
+      if(view.campaignStage)log.push(...chapterHistory(view.campaignStage));
+      history.replaceChildren(...log.reverse().map(line=>el('li','',line)));
+    }
   }
 
   /* -------------------------------------------------------- Map window. */
@@ -380,7 +404,7 @@ export function createMacBookExperience(options:MacOptions){
   /* ------------------------------------------------------- assistant. */
   const assistant=createAssistantApp({
     agent:options.agent,
-    context:()=>view&&({story:view.story,runtime:view.runtime,player:view.player,computeStatus:access()==='locked'?'unavailable':access()==='exercise'?'exercise':'connected'}),
+    context:()=>view&&({story:view.story,runtime:view.runtime,player:view.player,campaignStage:view.campaignStage,computeStatus:access()==='locked'?'unavailable':access()==='exercise'?'exercise':'connected'}),
     objective:()=>view?.objective??'',detail:()=>view?.detail??'',
     sessionKey:options.sessionKey??(options.mission?'lawn':'opening'),
   });
@@ -394,7 +418,7 @@ export function createMacBookExperience(options:MacOptions){
       case 'logs':return 'Mission Logs';
       case 'invitation':return 'High Table Invitation.pdf';
       case 'about':return 'About This Mac';
-      default:return names[app];
+      default:return appTitle(app);
     }
   }
   function buildBody(app:WindowApp){
@@ -403,7 +427,8 @@ export function createMacBookExperience(options:MacOptions){
       case 'logs':return options.logs?.body??logRoot;
       case 'map':return mapRoot;
       case 'agent':return assistant.root;
-      case 'mission':case 'robotics':return permissionBody(app);
+      case 'mission':return guardian?.body??permissionBody(app);
+      case 'robotics':return permissionBody(app);
       case 'terminal':return terminalRoot;
       case 'invitation':return invitationBody();
       case 'about':return aboutBody();
@@ -414,7 +439,10 @@ export function createMacBookExperience(options:MacOptions){
     if(appleOpen)toggleAppleMenu(false);
     if(app==='desktop'){manager.desktop();return;}
     const target:WindowApp=app==='tasks'||app==='home'?'logs':app;
-    if(target==='mission'&&!options.mission)return;
+    if(target==='mission'&&guardian){
+      const link=options.guardian?.();if(!link)return;
+      guardian.activate(link);
+    }else if(target==='mission'&&!options.mission)return;
     if(target==='robotics'&&!options.robotics)return;
     manager.open(target,windowTitle(target),()=>buildBody(target),()=>{
       if(target==='finder'&&finderHistoryIndex<0){finderGo('recents');}
@@ -522,6 +550,12 @@ export function createMacBookExperience(options:MacOptions){
     requestedPage=null;lastMap='';
     if(finderHistoryIndex<0)finderGo('recents');
     update(next);
+    if(guardian){
+      const active=!!options.guardian?.();
+      launchers.get('mission')!.hidden=!active;
+      if(!active)manager.close('mission');
+      else if(!alertOpen&&next.computerPage==='tasks')showApp('mission');
+    }
     if(!alertOpen&&manager.active==='desktop'&&next.computerPage!=='agent'&&next.computerPage!=='map')showApp(options.startApp??'finder');
   }
   function suspend(){assistant.suspend();if(appleOpen)toggleAppleMenu(false);}

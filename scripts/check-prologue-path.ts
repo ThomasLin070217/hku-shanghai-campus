@@ -30,7 +30,7 @@ function check(name:string,fn:()=>void){
 }
 
 /** The captured spawn camera pose: eye height on the plaza, facing Building 5. */
-const SPAWN={position:[58,1.8,25] as [number,number,number],look:[58,1.8,13] as [number,number,number]};
+const SPAWN={position:[O.handoff[0],1.8,O.handoff[2]] as [number,number,number],look:[O.handoff[0],1.8,O.handoff[2]-12] as [number,number,number]};
 const waypoints:PrologueWaypoint[]=prologuePath(PROLOGUE_LINES,SPAWN);
 const positionCurve=new T.CatmullRomCurve3(
  waypoints.map((waypoint)=>new T.Vector3(...waypoint.position)),false,'centripetal',0.5);

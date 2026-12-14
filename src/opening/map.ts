@@ -1,6 +1,8 @@
+import {DRIVE_RECTS} from '../model/groundLayout';
 import type {CampusGame} from '../exploration/game';
 import {OPENING as O} from './spatialLayout';
 import type {OpeningState} from './contracts';
+import {openingRoutes} from '../campaign/route';
 import type {Objective} from '../campaign/types';
 /** After Chapter 1 the running campaign owns the route and target (`campaign`, from `host.objective()`). */
 export function drawOpeningMap(canvas:HTMLCanvasElement,g:CampusGame,story:OpeningState,large=false,campaign?:Objective|null){
@@ -32,7 +34,9 @@ export function drawCampusMap(canvas:HTMLCanvasElement,g:CampusGame,overlay:Camp
  const k=MAP_THEMES[overlay.theme??'light'];
  c.fillStyle=k.ground;c.fillRect(0,0,w,h);c.strokeStyle=k.road;c.lineWidth=5*s;
  const line=(points:readonly (readonly number[])[])=>{c.beginPath();points.forEach(([x,z],i)=>i?c.lineTo(px(x),pz(z)):c.moveTo(px(x),pz(z)));c.stroke();};
- line([[-94,-94],[94,-94],[94,98],[-94,98],[-94,-94]]);line([[24,98],[24,-94]]);line([[24,-48],[58,-48]]);
+ line([[-94,-94],[94,-94],[94,98],[-94,98],[-94,-94]]);line([[24,98],[24,-94]]);line([[-94,DRIVE_RECTS[2].z],[94,DRIVE_RECTS[2].z]]);
+ const cds=g.buildings.find(b=>b.id==='B04');
+ if(cds){const roadZ=cds.z+cds.depth/2+13;line([[24,roadZ],[94,roadZ]]);}
  for(const b of g.buildings){c.save();c.translate(px(b.x),pz(b.z));c.rotate(-b.rotation*Math.PI/180);c.fillStyle=b.id==='B04'?k.b04:k.building;c.fillRect(-b.width*s/2,-b.depth*s/2,b.width*s,b.depth*s);c.fillStyle=k.label;c.font=`${large?18:11}px ${k.font}`;c.textAlign='center';c.fillText(large?'Building '+Number(b.id.slice(1)):String(Number(b.id.slice(1))),0,4);c.restore();}
  c.strokeStyle=k.route;c.lineWidth=large?4:2.5;c.setLineDash([5,4]);line(overlay.route);c.setLineDash([]);
  c.font=`600 16px ${k.font}`;c.textAlign='left';

@@ -110,7 +110,7 @@ function assertConstants(constants: ReturnType<typeof constantReport>) {
  check(Math.abs(floors.landing - 21.06) < EPS, 'floor:landing', `the 5F landing must be 21.06 m, read ${floors.landing}`);
  check(Math.abs(floors.landing - floors.expectedLanding) < EPS, 'floor:storeys',
   `the landing must be four ${L.floorToFloor} m storeys above the hall: ${floors.expectedLanding}, read ${floors.landing}`);
- check(/v9/.test(constants.revision) && /lift/.test(constants.revision) && /b6/.test(constants.revision), 'revision:bumped',
+ check(/v10-b6-lift-cds-lane/.test(constants.revision) && /lift/.test(constants.revision) && /b6/.test(constants.revision), 'revision:bumped',
   `OPENING_WORLD_REVISION must name the lift and the B6 move, read ${constants.revision}`);
 }
 

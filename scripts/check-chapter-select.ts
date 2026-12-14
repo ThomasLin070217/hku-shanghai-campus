@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {OPENING_CHECKPOINTS,CHECKPOINT_LABELS,applyCheckpointThreat,checkpointCampaign,checkpointForStage,checkpointPose,checkpointState,normaliseChapter1World,openingCheckpoint,type OpeningCheckpoint} from '../src/opening/checkpoint';
+import {campaignRespawn,OPENING_CHECKPOINTS,CHECKPOINT_LABELS,applyCheckpointThreat,checkpointCampaign,checkpointForStage,checkpointPose,checkpointState,normaliseChapter1World,openingCheckpoint,type OpeningCheckpoint} from '../src/opening/checkpoint';
 import {B4_ENTRY} from '../src/campaign/b4Chapter';
 import {LAWN_ENTRY} from '../src/campaign/lawnChapter';
 import {SPORTS_ENTRY} from '../src/campaign/sportsChapter';
@@ -18,6 +18,7 @@ const EXPECTED:Record<OpeningCheckpoint,{stage:OpeningStage;events:number;laptop
  'b4-inside':{stage:'complete',events:7,laptop:true},
  lawn:{stage:'complete',events:7,laptop:true},
  sports:{stage:'complete',events:7,laptop:true},
+ roll_call:{stage:'complete',events:7,laptop:true},
  ending:{stage:'complete',events:7,laptop:true},
 };
 
@@ -56,6 +57,12 @@ group('the b6 errand checkpoint starts on the Building 6 entrance landing',()=>{
  assert.ok(!(x>=O.b6.x0&&x<=O.b6.x1&&z>=O.b6.z0&&z<=O.b6.z1),'b6 must start outside the hall cavity');
 });
 
+group('return to checkpoint keeps the current chapter and reaches the correct safe area',()=>{
+ assert.equal(campaignRespawn('b4_keyboard'),'b4-inside');
+ for(const stage of ['lawn','to_sports'] as const)assert.deepEqual([...checkpointPose(campaignRespawn(stage)!).position],LAWN_ENTRY.point);
+ for(const stage of ['sports','roll_call','ending'] as const)assert.deepEqual([...checkpointPose(campaignRespawn(stage)!).position],SPORTS_ENTRY.point);
+});
+
 group('openingCheckpoint only accepts the menu ids',()=>{
  assert.equal(openingCheckpoint('b5'),'b5');
  assert.equal(openingCheckpoint('b4'),'b4');
@@ -85,6 +92,7 @@ group('campaign checkpoints resume the campaign with the earlier chapter results
   'b4-inside':{stage:'b4_keyboard',relay:false,corePower:false},
   lawn:{stage:'to_lawn',relay:true,corePower:false},
   sports:{stage:'to_sports',relay:true,corePower:true},
+  roll_call:{stage:'roll_call',relay:true,corePower:true},
   ending:{stage:'ending',relay:true,corePower:true},
  };
  for(const id of OPENING_CHECKPOINTS)assert.deepEqual(checkpointCampaign(id),expected[id]??null,id);

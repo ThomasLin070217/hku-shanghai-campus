@@ -1,10 +1,12 @@
 import delivery from '../../assets/audio/story/audio-triggers.json';
+import {roomAt,type Point} from './acoustics';
+import {B4_LAYOUT} from '../opening/b4Layout';
 import type {CampusAudio} from './audio';
 
-type Point={x:number;y:number;z:number};
+
 type Music='safe'|'unease'|'tension'|'chase'|'hope';
 export interface AudioRobot {id:string;state:string;position:Point}
-export interface StoryAudioFrame {stage:string;dark:boolean;chasing:boolean;robots:AudioRobot[];player:Point;dt:number;/** Explicit cue id, e.g. `mus_dinner`. Falls back to the stage mapping. */music?:string}
+export interface StoryAudioFrame {dropout?:boolean;stage:string;dark:boolean;chasing:boolean;robots:AudioRobot[];player:Point;dt:number;/** Explicit cue id, e.g. `mus_dinner`. Falls back to the stage mapping. */music?:string}
 type Loop={source:AudioBufferSourceNode;gain:GainNode;panner?:PannerNode;level:number;retireAt?:number};
 interface Cue {id:string;bus:string;loop:boolean;spatial:boolean;gain:number;duck?:{music:number;ambient:number;durationMs:number;recoverMs:number}}
 const cues=new Map<string,Cue>(delivery.cues.map(c=>[c.id,c]));
@@ -15,12 +17,22 @@ for(const id of ['mus_invitation','mus_dinner_toast','mus_abduction','mus_abduct
  cues.set(id,{id,bus:'music',loop:false,spatial:false,gain:.55});
 }
 
-/** Only the implemented opening loads these. Boss/gym/ending assets remain registered for later scenes. */
+// Physical props use the effects slider even if their original pack labels them UI.
+for(const [id,gain] of Object.entries({
+ macbook_type:.34,power_switch:.47,power_surge:.23,boss_roar:.54,boss_footstep:.34,boss_attack_windup:.31,
+ boss_damage:.36,boss_defeat:.45,cc0_impact_metal_hit:.38,cc0_celebration_applause_loop:.67,
+}))cues.set(id,{id,bus:'sfx',loop:false,spatial:true,gain});
+const [x,y,z]=B4_LAYOUT.lights.rack.p;
+const rack={x,y,z};
+export const LAWN_SOUNDS=['boss_roar','boss_footstep','boss_attack_windup','boss_damage','boss_defeat'];
+export const HALL_SOUNDS=['cc0_celebration_applause_loop','gym_ambience'];
+
 export const OPENING_AUDIO_NAMES=[
  'sfx_anomaly_low','sfx_glitch_burst','sfx_ai_boot','sfx_disturbance_spread','sfx_veil_descend','sfx_veil_seal',
  'amb_dark_hum','robot_servo_loop','robot_patrol_step','robot_scan','robot_lockon','robot_chase_loop','robot_capture',
  'sfx_safe_restore','step_jump','step_land','macbook_open','macbook_close',
  'agent_status','ui_confirm','ui_cancel','ui_error','decrypt_success','cc0_bus_engine_idle','cc0_amb_birds_loop','bus_door',
+ 'macbook_type','power_switch','power_surge','cc0_mechanical_motor_hum','cc0_impact_metal_hit',
  'mus_safe','mus_unease','mus_tension','mus_chase','mus_hope',
  'mus_prologue','mus_invitation','mus_dinner','mus_dinner_toast','mus_office','mus_alert','mus_patrol','mus_sports',
 ];
@@ -69,6 +81,7 @@ export class StoryAudio {
  private duckUntil=0;
  /** When set, this cue owns the music bed instead of the opening's stage mapping. */
  private score:string|null=null;
+ private birdDelay=0;
  private starts:Record<string,number>={};
  private gameplayRequested=false;
  private requestedChapterKey:string|null=null;
@@ -86,7 +99,7 @@ export class StoryAudio {
  cue(id:string,position?:Point,feedback=false){
   const cue=cues.get(id);if(!cue||cue.loop||!this.owner.context||!feedback&&!this.owner.active)return;
   const before=this.owner.counts[id]??0;
-  this.owner.play(id,feedback&&cue.bus==='sfx'?'feedback':cue.bus, cue.spatial?position:undefined,cue.gain*.65);
+  this.owner.play(id,feedback&&cue.bus==='sfx'?'feedback':cue.bus, cue.spatial?position:undefined,cue.gain*.65,id==='macbook_type'||id==='boss_footstep'?.92+Math.random()*.16:1);
   if((this.owner.counts[id]??0)===before)return;
   if('duck' in cue&&cue.duck){
    const c=this.owner.context,t=c.currentTime,d=cue.duck;
@@ -135,7 +148,12 @@ export class StoryAudio {
    loop={source,gain,panner,level:-1};this.loops.set(key,loop);this.starts[key]=(this.starts[key]??0)+1;
   }
   if(loop.level!==level||loop.retireAt!==undefined){const t=c.currentTime,p=loop.gain.gain;p.cancelScheduledValues(t);p.setValueAtTime(p.value,t);p.setTargetAtTime(level,t,Math.max(.01,fade/3));loop.level=level;delete loop.retireAt;}
-  if(loop.panner&&position){loop.panner.positionX.value=position.x;loop.panner.positionY.value=position.y+1;loop.panner.positionZ.value=position.z;}
+  if(loop.panner&&position){
+   const t=c.currentTime;
+   loop.panner.positionX.setTargetAtTime(position.x,t,.035);
+   loop.panner.positionY.setTargetAtTime(position.y,t,.035);
+   loop.panner.positionZ.setTargetAtTime(position.z,t,.035);
+  }
  }
  private retire(key:string,seconds=.4){const l=this.loops.get(key),c=this.owner.context;if(!l||!c||l.retireAt!==undefined)return;const t=c.currentTime;l.gain.gain.cancelScheduledValues(t);l.gain.gain.setValueAtTime(l.gain.gain.value,t);l.gain.gain.setTargetAtTime(0,t,seconds/4);l.retireAt=t+seconds;}
  update(frame:StoryAudioFrame){
@@ -161,18 +179,37 @@ export class StoryAudio {
   const fade=music==='mus_chase'?delivery.crossfadeMs.toChase/1000:previous==='mus_chase'?delivery.crossfadeMs.fromChase/1000:delivery.crossfadeMs.normal/1000;
   if(changed)for(const key of this.loops.keys())if(key.startsWith('music:')&&key!=='music:'+music)this.retire(key,fade);
   this.loop('music:'+music,music,'music',.5,fade);
-  const ambient=frame.dark?'amb_dark_hum':frame.stage==='bus'?'cc0_bus_engine_idle':'cc0_amb_birds_loop';
-  const ambientKeys=new Set(['ambient:'+ambient]);
-  if(!frame.dark)ambientKeys.add('ambient:campus-breeze');
-  for(const key of this.loops.keys())if(key.startsWith('ambient:')&&!ambientKeys.has(key))this.retire(key,.8);
-  this.loop('ambient:'+ambient,ambient,'ambient',frame.dark?.3:.4,.8);
-  if(ambientKeys.has('ambient:campus-breeze'))this.loop('ambient:campus-breeze','campus-breeze','ambient',.32,.8);
+  const bed=frame.dropout?.025:1;
+  const room=roomAt(frame.player),outdoors=room==='outside';
+  const bus=frame.stage==='bus';
+  const wantedBeds=new Set<string>();
+  const ambience=(id:string,gain:number)=>{
+   const key='ambient:'+id;
+   wantedBeds.add(key);
+   this.loop(key,id,'ambient',gain*bed,frame.dropout?.15:.85);
+  };
+  if(bus)ambience('cc0_bus_engine_idle',.29);
+  else{
+   ambience('campus-breeze',outdoors?(frame.dark?.51:.79):.085);
+   if(frame.dark)ambience('amb_dark_hum',outdoors?.069:.031);
+   if(room==='gym')ambience('gym_ambience',.05);
+   // The recording is only three seconds long. Leave space between calls.
+   if(outdoors&&!frame.dark&&!frame.dropout){
+    this.birdDelay-=dt;
+    if(this.birdDelay<=0&&this.owner.buffers.has('cc0_amb_birds_loop')){
+     this.owner.play('cc0_amb_birds_loop','ambient',undefined,.14+Math.random()*.065,.9+Math.random()*.18);
+     this.birdDelay=7+Math.random()*12;
+    }
+   }
+  }
+  for(const key of this.loops.keys())if(key.startsWith('ambient:')&&!wantedBeds.has(key))this.retire(key,.55);
   const near=frame.robots.map(robot=>({robot,distance:Math.hypot(robot.position.x-frame.player.x,robot.position.z-frame.player.z)})).filter(r=>r.distance<24).sort((a,b)=>a.distance-b.distance).slice(0,2);
   const wanted=new Set<string>();
   for(const {robot,distance} of near){
    const key='robot:'+robot.id;wanted.add(key);
    const chasing=robot.state==='chase'||robot.state==='caught',id=chasing?'robot_chase_loop':'robot_servo_loop',loopKey=key+':'+id;wanted.add(loopKey);
-   this.loop(loopKey,id,'sfx',chasing?.24:.12,.25,robot.position);
+   const acrossWall=roomAt(robot.position)!==room;
+   this.loop(loopKey,id,'sfx',(chasing?.18:.092)*(acrossWall?.23:1),.25,{...robot.position,y:robot.position.y+1});
    const old=this.robotStates.get(robot.id);
    if(old!==robot.state){
     if(chasing&&old!=='chase'&&old!=='caught')this.cue('robot_lockon',robot.position);
@@ -189,6 +226,6 @@ export class StoryAudio {
   for(const [key,l]of this.loops)if(l.retireAt!==undefined&&l.retireAt<=this.owner.context.currentTime)this.drop(key);
  }
  pause(){if(this.paused&&!this.loops.size)return;this.paused=true;for(const key of [...this.loops.keys()])this.drop(key);for(const node of Object.values(this.ducks)){node.gain.cancelScheduledValues(this.owner.context!.currentTime);node.gain.value=1;}this.duckUntil=0;}
- reset(){this.pause();this.timeline=null;this.music=null;this.epoch=null;this.robotStates.clear();this.robotMotion.clear();}
+ reset(){this.pause();this.timeline=null;this.birdDelay=0;this.music=null;this.epoch=null;this.robotStates.clear();this.robotMotion.clear();}
  dispose(){this.reset();for(const node of Object.values(this.ducks))node.disconnect();this.ducks={};}
 }

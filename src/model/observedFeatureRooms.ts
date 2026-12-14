@@ -327,9 +327,9 @@ function buildKeyboardRoom() {
 
   const navy = material('Ivory-series pale blue-grey modifier keycaps', 0xb8c4cc);
   const amber = material('Ivory-series warm gold keycaps', 0xd2ab73);
-  const silver = material('Ivory-series silver keycaps', 0xc3ccd0);
-  const ivory = material('Ivory pale blue-grey round keycaps', 0xb8c4cc);
-  const blue = new T.MeshStandardMaterial({name: 'CDS-1 blue Enter keycap', color: 0x9cafc2, emissive: 0x000000, emissiveIntensity: 0, roughness: .48});
+  const silver = material('Ivory-series silver keycaps', 0x8b9bae);
+  const ivory = material('Ivory round keycaps', 0xe9dfc8);
+  const blue = new T.MeshStandardMaterial({name: 'CDS-1 blue Enter keycap', color: 0x2f6fbf, roughness: .55});
   const ink = material('Sign keyboard ink', 0x222631);
   const paleInk = material('Sign secondary keyboard ink', 0x33414c);
   const panel = new T.MeshStandardMaterial({name: 'Ivory backlit cream keyboard backing', color: 0xeee1c5, emissive: 0xffe8bd, emissiveIntensity: .18, roughness: .62});

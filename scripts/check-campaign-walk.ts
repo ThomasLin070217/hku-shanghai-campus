@@ -1,3 +1,4 @@
+import {cds1Z} from '../src/model/scaleCalibration';
 /**
  * Task 6: the whole run on foot, headless, in one world.
  *
@@ -30,6 +31,8 @@ const {createCampaignHost}=await import('../src/campaign/host');
 const {CAMPAIGN_CHAPTERS}=await import('../src/campaign/chapters');
 const {B4_STATIONS}=await import('../src/opening/b4Layout');
 const {NOV13}=await import('../src/model/nov13Parameters');
+const {sealWorld,loadWorldThreat}=await import('../src/gameplay/worldThreat');
+const {chapterHistory}=await import('../src/campaign/story');
 const {NODES}=await import('../src/lionBoss/combat');
 type ChapterContext=import('../src/campaign/types').ChapterContext;
 type Explorer=import('../src/campaign/types').Explorer;
@@ -38,7 +41,7 @@ type CampaignStage=import('../src/campaign/state').CampaignStage;
 let failures=0;
 async function group(name:string,fn:()=>void|Promise<void>){
  try{await fn();console.log('PASS',name);}
- catch(error){failures++;console.log('FAIL',name,'\n     ',error instanceof Error?error.message.split('\n')[0]:String(error));}
+ catch(error){failures++;console.log('FAIL',name,'\n     ',error instanceof Error?error.stack?.slice(0,500):String(error));}
 }
 
 const dt=1/120,device='campaign-walk-mac';
@@ -88,9 +91,9 @@ await leg('Building 6 lift -> Building 5',()=>walk([...O.routeErrand].reverse())
 await leg('Building 5 -> Building 4 handoff',()=>{const n=walk(O.routeB4);assert.ok(game.body.position.distanceTo(new T.Vector3(...O.handoff))<2.2,'ends inside the handoff radius');return n;});
 
 /* ---------------- The campaign takes over at the handoff (relay offline) ---------------- */
-host=makeHost();host.start(device,'b4_enter');host.update(dt);
+sealWorld();host=makeHost();host.start(device,'b4_enter');host.update(dt);
 await leg('handoff -> B04 door (enter_b4)',()=>{const c=CAMPAIGN_CHAPTERS.b4();const n=walk(c.approach);expectStage('b4_keyboard');return n;});
-await leg('B04 entry -> Keyboard Wall',()=>{const n=walk([[53.6,19.6],[53.6,12.2],[B4_STATIONS.keyboard.stand[0],B4_STATIONS.keyboard.stand[2]]]);
+await leg('B04 entry -> Keyboard Wall',()=>{const n=walk([[53.6,O.b4.z1-0.9],[53.6,O.b4.z1-8.3],[B4_STATIONS.keyboard.stand[0],B4_STATIONS.keyboard.stand[2]]]);
  assert.equal(b4().state().near,'keyboard','the Keyboard Wall is in reach');b4().type('I LOVE CDS');b4().enter();expectStage('b4_flip');return n;});
 await leg('Keyboard Wall -> service wall lifts (automatic)',()=>{
  // b4_flip is a short automatic beat: no station, no input, bounded wait for b4_breaker.
@@ -101,7 +104,7 @@ await leg('Keyboard Wall -> service wall lifts (automatic)',()=>{
   if(stage()==='b4_flip')assert.equal(b4().state().near,null,'no station is in reach while the wall lifts');}
  assert.equal(stage(),'b4_breaker','the service wall lifts by itself in under 2 s');
  return n;});
-await leg('service wall -> breaker (F)',()=>{const n=walk([[53.6,12.2],[53.6,9.0],[B4_STATIONS.breaker.stand[0],B4_STATIONS.breaker.stand[2]]]);
+await leg('service wall -> breaker (F)',()=>{const n=walk([[53.6,O.b4.z1-8.3],[53.6,O.b4.z1-11.5],[B4_STATIONS.breaker.stand[0],B4_STATIONS.breaker.stand[2]]]);
  assert.equal(host!.interact(),true,'F at the breaker is the campaign\'s');expectStage('b4_connect');return n;});
 await leg('breaker -> supercomputer port (F)',()=>{const n=walk([[B4_STATIONS.port.stand[0],B4_STATIONS.port.stand[2]]]);
  assert.equal(host!.interact(),true,'F at the port is the campaign\'s');expectStage('to_lawn');return n;});
@@ -118,11 +121,11 @@ await leg('supercomputer port -> outside the B04 door',()=>{
  host!.update=(d:number)=>{before(d);watch();};
  // Back out the way the player came: through the west aisle, along the strip inside the
  // doors, then out. The lounge fills the room's centre, so there is no straight line out.
- try{n=walk([[53.6,9.0],[53.6,19.6],[58,19.9],[58,25]]);}finally{host!.update=before;}
+ try{n=walk([[53.6,O.b4.z1-11.5],[53.6,O.b4.z1-0.9],[58,O.b4.z1-0.6],[58,O.handoff[2]]]);}finally{host!.update=before;}
  assert.ok(!inside(),'the player is outside B04');return n;});
 await group('B4 room lights go out once the player has left B04',()=>{
  assert.ok(litOnWayOut,'the room was lit on every frame of the walk out');
- idle(4);assert.equal(roomLights(),null,'B4_room_lights is removed once the player is outside');
+ idle(4);assert.equal(!!roomLights(),false,'B4_room_lights is removed once the player is outside');
 });
 
 /* ---------------- F arbitration: one press, one owner, always feedback ---------------- */
@@ -148,6 +151,11 @@ await group('Q while typing in a HUD text field does not interrupt the charge',(
  Object.assign(globalThis,{HTMLElement:FakeElement});
  try{
   const lawn=host!.debug.lawn as unknown as {state():{phase:string}};
+  host!.update(dt);
+  assert.equal(host!.interact(),true,'F skips the briefing');
+  const consoleLink=host!.guardian()!;
+  for(const i of [0,0,0,1,5,5,5])consoleLink.turn(i);
+  assert.ok(consoleLink.send());
   // Step out of the shelter to the ring's edge (as the lawn check's watcher) and wait for the wind-up.
   const node=NODES[0];let frames=0;
   for(let tries=0;tries<4&&lawn.state().phase!=='chargeWarn';tries++){walk([[node.x,node.z+2.2]]);
@@ -156,11 +164,22 @@ await group('Q while typing in a HUD text field does not interrupt the charge',(
   const q=(target:unknown)=>{const e=Object.assign(new Event('keydown',{cancelable:true}),{code:'KeyQ'});Object.defineProperty(e,'target',{value:target});win.dispatchEvent(e);return e.defaultPrevented;};
   assert.equal(q(new FakeElement(true)),false,'Q typed into a text field is left to the field');
   assert.equal(lawn.state().phase,'chargeWarn','the charge is not interrupted by typing');
-  assert.equal(q(new FakeElement(false)),true,'Q on the game interrupts');
+  assert.equal(q(new FakeElement(false)),true,'Q on the game redirects');
+  idle(Math.ceil(1.5/dt));
+  assert.equal(consoleLink.count,1);
+  for(const i of [2,3,4,5,5,6,6])consoleLink.turn(i);
+  assert.ok(consoleLink.send());
+  for(let i=0;i<30/dt&&lawn.state().phase!=='chargeWarn';i++)idle(1);
+  assert.equal(lawn.state().phase,'chargeWarn');
+  assert.equal(q(new FakeElement(false)),true);
+  idle(Math.ceil(1.5/dt));assert.equal(consoleLink.count,2);
+  walk([[node.x,node.z]]);
+  assert.equal(host!.interact(),true);
+  idle(Math.ceil((node.hold+.1)/dt));
  }finally{if(hadHTMLElement)Object.assign(globalThis,{HTMLElement:prior});else delete (globalThis as {HTMLElement?:unknown}).HTMLElement;}
 });
 
-await group('lawn guardian shut down',()=>{(host!.debug.lawn as unknown as {complete():string}).complete();expectStage('to_sports');});
+await group('two redirected runs and a walk into the ring release the east lock',()=>expectStage('to_sports'));
 await leg('lawn shelter -> sports hall east door (reach_sports)',()=>{const n=walk(CAMPAIGN_CHAPTERS.sports().approach);expectStage('sports');return n;});
 
 /* ---------------- Reload past the lawn: the world keeps the shut-down rigged lion ---------------- */
@@ -171,6 +190,31 @@ await group('a reload past the lawn shows the shut-down rigged lion, not the sta
  const lawn=host.debug.lawn as unknown as {rig():{meshes:T.Object3D[]}|null;state():{phase:string}};
  assert.ok(lawn.rig(),'the rigged L001 is built');assert.equal(lawn.state().phase,'complete','L001 is shut down');
  assert.ok(asset.root.getObjectByName(NOV13.lion.id),'L001 anchor is still on the campus');
+});
+
+await group('east door -> headcount -> saved confirmation -> barrier down',()=>{
+ const door=host!.debug.sports as unknown as {open():{open:boolean}};
+ assert.ok(door.open().open);
+ host!.update(dt);
+ assert.match(host!.objective()!.text,/Evacuating/);
+ assert.equal(host!.objective()!.evacuated,0);
+ for(let n=0;stage()==='sports'&&n<60*32;n++)host!.update(1/60);
+ expectStage('roll_call');
+ assert.equal(loadWorldThreat().phase,'sealed');
+ assert.equal(host!.emit('ending_finished'),false);
+ host!.dispose();host=makeHost();host.update(dt);
+ expectStage('roll_call');
+ assert.equal(host.objective()!.evacuated,100,'the MacBook headcount survives reloading at roll call');
+ assert.ok(host.interact());
+ expectStage('ending');
+ assert.equal(host.interact(),false);
+ for(let n=0;n<60*30;n++)host.update(1/60);
+ expectStage('done');
+ assert.equal(loadWorldThreat().phase,'purged');
+ assert.equal(host.state()?.deviceId,device);
+ assert.deepEqual(cards.map(c=>c.split(' · ')[0]),['CHAPTER 1','CHAPTER 2','CHAPTER 3','EPILOGUE']);
+ assert.equal(chapterHistory('to_lawn').some(line=>line.includes('accounted for')),false);
+ assert.match(chapterHistory('done').at(-1)!,/reopened/);
 });
 
 console.log('\nWalk legs (simulated seconds on foot):');

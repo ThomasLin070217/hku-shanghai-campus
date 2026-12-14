@@ -2,7 +2,7 @@ import type {CampusGame} from '../exploration/game';
 import {findPath,type PathOptions,type PathResult} from '../exploration/pathfind';
 import type {GameEvent} from './protocol';
 /** Real transport; actions are consumed only by the game's fixed-step loop. */
-export function connectAgent(getGame:()=>CampusGame,screenshot:()=>string,status:(s:string)=>void,sceneRequest?:(method:string,args:Record<string,unknown>)=>unknown){
+export function connectAgent(getGame:()=>CampusGame,screenshot:()=>string,status:(s:string)=>void,sceneRequest?:(method:string,args:Record<string,unknown>)=>unknown,renderStats?:()=>unknown){
  let socket:WebSocket|null=null,lastHeartbeat=0,disposed=false,retry:ReturnType<typeof setTimeout>|undefined,queue:GameEvent[]=[],backoff=2000;
  // The browser owns the simulation; state changes are pushed instead of replayed from the screen.
  const pump=(events:GameEvent[])=>{if(queue.length>256)queue=queue.slice(-256);queue.push(...events);};
@@ -27,7 +27,7 @@ export function connectAgent(getGame:()=>CampusGame,screenshot:()=>string,status
    if(msg.type!=='rpc')return;const g=getGame(),args=msg.args;let result:unknown;
    try{
     if(!Number.isFinite(msg.expiresAt)||Date.now()>msg.expiresAt)result={ok:false,error:'request_expired'};
-    else if(msg.method==='observe')result={ok:true,state:g.observe(Date.now(),typeof args?.afterSeq==='number'?args.afterSeq:undefined)};
+    else if(msg.method==='observe')result={ok:true,state:{...g.observe(Date.now(),typeof args?.afterSeq==='number'?args.afterSeq:undefined),render:renderStats?.()}};
     else if(msg.method==='acquireControl')result=typeof args.agentId==='string'&&/^[a-zA-Z0-9_.:-]{1,80}$/.test(args.agentId)?g.acquireControl(args.agentId):{ok:false,error:'invalid_agent_id'};
     else if(msg.method==='act')result=g.act(args);
     else if(msg.method==='stop')result=g.stop(args.controlEpoch);

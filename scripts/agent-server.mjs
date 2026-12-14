@@ -1,3 +1,4 @@
+import {briefing} from './playtest.mjs';
 import {capabilities,protocolVersion} from './agent-tools.mjs';
 import http from 'node:http';
 import {WebSocketServer,WebSocket} from 'ws';
@@ -27,6 +28,10 @@ const server=http.createServer(async(req,res)=>{
  if(req.headers.origin&&!allowed.has(req.headers.origin))return send(res,403,{ok:false,error:'origin_rejected'});
  const host=req.headers.host?.split(':')[0];if(!['127.0.0.1','localhost'].includes(host))return send(res,403,{ok:false,error:'host_rejected'});
  let url;try{url=new URL(req.url,'http://localhost');}catch{return send(res,400,{ok:false,error:'invalid_url'});}const path=url.pathname;
+ if(req.method==='GET'&&path==='/playtest'){
+  const result=await rpc('observe',{});
+  return send(res,200,briefing(port,protocolVersion,result,events.slice(-8)));
+ }
  if(req.method==='GET'&&path==='/health')return send(res,200,{ok:true,ready:ready(),protocolVersion,listen:'127.0.0.1',events:{buffered:events.length,lastSeq:eventSeq,sseClients:subscribers.size}});
  if(req.method==='GET'&&path==='/capabilities')return send(res,200,capabilities(ready()));
  // Snapshot endpoint: always a valid snapshot, empty while no game is connected. never 503.

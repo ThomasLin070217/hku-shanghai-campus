@@ -10,8 +10,20 @@ export function createGlassEnvironment(renderer:T.WebGLRenderer,scene:T.Scene){
   scene.traverse(o=>{if(!(o instanceof T.Mesh))return;const ms=Array.isArray(o.material)?o.material:[o.material];if(ms.some(m=>m.userData.surfaceRole==='glass')){hidden.push({object:o,visible:o.visible});o.visible=false;}});
   root.traverse(o=>{if(o instanceof T.Mesh)for(const m of Array.isArray(o.material)?o.material:[o.material])if(m instanceof T.MeshStandardMaterial&&m.userData.surfaceRole==='glass')materials.add(m);});
   const cube=new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType}),camera=new T.CubeCamera(.2,500,cube);camera.position.set(0,8,0);
-  try{camera.update(renderer,scene);const next=pmrem.fromCubemap(cube.texture);for(const m of materials){m.envMap=next.texture;m.needsUpdate=true;}target?.dispose();target=next;lastRoot=root;lastNight=night;}
-  finally{hidden.forEach(({object,visible})=>object.visible=visible);cube.dispose();}
+  // Six views of one instant share the same light-space depth map. Refresh it
+  // on the first face and restore normal shadow updates even if a face fails.
+  const shadows=renderer.shadowMap,auto=shadows.autoUpdate,dirty=shadows.needsUpdate;
+  try{
+   shadows.autoUpdate=false;
+   shadows.needsUpdate=auto||dirty;
+   camera.update(renderer,scene);
+   const next=pmrem.fromCubemap(cube.texture);
+   for(const m of materials){m.envMap=next.texture;m.needsUpdate=true;}
+   target?.dispose();target=next;lastRoot=root;lastNight=night;
+  }finally{
+   shadows.autoUpdate=auto;shadows.needsUpdate=dirty;
+   hidden.forEach(({object,visible})=>object.visible=visible);cube.dispose();
+  }
  }
  return {refresh,invalidate(){lastRoot=undefined;lastNight=undefined;},dispose(){target?.dispose();target=undefined;lastRoot=undefined;lastNight=undefined;pmrem.dispose();}};
 }

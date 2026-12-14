@@ -1,3 +1,7 @@
+import {lawnGeometry} from './lawn';
+import {groundMaterial} from './groundFinishes';
+import {sportsDetail} from './photoDetails';
+import {finishAuditorium} from './auditorium';
 import {addHallSign} from './hallSign';
 import {cutOpeningBuildings} from '../opening/geometry';
 import {createOpeningWorld} from '../opening/world';
@@ -5,7 +9,7 @@ import {tagChildren} from '../scene/authoring';
 import {LAWN_SIGN,lawnLetterGeometry,OCULUS,oculusDeckGeometry,addVideoFollowup} from './videoFollowup';
 import {campusFont as font} from './fonts';
 import {sceneRegistry} from '../scene/registry';
-import {driveSections,centralWalkLayout,subtractRects,plantingBedLayout,OPENING_STAIR_PASSAGE as SP,stairPassageSlabBottom} from './groundLayout';
+import {DRIVE_RECTS,COURTS,GOAL,goalLine,STAIR_EDGE,STAIR_BACK,STAIR_FRONT,stairHeight,seatCentre,driveSections,centralWalkLayout,subtractRects,plantingBedLayout,OPENING_STAIR_PASSAGE as SP,stairPassageSlabBottom} from './groundLayout';
 import {decorateCampusLobby} from './observedInteriors';
 import {addNov14Details} from './nov14Details';
 import {addObservedCourtyard} from './courtyard';
@@ -69,6 +73,7 @@ function frameTower(s:BuildingSpec,m:M){const root=new T.Group();const mass=grou
 function amenities(s:BuildingSpec,m:M){const root=new T.Group();const mass=group(root,'01_MainBody',s.source,'confirmed-form_estimated');const gl=group(root,'02_Glass',s.source,'confirmed-grid_estimated-count');const fins=group(root,'03_Fins_and_Floating_Frame',s.source,'confirmed-form');const rt=group(root,'07_Roof',s.source,'inferred-green-roof');const W=s.width,D=s.depth,H=s.height;
  box(mass,'Low_rise_core',W-2*GD.facade,H-.9,D-2*GD.facade,0,(H-.9)/2,0,m.back);
  const fw=W*.72,fh=H*.40,fy=H*.53;
+ const dark=material('Recessed hall fascia',0x22324b);
  for(const side of [-1,1]){
   glazedFace(gl,W,H,0,0,side*D/2,s.bays,s.floors,m,false,side<0?{x:0,y:fy,w:fw,h:fh}:undefined);
   for(let i=0;i<=s.bays;i++)for(const tier of [0,1]){
@@ -87,21 +92,22 @@ function amenities(s:BuildingSpec,m:M){const root=new T.Group();const mass=group
  // North-facing broad floating rectangular window visible from sports area.
  featureWindow(gl,'Floating_glazed_bay',fw,fh,0,fy,-D/2-.5,m);
  for(let i=1;i<18;i++)box(fins,'Floating_window_mullion',.09,fh,.16,-fw/2+i*fw/18,fy,-D/2-.62,m.frame);for(let j=1;j<3;j++)box(fins,'Floating_window_transom',fw,.09,.16,0,fy-fh/2+j*fh/3,-D/2-.62,m.frame);
- for(const k of [-1,1]){box(fins,'Floating_frame',fw+1.2,.9,2.5,0,fy+k*fh/2,-D/2-1.2,m.silver);box(fins,'Floating_frame',.9,fh,2.5,k*fw/2,fy,-D/2-1.2,m.silver);}
+ for(const k of [-1,1]){box(fins,'Floating_frame',fw+1.2,.9,2.5,0,fy+k*fh/2,-D/2-1.2,dark);box(fins,'Floating_frame',.9,fh,2.5,k*fw/2,fy,-D/2-1.2,dark);}
  roof(rt,W,D,H,m);box(rt,'Roof_garden',W*.72,.12,D*.55,0,H-.45,0,m.grass);return root;
 }
 function auditorium(s:BuildingSpec,m:M){const root=new T.Group();const mass=group(root,'01_MainBody',s.source,'confirmed-rectangular-hall');const glass=group(root,'02_Glass',s.source,'confirmed-front');const framing=group(root,'03_Columns',s.source,'confirmed-wide-frame');const ent=group(root,'05_Entrance',s.source,'confirmed-form_estimated-dimensions');const rt=group(root,'07_Roof',s.source,'provisional');const W=s.width,D=s.depth,H=s.height;
  box(mass,'Opaque_hall_base_recess',W*.83-2*GD.facade,8,D*.88-2*GD.facade,0,4,0,m.back);box(mass,'Opaque_elevated_hall_core',W-2*GD.facade,H-8.9,D-10,0,8+(H-8.9)/2,-3,m.back);
+ let east!:T.Group,west!:T.Group;
  const baseGlazing={...m,clear:m.dark};
  for(const side of [-1,1]){glazedFace(glass,W*.83,8,0,0,side*D*.44,12,2,baseGlazing,false,undefined,true);glazedFace(glass,D*.88,8,side*W*.415,0,0,12,2,baseGlazing,true,undefined,true);}
 
  for(const side of [-1,1]){if(side<0)glazedFace(glass,W-2.4,H-10,0,9,side*(D/2+.1),14,3,m,false,undefined,true);else{const eastGlass=glazedFace(glass,W*.47,H-10,W*.24,9,D/2+.1,7,5,m,false,undefined,true);eastGlass.traverse(o=>{if(o instanceof T.Mesh&&(o.material as T.Material).userData?.surfaceRole==='glass')o.material=m.glass;});const signBay=glazedFace(glass,W*.46,H-10,-W*.25,9,D/2-3.8,7,3,m,false,undefined,true);
- signBay.traverse(node=>{
-  if(node instanceof T.Mesh&&node.name==='Recess_back')node.material.color.setHex(0x283a40);
- });box(ent,'Recessed_exterior_terrace',W*.48,.25,4,-W*.25,8.8,D/2-1.8,m.silver);pane(ent,'Terrace_glass_guard',W*.46,1.05,-W*.25,9.5,D/2+.12,m.guard);box(ent,'Terrace_guard_handrail',W*.46,.06,.06,-W*.25,10.05,D/2+.13,m.frame);for(let i=0;i<=7;i++)box(ent,'Terrace_guard_post',.06,1.1,.06,-W*.48+i*W*.46/7,9.5,D/2+.13,m.frame);}for(const a of [-1,1]){box(framing,'Wide_frame',1.3,H-8,1.5,a*(W/2-.5),8+(H-8)/2,side*(D/2+.4),m.silver);box(framing,'Wide_frame',W,1.3,1.5,0,a===1?H-.6:8.6,side*(D/2+.4),m.silver);}}
+ east=eastGlass;west=signBay;
+ box(ent,'Recessed_exterior_terrace',W*.48,.25,4,-W*.25,8.8,D/2-1.8,m.silver);pane(ent,'Terrace_glass_guard',W*.46,1.05,-W*.25,9.5,D/2+.12,m.guard);box(ent,'Terrace_guard_handrail',W*.46,.06,.06,-W*.25,10.05,D/2+.13,m.frame);for(let i=0;i<=7;i++)box(ent,'Terrace_guard_post',.06,1.1,.06,-W*.48+i*W*.46/7,9.5,D/2+.13,m.frame);}for(const a of [-1,1]){box(framing,'Wide_frame',1.3,H-8,1.5,a*(W/2-.5),8+(H-8)/2,side*(D/2+.4),m.silver);box(framing,'Wide_frame',W,1.3,1.5,0,a===1?H-.6:8.6,side*(D/2+.4),m.silver);}}
  for(const x of [-W*.4,W*.4])box(framing,'Pilotis',1.1,8,1.1,x,4,D*.4,m.silver);
  // C08: the lower right service doors are opaque; the recessed upper entrance is glazed.
  box(ent,'Opaque_hall_service_doors',8,3,.18,W*.20,6.5,D/2+.3,m.silver);for(const x of [-4,0,4])box(ent,'Service_door_frame',.10,3,.22,W*.20+x,6.5,D/2+.4,m.frame);pane(ent,'Closed_upper_hall_glass_doors',6,3,-W*.25,10.5,D/2-3.6,m.clear);for(const x of [-3,0,3])box(ent,'Upper_hall_door_frame',.10,3,.18,-W*.25+x,10.5,D/2-3.5,m.frame);box(ent,'Hall_door_canopy',11,.22,2.4,0,8.1,D/2+1.3,m.silver);
+ finishAuditorium(framing,east,west,s);
  addHallSign(framing,W,D,m.white);
  box(rt,'Flat_hall_roof',W,.25,D,0,H-.4,0,m.roof);for(const k of [-1,1])box(rt,'Hall_roof_edge',W,.6,.3,0,H-.1,k*D/2,m.silver);box(rt,'Service_volume_PROVISIONAL',6,1.3,8,7,H+.4,-7,m.equipment);return root;
 }
@@ -117,14 +123,27 @@ function landscape(root:T.Group,circulation:T.Group,s:SiteParameters,m:M,opening
  const ground=group(root,'Ground','M01,P01','estimated-boundary');const paths=group(root,'Roads_and_Paving','A03,A04,M01','inferred-layout');const green=group(root,'Landscape','C02,R05','simplified-current-state');
  // True hole in paving: coordinate transform maps Shape XY to world XZ.
  const sh=new T.Shape();const z0=s.centerZ-s.depth/2,z1=s.centerZ+s.depth/2;sh.moveTo(-s.width/2,-z0);sh.lineTo(s.width/2,-z0);sh.lineTo(s.width/2,-z1);sh.lineTo(-s.width/2,-z1);sh.closePath();const hole=new T.Path();hole.absellipse(s.plazaX,-s.plazaZ,s.plazaRadiusX,s.plazaRadiusZ,0,Math.PI*2,true,0);sh.holes.push(hole);
- const geo=new T.ExtrudeGeometry(sh,{depth:.6,bevelEnabled:false,curveSegments:48});geo.rotateX(-Math.PI/2);geo.translate(0,-.6,0);mesh(ground,'Perforated_site_paving',geo,m.concrete);
- for(const road of driveSections()){const section=group(paths,road.id,'M01,A03,A04','inferred-layout');section.userData.sceneId=road.id;section.userData.label=road.name;for(const r of road.parts)box(section,'Joined_drive',r.width,.05,r.depth,r.x,.025,r.z,m.road);}
- for(let z=-88;z<94;z+=10)for(const x of [-94,94])if(z+1.75< -47.5||z-1.75> -40.5)box(paths,'Lane_dash',.12,.012,3.5,x,.056,z,m.yellow);
+ const geo=new T.ExtrudeGeometry(sh,{depth:.6,bevelEnabled:false,curveSegments:48});geo.rotateX(-Math.PI/2);geo.translate(0,-.6,0);mesh(ground,'Perforated_site_paving',geo,groundMaterial(m.concrete,'plaza'));
+ const asphalt=groundMaterial(m.road,'asphalt');
+ for(const road of driveSections()){const section=group(paths,road.id,'M01,A03,A04','inferred-layout');section.userData.sceneId=road.id;section.userData.label=road.name;for(const r of road.parts)box(section,'Joined_drive',r.width,.05,r.depth,r.x,.025,r.z,asphalt);
+  if(road.id==='R004'){
+   // U04: flat stone threshold inside the asphalt loop, under existing lane marks.
+   const {x,z,depth}=DRIVE_RECTS[3];
+   const paving=groundMaterial(m.concrete,'south',24-x,depth/2-z);
+   paving.polygonOffset=true;paving.polygonOffsetFactor=-1;paving.polygonOffsetUnits=-1;
+   const skin=mesh(section,'South_gate_stone_courses',new T.PlaneGeometry(48,depth).rotateX(-Math.PI/2),paving);
+   skin.position.set(x,.0505,z);skin.castShadow=false;
+   skin.userData.source='U04 IMG_4339 00:09; band dimensions and positions estimated';
+  }
+ }
+ for(let z=-88;z<94;z+=10)for(const x of [-94,94])if(Math.abs(z-DRIVE_RECTS[2].z)>5.25)box(paths,'Lane_dash',.12,.012,3.5,x,.056,z,m.yellow);
  for(let x=-85;x<90;x+=10)box(paths,'Lane_dash',3.5,.012,.12,x,.056,98,m.yellow);
  // Lawn now occupies south central forecourt; no obsolete planned fountain is invented.
- box(green,'South_lawn',28,.16,84,0,.05,52,m.grass);
+ const lawn=groundMaterial(material('South lawn turf',0x528125,1,0),'turf');lawn.userData.keepColor=true;
+ mesh(green,'South_lawn',lawnGeometry(false),lawn);
+ mesh(green,'South_lawn_kerb',lawnGeometry(true),material('Ivory granite kerb',0xc6c4b9,1,0));
  const letters=mesh(green,'HKU',lawnLetterGeometry(),m.white);letters.position.set(LAWN_SIGN.x,LAWN_SIGN.bottom,LAWN_SIGN.z);letters.userData={source:LAWN_SIGN.source,sourceFile:'src/model/videoFollowup.ts'};
- for(const [i,r] of centralWalkLayout(s).entries()){const section=group(paths,`R00${i+7}`,'M01,A03','inferred-layout');section.userData.sceneId=section.name;section.userData.label=i?'South lawn east walk':'South lawn west walk';box(section,'Central_walk',r.width,.07,r.depth,r.x,.035,r.z,m.concrete);}
+ for(const [i,r] of centralWalkLayout(s).entries()){const section=group(paths,`R00${i+7}`,'M01,A03','inferred-layout');section.userData.sceneId=section.name;section.userData.label=i?'South lawn east walk':'South lawn west walk';box(section,'Central_walk',r.width,.07,r.depth,r.x,.035,r.z,groundMaterial(m.concrete,'walk',r.width/2-r.x,r.depth/2-r.z));}
  for(const bed of plantingBedLayout())box(green,'Planting_bed',bed.width,.14,bed.depth,bed.x,.1,bed.z,m.grass);
  function tree(x:number,z:number,h=s.treeHeight){box(green,'Block_tree_trunk',.44,h*.70,.44,x,h*.35,z,m.bark);for(const [dx,dy,dz,w,ht] of [[0,.77,0,.65,.35],[-.18,.66,.10,.42,.28],[.19,.69,-.09,.38,.28],[0,1.00,0,.42,.22]])box(green,'Block_leaf_cluster',h*w,h*ht,h*w,x+dx*h,h*dy,z+dz*h,m.leaf);}
  for(let z=-94;z<=94;z+=13)for(const x of [-101,101])tree(x,z);
@@ -137,24 +156,26 @@ function landscape(root:T.Group,circulation:T.Group,s:SiteParameters,m:M,opening
  addObservedCourtyard(plaza,s);
  addCurvedEastWalk(circulation,s);
  const steps=group(circulation,'Auditorium_Grand_Stair','R06','confirmed-feature_estimated-dimensions');
+ const stairStone=material('Grand stair sawn granite',0xb9bfc4,.94,0);
+ const seatStone=material('Grand stair pale granite',0xd1d2cd,.9,0);
  // Keep the original tread keys and upper silhouette. Only their underfill is cut.
  const stairBox=(name:string,w:number,top:number,depth:number,x:number,z:number,key:string)=>{
   const bottom=opening?stairPassageSlabBottom(z,depth,top):0;
-  box(steps,name,w,top-bottom,depth,x,(top+bottom)/2,z,m.concrete);
+  box(steps,name,w,top-bottom,depth,x,(top+bottom)/2,z,name==='Broad_seating_step'?seatStone:stairStone);
   if(bottom>0){
    const lo=z-depth/2,hi=z+depth/2;
    for(const [j,[a,b]]of [[lo,Math.min(hi,SP.z-SP.depth/2)],[Math.max(lo,SP.z+SP.depth/2),hi]].entries())if(b>a)box(steps,key+'-cap-'+j,w,bottom,b-a,x,bottom/2,(a+b)/2,m.concrete);
   }
  };
  for(let i=0;i<L.stairCount;i++){
-  const y=(L.stairCount-i)*L.stairRise;
+  const y=stairHeight(i);
   stairBox('Walking_stair_tread',L.stairWalkWidth,y,L.stairRun,0,L.stairStartZ+i*L.stairRun,'Opening_stair_'+i);
-  if(i%3===0)for(const k of [-1,1])stairBox('Broad_seating_step',7.5,y,2.4,k*11.25,-50.2+i*.8,'Opening_seating_'+i+'_'+k);
+  if(i%3===0)for(const k of [-1,1])stairBox('Broad_seating_step',(L.stairWidth-L.stairWalkWidth)/2,y,L.stairRun*3,k*(L.stairWidth+L.stairWalkWidth)/4,seatCentre(i),'Opening_seating_'+i+'_'+k);
  }
  addStairHandrails(steps);
  if(opening){const floor=box(steps,'Opening_stair_passage_floor',SP.width,.08,SP.depth,0,-.04,SP.z,m.concrete);floor.userData.source=SP.source;}
  box(steps,'Upper_exterior_landing',30,5.1,1.3,0,2.55,-52.05,m.concrete);
- for(const x of [-15.4,15.4,0])beam(steps,new T.Vector3(x,6.2,-51),new T.Vector3(x,1.15,-27),.07,m.frame);
+ for(const x of [-STAIR_EDGE,STAIR_EDGE,0])beam(steps,new T.Vector3(x,stairHeight(0)+1.14,STAIR_BACK),new T.Vector3(x,1.14,STAIR_FRONT),.08,m.frame);
 }
 export interface SiteAsset {openingWorld?:ReturnType<typeof createOpeningWorld>;root:T.Group;buildings:T.Group;environment:T.Group;circulation:T.Group;sports:T.Group;byId:Map<string,T.Group>;parameters:BuildingSpec[];site:SiteParameters;}
 export function buildSite(specs:BuildingSpec[]=BUILDINGS.map(b=>({...b})),site:SiteParameters={...SITE},opening=false):SiteAsset{
@@ -184,17 +205,22 @@ export function buildSite(specs:BuildingSpec[]=BUILDINGS.map(b=>({...b})),site:S
 
  buildEntranceExterior(environment,specs.find(b=>b.id==='B04')!,m);
  const edge=group(environment,'Exploration_boundary','prototype','provisional-limit_not-campus-fence-survey');for(const k of [-1,1]){box(edge,'Boundary_kerb',.3,.3,site.depth,k*(site.width/2-.5),.15,site.centerZ,m.silver);box(edge,'Boundary_kerb',site.width,.3,.3,0,.15,site.centerZ+k*(site.depth/2-.5),m.silver);}for(let x=-site.width/2+2;x<site.width/2;x+=8)for(const k of [-1,1])box(edge,'Boundary_post',.14,1.1,.14,x,.55,site.centerZ+k*(site.depth/2-.5),m.frame);
- addLandscapeDetails(environment,specs,site);buildSports(sports,site,m);addVideoDetails(environment,circulation,sports,byId,specs);addNov13Details(environment,circulation,site);addNov14Details(environment,circulation,specs,site);addVideoFollowup(environment,site);if(opening)cutOpeningBuildings(root);compact(root);let openingWorld:ReturnType<typeof createOpeningWorld>|undefined;if(opening){openingWorld=createOpeningWorld();openingWorld.root.userData.dynamicGameplay=true;root.add(openingWorld.root);const tag=(o:T.Object3D)=>{if(o instanceof T.Group)tagChildren(o);for(const child of o.children)tag(child);};tag(openingWorld.root);}voxelizeMaterials(root);sceneRegistry(root);return{openingWorld,root,buildings,environment,circulation,sports,byId,parameters:specs.map(b=>({...b})),site:{...site}};
+ addLandscapeDetails(environment,specs,site);buildSports(sports,site,m);addVideoDetails(environment,circulation,sports,byId,specs,site.sportsZ);addNov13Details(environment,circulation,site);addNov14Details(environment,circulation,specs,site);addVideoFollowup(environment,site);if(opening)cutOpeningBuildings(root);compact(root);let openingWorld:ReturnType<typeof createOpeningWorld>|undefined;if(opening){openingWorld=createOpeningWorld();openingWorld.root.userData.dynamicGameplay=true;root.add(openingWorld.root);const tag=(o:T.Object3D)=>{if(o instanceof T.Group)tagChildren(o);for(const child of o.children)tag(child);};tag(openingWorld.root);}
+ voxelizeMaterials(root);
+ openingWorld?.batchArchitecture();
+ sceneRegistry(root);return{openingWorld,root,buildings,environment,circulation,sports,byId,parameters:specs.map(b=>({...b})),site:{...site}};
 }
 function buildSports(g:T.Group,s:SiteParameters,m:M){const z=s.sportsZ;g.userData={...g.userData,warning:'Court sequence, dimensions and hall location provisional; current facilities C03, planning R02'};
+ m.court.userData.keepColor=true;m.court.color.setHex(0x245937);
  box(g,'Sports_strip',s.sportsWidth,.12,s.sportsDepth,0,.08,z,m.blue);
  // Two green playing areas support the actual fenced football/tennis photos; no 400m claim.
- for(const [x,w]of [[-5,44],[53,51]]){box(g,'Playing_surface',w,.04,25,x,.17,z,x<0?m.blue:m.court);for(const side of [-1,1]){box(g,'Court_sideline',w-2,.025,.10,x,.21,z+side*11.5,m.white);box(g,'Court_baseline',.10,.025,23,x+side*(w/2-1),.21,z,m.white);}box(g,'Centre_line',.10,.025,23,x,.21,z,m.white);
+ for(const {x,width:w} of COURTS){box(g,'Playing_surface',w,.04,25,x,.17,z,x<0?m.blue:m.court);for(const side of [-1,1]){box(g,'Court_sideline',w-2,.025,.10,x,.21,z+side*11.5,m.white);box(g,'Court_baseline',.10,.025,23,x+side*(w/2-1),.21,z,m.white);}box(g,'Centre_line',.10,.025,23,x,.21,z,m.white);
  if(x<0){for(const xx of [x-10.5,x+10.5]){box(g,'Tennis_net',19,1,.07,xx,.75,z,m.mesh);for(const dz of [-6,6])box(g,'Service_line',19,.025,.10,xx,.22,z+dz,m.white);}}
- if(x>0)for(const side of [-1,1]){const gx=x+side*(w/2-1);for(const dz of [-2.5,2.5])box(g,'Goal_post',.10,2.2,.10,gx,1.3,z+dz,m.white);box(g,'Goal_crossbar',.12,.12,5,gx,2.4,z,m.white);}
+ if(x>0)for(const side of [-1,1]){const gx=goalLine(side);for(const dz of [-GOAL.half,GOAL.half])box(g,'Goal_post',.10,GOAL.height,.10,gx,.2+GOAL.height/2,z+dz,m.white);box(g,'Goal_crossbar',.12,.12,GOAL.half*2,gx,.2+GOAL.height,z,m.white);}
  for(let xx=x-w/2;xx<=x+w/2;xx+=5)for(const side of [-1,1])box(g,'Fence_post',.10,4,.10,xx,2,z+side*13,m.mesh);
  for(const yy of [1,2,3,4])for(const side of [-1,1])box(g,'Fence_wire',w,.025,.025,x,yy,z+side*13,m.mesh);
  }
+ sportsDetail(g,z);
  const hall=group(g,'Sports_Hall','C03 sports-1; R02 planning','confirmed-enclosure-type_provisional-exterior');hall.position.set(-68,0,z);
  box(hall,'Hall_base',39,.18,26,0,.19,0,m.concrete);
  // Indoor basketball hall (client clarification 2026-11-21): plinth + glazing band + solid head
@@ -277,7 +303,7 @@ function addArrivalSetts(parent:T.Group,width:number,depth:number,centerZ:number
    const start=-width/2+(column+(row%2)*.5)*.95;
    const left=Math.max(-width/2+.009,start+.009),right=Math.min(width/2-.009,start+.941);
    if(right<=left)continue;
-   const color=row===3||row===9?dark:palettes[(column+row*7+4)%4];
+   const color=row===3||row===9?dark:palettes[((column+1)*31+row*13+Math.floor((column+4)*row/3))%4];
    positions.push(left,.046,front,left,.046,back,right,.046,front,right,.046,front,left,.046,back,right,.046,back);
    for(let i=0;i<6;i++)colors.push(color.r,color.g,color.b);
   }
@@ -286,7 +312,7 @@ function addArrivalSetts(parent:T.Group,width:number,depth:number,centerZ:number
  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
  geometry.computeVertexNormals();
- const surface=new T.MeshStandardMaterial({name:'Arrival grey stone setts',vertexColors:true,roughness:.94});
+ const surface=groundMaterial(new T.MeshStandardMaterial({name:'Arrival grey stone setts',vertexColors:true}),'granite');
  surface.userData.keepColor=true;
  const setts=new T.Mesh(geometry,surface);
  setts.name='Arrival_staggered_stone_setts';
@@ -297,10 +323,15 @@ function addArrivalSetts(parent:T.Group,width:number,depth:number,centerZ:number
 
 function buildEntranceExterior(parent:T.Group,b:BuildingSpec,m:M){
  const g=group(parent,'CDS1_Entrance_Forecourt','R01 official CDS-1 entrance','observed-components_estimated-layout');g.position.set(b.x,0,b.z);g.rotation.y=b.rotation*Math.PI/180;const f=b.depth/2;
- box(g,'Entrance_paving',b.width,.08,9.6,0,.04,f+4.9,m.concrete);
+ box(g,'Entrance_paving',b.width,.08,9.6,0,.04,f+4.9,groundMaterial(m.concrete,'entrance',b.width/2,-f-.3));
  const lane=group(g,'R009','R01','observed-components_estimated-layout');lane.userData.sceneId='R009';lane.userData.label='CDS-1 front arrival lane';box(lane,'Front_arrival_lane',b.width+4,.04,6.5,0,.025,f+13,m.road);
  addArrivalSetts(lane,b.width+4,6.5,f+13);
  for(const dz of [10.3,15.8])box(g,'Yellow_kerb_line',b.width+4,.012,.10,0,.052,f+dz,m.yellow);
+ // R01: diagonal keep-clear paint between the two existing yellow stripes.
+ for(const sign of [-1,1]){
+  const stripe=box(g,'Arrival_keep_clear',Math.hypot(11,4.9),.004,.16,0,.050,f+13.05,m.yellow);
+  stripe.rotation.y=sign*Math.atan2(4.9,11);stripe.castShadow=false;
+ }
  for(let x=-b.width/2;x<b.width/2;x+=1.2)box(g,'Long_paving_joint',.018,.01,9.4,x,.085,f+4.9,m.roof);
  const longitudinal=[];for(let x=-b.width/2;x<b.width/2;x+=1.2)longitudinal.push({x,z:f+4.9,width:.018,depth:9.4});
  for(let z=f+.3;z<f+9.7;z+=.65)for(const r of subtractRects({x:0,z,width:b.width,depth:.018},longitudinal))box(g,'Paving_joint',r.width,.01,r.depth,r.x,.085,r.z,m.roof);

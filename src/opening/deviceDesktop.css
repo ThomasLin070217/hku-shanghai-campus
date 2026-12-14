@@ -513,6 +513,9 @@
 .mac-document h3 { margin: 18px 0 7px; color: #e5e5e8; font-size: 12.5px; }
 .mac-document p { margin: 6px 0; color: #b9bbc0; font-size: 12.5px; line-height: 1.6; }
 .mac-muted { color: #8f9197 !important; }
+.mac-guest-list { margin-top: 16px; padding: 10px 14px; border-left: 2px solid #74e6b4; background: #74e6b40d; }
+.mac-guest-list h3, .mac-guest-list p { margin: 0; }
+.mac-guest-list progress { accent-color: #74e6b4; width: 100%; height: 8px; }
 .mac-history { margin: 0; padding: 0; list-style: none; display: grid; gap: 1px; }
 .mac-history li { padding: 7px 9px; border-left: 1px solid rgba(255, 255, 255, .13); color: #c2c4c9; font-size: 12px; }
 .mac-history li:nth-child(odd) { background: rgba(255, 255, 255, .025); }

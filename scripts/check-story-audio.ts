@@ -1,7 +1,22 @@
+import {B4_OFFICE} from '../src/opening/b4Office';
+import {B4_LOUNGE} from '../src/opening/b4Layout';
 import assert from 'node:assert/strict';
+import {OPENING_FOLEY} from '../src/opening/audioAssets';
 import {CampusAudio} from '../src/gameplay/audio';
 import {DEFAULT_SETTINGS,readSettings} from '../src/gameplay/save';
 import {type StoryAudioFrame} from '../src/gameplay/storyAudio';
+
+import {roomAt,floorAt} from '../src/gameplay/acoustics';
+
+for(const [x,y,z,room,surface] of [
+ [62,.02,-60,'dinner','wood'],[B4_OFFICE.laptop.x,B4_OFFICE.floorTop,B4_OFFICE.laptop.z,'office','carpet'],
+ [58,.26,B4_LOUNGE.plinth.z0+.4,'relay','wood'],[65,.02,14.2,'outside','paving'],[53,.19,-117,'outside','grass'],
+ [24,0,27,'outside','paving'],
+] as const){
+ const point={x,y,z};
+ assert.equal(roomAt(point),room);
+ assert.equal(floorAt(point,'paving',room),surface);
+}
 
 // Routing/lifecycle checks; real decoding and rendered signal are verified in the browser report.
 const listeners=new Map<string,()=>void>();

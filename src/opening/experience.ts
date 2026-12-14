@@ -1,13 +1,15 @@
 import * as T from 'three';
+import {setText} from '../ui/dom';
 import type {createExplorer} from '../exploration/controller';
 import {createStaffVoice,STAFF_INTRO_TIMING} from './voice';
+import {LAWN_SOUNDS,HALL_SOUNDS} from '../gameplay/storyAudio';
 import {CampusAudio} from '../gameplay/audio';
 import {DEFAULT_SETTINGS,type Settings} from '../gameplay/save';
 import type {Outcome} from '../gameplay/survey';
 import type {OpeningModal,OpeningSave,OpeningState,OpeningEvent,OpeningView,OpeningCinema} from './contracts';
 import {createOpeningState,reduceOpening} from './state';
 import {OPENING_SAVE_KEY,captureOpeningSave,parseOpeningSave} from './persistence';
-import {applyCheckpointThreat,checkpointState,checkpointPose,checkpointCampaign,normaliseChapter1World,openingCheckpoint,routeYaw,CHECKPOINT_LABELS,type OpeningCheckpoint} from './checkpoint';
+import {campaignRespawn,applyCheckpointThreat,checkpointState,checkpointPose,checkpointCampaign,normaliseChapter1World,openingCheckpoint,routeYaw,CHECKPOINT_LABELS,type OpeningCheckpoint} from './checkpoint';
 import {LAWN_APPROACH} from '../campaign/lawnChapter';
 import {createOpeningRuntime,damageOpeningHearts,healOpeningHearts,syncRuntimeWithStory,OPENING_RESPAWN_GRACE_SECONDS,OPENING_MAX_HEARTS,type OpeningRuntime} from './runtime';
 import {loadWorldThreat,sealWorld,resetWorldThreat,tryPurgeWorld,markLionDefeated,markPowerCut,markLocalModelCleared,cloneWorldThreat,type WorldThreat} from '../gameplay/worldThreat';
@@ -25,6 +27,8 @@ import {createB6FlipWall} from './b6FlipWall';
 import {createOpeningUI} from './ui';
 import {drawOpeningMap} from './map';
 import type {CampaignHost} from '../campaign/host';
+import {openingRoutes,projectGuide} from '../campaign/route';
+import {BEATS} from '../campaign/story';
 import {fleetStandsDown} from '../campaign/state';
 import {relayRestored} from './backupRelay';
 import {createHeartsChannel} from './heartsChannel';
@@ -66,6 +70,7 @@ export function createOpeningExperience(
  let worldThreat:WorldThreat=loadWorldThreat();
  const refreshThreat=createThreatRefresh(1);
  let saveMessage='Progress saves on this device.',saveTick=0,announcePending=false,protectedSave=false,ownsSave=false,storageOkay=true,lastSave=0,stamp='',disposed=false,failed=false,scanClock=0,wasPaused=true;
+ let warmedStage:string|undefined;
  let incidentClock=0,disturbancePlayed=false,incidentQueued=false,heartbeatClock=0,chaseCueClock=0,respawnGrace=0,compatBeforePanel=false;
  /** True when Settings was opened from the pause card: closing it must return to the card (S-03). */
  let settingsFromPause=false;
@@ -91,10 +96,10 @@ export function createOpeningExperience(
   const next=(seed:number)=>{let s=seed>>>0;return()=>{s=(s+0x6d2b79f5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};};
   const random=next(20301123),out:{x:number;z:number;yaw:number;scale:number}[]=[];
   for(let guard=0;out.length<crowdCount&&guard<40000;guard++){
-   const x=40+random()*38,z=21.7+random()*18;
+   const x=40+random()*38,z=O.b4.z1+1.2+random()*18;
    // Keep the spawn clear and keep every student off the parked shuttle.
-   if(Math.hypot(x-58,z-25)<2.6)continue;
-   if(x>59.2&&x<69.6&&z>28.3&&z<33.5)continue;
+   if(Math.hypot(x-O.handoff[0],z-O.handoff[2])<2.6)continue;
+   if(x>59.2&&x<69.6&&Math.abs(z-O.bus.z)<2.6)continue;
    if(out.some(p=>Math.hypot(p.x-x,p.z-z)<1.15))continue;
    out.push({x,z,yaw:0,scale:.93+random()*.13});
   }
@@ -104,7 +109,7 @@ export function createOpeningExperience(
  /** Walk route around the west side of Building 4 to the B5 doorway, then into
   * the lobby. It follows the same walkable gap as `OPENING.routeB5` (x 24), never
   * a building. */
- const crowdPath:{x:number;z:number}[]=[{x:O.crowdStart[0],z:O.crowdStart[2]},{x:40,z:33.5},{x:24,z:33.5},{x:24,z:18},{x:24,z:-8},{x:24,z:-30},{x:24,z:-46},{x:40,z:-48},{x:53,z:-51},{x:58,z:-54.5},{x:58,z:-58},{x:58,z:-62}];
+ const crowdPath:{x:number;z:number}[]=[{x:O.crowdStart[0],z:O.crowdStart[2]},{x:40,z:O.crowdStart[2]},{x:24,z:O.crowdStart[2]},{x:24,z:1},{x:24,z:-8},{x:24,z:-30},{x:24,z:-46},{x:40,z:-48},{x:53,z:-51},{x:58,z:-54.5},{x:58,z:-58},{x:58,z:-62}];
  /* The crowd reads the ground through its own tick-free world, never `explorer.world`: that
   * one is the lift's and the office's clock, and it treats every query as the player's position
   * (`crowdWorld` in `crowdArrivals.ts`). */
@@ -196,6 +201,7 @@ export function createOpeningExperience(
  // Task E's beats play through the game's own mixer; the office module never owns an AudioContext.
  setOfficeCue((name,position)=>audio.story?.cue(name,position?new T.Vector3(position[0],position[1],position[2]):undefined));
  const notifyBase=notify;notify=(message)=>{audio.story?.ui('notify');notifyBase(message);};
+ let checkpointInURL=false;
  const writerToken=crypto.randomUUID(),writerKey=OPENING_SAVE_KEY+'.writer',events=new AbortController();
  let robotState='patrol',robotWarning=0;
  const atmo=()=>getAtmosphere?.();
@@ -261,18 +267,25 @@ export function createOpeningExperience(
   // doors is the way in and the way out (owner ruling 2026-11-27).
   else if(story.stage==='to_b6')pose(O.checkpoints.b6,0);
   else if(story.stage==='return_b5')pose(O.checkpoints.b6,0);
-  else if(story.stage==='complete')pose(O.handoff,0);
+  else if(story.stage==='complete'){
+   const stage=campaign()?.stage();
+   const id=stage&&campaignRespawn(stage);
+   if(id)placeAtCheckpoint(id);else pose(O.handoff,0);
+  }
   else pose(O.checkpoints.b5safe,0);
  }
  /** The phone's single Yes: accept the Student Ambassador role, start the walk and
   * hand control back in the same click, so pointer lock keeps its user gesture. */
+ function invitationReady(){
+  return walked>=1.6&&story.stage==='crowd'&&!story.invitation_read&&!modal&&!document.body.classList.contains('prologue-active');
+ }
  function answerPhone(){
   if(story.invitation_read){close();return;}
   transition('read_invitation');
   transition('exit_bus');
   showSubtitle('Welcome, Ambassador.',3.2);
   notify('Welcome, Ambassador.');
-  close();
+  if(modal==='invitation')close();
  }
  function validPose(s:OpeningSave){const [x,y,z]=s.position,w=explorer.world,h=w.support(x,z,y+.24);return s.worldRevision===OPENING_WORLD_REVISION&&h!==null&&Math.abs(h-y)<.3&&!w.blocked(x,z,h+.003)&&[[.18,0],[-.18,0],[0,.18],[0,-.18]].every(([dx,dz])=>{const n=w.support(x+dx,z+dz,h);return n!==null&&Math.abs(n-h)<.3;});}
  /** A save written before the errand moved to Building 6 can put the player inside
@@ -306,10 +319,16 @@ export function createOpeningExperience(
   else if(worldThreat.phase==='purged'){audio.openingAmbience('day');}
  }
  /** Writes the opening save. Only announced saves (`announceSave`: checkpoints, chapter boundaries, the Save button) raise the toast (Ruling 33). */
- function persist(force=false,announce=false):boolean{if(disposed||protectedSave||!ownsSave||!force&&performance.now()-lastSave<5000)return false;try{if(localStorage.getItem(writerKey)!==writerToken){ownsSave=false;return false;}const safe=story.stage==='incident'||story.stage==='to_b4'?([...O.encounterSafe] as [number,number,number]):undefined;localStorage.setItem(OPENING_SAVE_KEY,JSON.stringify(captureOpeningSave(g,story,settings,safe,runtime)));lastSave=performance.now();storageOkay=true;saveMessage='Saved on this device.';if(announce)saveTick++;return true;}catch{storageOkay=false;saveMessage='Storage unavailable. Progress remains in this session.';return false;}}
+ function persist(force=false,announce=false):boolean{if(disposed||protectedSave||!ownsSave||!force&&performance.now()-lastSave<5000)return false;try{if(localStorage.getItem(writerKey)!==writerToken){ownsSave=false;return false;}const safe=story.stage==='incident'||story.stage==='to_b4'?([...O.encounterSafe] as [number,number,number]):undefined;localStorage.setItem(OPENING_SAVE_KEY,JSON.stringify(captureOpeningSave(g,story,settings,safe,runtime)));lastSave=performance.now();storageOkay=true;saveMessage='Saved on this device.';
+  // A chapter link is a one-time start. Refresh must continue the saved run.
+  if(checkpointInURL){
+   const url=new URL(location.href);url.searchParams.delete('checkpoint');
+   history.replaceState(history.state,'',url);checkpointInURL=false;
+  }
+  if(announce)saveTick++;return true;}catch{storageOkay=false;saveMessage='Storage unavailable. Progress remains in this session.';return false;}}
  /** An announced save. Before this window owns the save (no trusted input yet) it is written and announced at the first input. */
  function announceSave(){if(!persist(true,true))announcePending=true;}
- function claimSave(){if(protectedSave)return;try{if(localStorage.getItem(writerKey)!==writerToken){const latestRaw=localStorage.getItem(OPENING_SAVE_KEY);if(latestRaw){let saved:OpeningSave|null=null;try{saved=parseOpeningSave(JSON.parse(latestRaw));}catch{}if(!saved){protectedSave=true;saveMessage='Unrecognized save protected. Start a new opening to back it up.';return;}if(lastSave>0||saved.savedAt>loadedAt){restore(saved);saveMessage='Latest checkpoint continued from another window.';}}localStorage.setItem(writerKey,writerToken);}ownsSave=true;}catch{ownsSave=true;storageOkay=false;}if(announcePending&&ownsSave){announcePending=false;persist(true,true);}}
+ function claimSave(){if(protectedSave)return;try{if(localStorage.getItem(writerKey)!==writerToken){const latestRaw=localStorage.getItem(OPENING_SAVE_KEY);if(latestRaw){let saved:OpeningSave|null=null;try{saved=parseOpeningSave(JSON.parse(latestRaw));}catch{}if(!saved){protectedSave=true;saveMessage='Unrecognized save protected. Restart the story to back it up.';return;}if(lastSave>0||saved.savedAt>loadedAt){restore(saved);saveMessage='Latest checkpoint continued from another window.';}}localStorage.setItem(writerKey,writerToken);}ownsSave=true;}catch{ownsSave=true;storageOkay=false;}if(announcePending&&ownsSave){announcePending=false;persist(true,true);}}
  /** The one hearts store: campaign chapters damage and heal this runtime, so the vitals HUD and the save follow. */
  const hearts=createHeartsChannel(()=>runtime,next=>{runtime=next;persist(true);});
  /** The campaign host while it owns the run (story complete and a campaign started). */
@@ -387,8 +406,39 @@ export function createOpeningExperience(
   if(distance>.02&&facing.dot(offset.clone().normalize())<.80)return null;
   const ray=new T.Raycaster(origin,offset.normalize(),.03,Math.max(.03,distance-.15));if(ray.intersectObjects(explorer.world.meshes,false).length)return null;return item;
  }
+ function readAlert(showPanel:boolean){
+  transition('read_alert');runtime={...runtime,agent_chat_unlocked:true};worldThreat=loadWorldThreat();if(worldThreat.phase==='clear'){worldThreat=sealWorld();runtime={...runtime,curtain_deployed:true};atmo()?.startIncident();audio.openingAmbience('dark');}if(showPanel){modal='computer';computerPage='agent';}audio.openingCue('unlock');persist(true);
+ }
+ function playtest(){
+  const host=campaign(),goal=host?.objective(),stage=host?.stage()??story.stage;
+  const laptop=B4_OFFICE.laptop;
+  const point=story.stage==='crowd'?O.staff:story.stage==='to_b6'?[laptop.x,laptop.y,laptop.z]:
+   story.stage==='return_b5'?O.returnPoint:story.stage==='to_b5'?O.staff:O.handoff;
+  const interactions:string[]=[];
+  const nearby=target();
+  if(invitationReady())interactions.push('read_invitation');
+  if(nearby&&nearby.id!=='opening-staff-repeat')interactions.push(nearby.id);
+  if(story.stage==='incident'&&story.laptop_acquired)interactions.push('read_alert');
+  return {stage,goal:objectiveFor(),target:goal?.target??point,route:goal?.route??openingRoutes[story.stage],hearts:runtime.hearts,
+   waiting:failed?'caught':modal??(stage==='to_b5'&&staffTalkStarted&&!staffTalkDone?'dialogue':null),
+   interactions,...host?.playOptions()};
+ }
  function interact(id?:string):Outcome{
   if(g.paused||g.panel||g.inventoryOpen)return outcome(false,'paused','Continue exploring first.');
+  if(g.owner&&id){
+   if(failed||modal)return outcome(false,'panel_open','Resume the game first.');
+   if(id==='read_invitation'&&invitationReady()){
+    answerPhone();return outcome(true,'invitation_read','Invitation accepted.');
+   }
+   if(story.stage==='incident'&&story.laptop_acquired&&id==='read_alert'){
+    readAlert(false);return outcome(true,'alert_read','MacBook alert acknowledged.');
+   }
+   const host=campaign();
+   if(host){
+    const ok=host.playAction(id);
+    return outcome(ok,ok?'performed':'rejected',ok?id:'Check position, phase and puzzle input.');
+   }
+  }
   const t=target();if(!t||id&&id!==t.id)return outcome(false,'no_target','Move closer and face the interaction.');
   if(t.id==='opening-staff'){
    startStaffIntro();
@@ -454,8 +504,16 @@ export function createOpeningExperience(
   * over the MacBook the story would already have given, and place the body at the
   * stage checkpoint with the same pose()/respawn path the game uses.
   */
+ function placeAtCheckpoint(id:OpeningCheckpoint){
+  const at=checkpointPose(id),[x,y,z]=at.position;
+  const floor=checkpointCampaign(id)?explorer.world.support(x,z,y+.6):null;
+  pose(floor===null?at.position:[x,floor,z],at.yaw);
+ }
  function startAtCheckpoint(id:OpeningCheckpoint){
   const next=checkpointState(id);if(!next)return;
+  // An explicit replay is its own run. A prior ending must not leave the
+  // perimeter purged or make early checkpoints start in a sealed campus.
+  worldThreat=resetWorldThreat();
   story=next;runtime=syncRuntimeWithStory(createOpeningRuntime(),story);
   g.inventory.slots.fill(null);g.inventory.selectedHotbar=0;g.inventory.revision++;
   if(story.laptop_acquired){g.inventory.slots[0]={itemId:'macbook-air-13-silver',instanceId:'opening-macbook-'+crypto.randomUUID(),count:1};g.inventory.select(0);}
@@ -522,10 +580,11 @@ export function createOpeningExperience(
   else if(action==='preview_music')void audio.preview('music');
  }
  const ui=createOpeningUI(stage,{action,close,setting(key,value){if(key==='muted'||key==='bob')settings[key]=Boolean(value);else settings[key]=Number(value);applySettings();persist(true);},drawMap:(canvas,large)=>drawOpeningMap(canvas,g,story,large,campaign()?.objective()),startCampaign,sound:(kind)=>audio.story?.ui(kind)},{
+  guardian:()=>campaign()?.guardian()??null,
   instanceId:()=>g.inventory.slots.find(slot=>slot?.itemId==='macbook-air-13-silver')?.instanceId,
   units:()=>fleet.units.map((unit,index)=>({
     id:String(unit.root.userData.fleetId),name:'Campus guard '+(index+1),
-    status:story.campus_alert_triggered?'Compromised · '+unit.state:'Standby',
+    status:story.campus_alert_triggered&&fleetHunts()?'Compromised · '+unit.state:'Standby',
   })),
  },{onAlert:playAlertVoices});
 
@@ -590,7 +649,7 @@ export function createOpeningExperience(
    persist(true);
   }
  }
- g.scenario={interact,computer,tick,snapshot:()=>({story:structuredClone(story),runtime:structuredClone(runtime),worldThreat:cloneWorldThreat(worldThreat),modal,busReady:true,respawnGraceSeconds:respawnGrace,robotState,warning:robotWarning,goal:objectiveFor(),handoff:story.stage==='complete'?'opening.building4_reached':null,target:target()?.id??null}),spawn:()=>{safePose();fleet.reset();}};
+ g.scenario={interact,computer,tick,snapshot:()=>({story:structuredClone(story),runtime:structuredClone(runtime),worldThreat:cloneWorldThreat(worldThreat),modal,playtest:playtest(),busReady:true,respawnGraceSeconds:respawnGrace,robotState,warning:robotWarning,goal:objectiveFor(),handoff:story.stage==='complete'?'opening.building4_reached':null,target:target()?.id??null}),spawn:()=>{safePose();fleet.reset();}};
  const params=new URLSearchParams(location.search);
  // "Start" on a chapter menu asks to start that chapter, not to resume whatever save
  // this tab holds. A fresh boot backs the old run up and writes a new Chapter 1 through
@@ -638,14 +697,18 @@ export function createOpeningExperience(
   if(story.stage==='crowd')return 'The light show has ended and the crowd is turning toward Building 5. Walk with the students.';
   if(story.stage==='return_b5'&&runtime.curtain_deployed)return 'The campus is sealed and robots are active. Reach Building 5, then open the MacBook with C.';
   if(story.stage==='incident')return 'The dining hall is empty. Press C to open the local agent.';
-  if(campaign())return '';
+  const current=campaign()?.stage();
+  if(current)return BEATS[current].detail;
   if(story.stage==='complete')return 'Press F to continue the run from Building 4.';
   return objectives[story.stage][1];
  }
  function update(dt:number){
   if(disposed)return;
   if(completePending){completePending=false;if(story.stage==='complete'&&!campaign()&&!failed&&!modal)open('complete');}
-  const inCampaign=!!campaign();
+  // The chapter card is the campaign's only title: a wake or title still pending from
+  // Chapter 1 ends here, so it never letterboxes the HUD or holds the player still.
+  const campaignStage=campaign()?.stage()??undefined;
+  const inCampaign=!!campaignStage;
   if(inCampaign)titleSeconds=0;
   if(!g.paused){if(titleSeconds>0)titleSeconds=Math.max(0,titleSeconds-dt);if(subtitleSeconds>0)subtitleSeconds=Math.max(0,subtitleSeconds-dt);}
 
@@ -667,7 +730,7 @@ export function createOpeningExperience(
    const px=g.body.position.x,pz=g.body.position.z,step=Math.hypot(px-lastWalkX,pz-lastWalkZ);
    if(step<1)walked+=step;
    lastWalkX=px;lastWalkZ=pz;
-   if(walked>=1.6&&story.stage==='crowd'&&!story.invitation_read&&!modal&&!document.body.classList.contains('prologue-active')){
+   if(!g.owner&&invitationReady()){
     audio.story?.ui('notify');
     if(typeof navigator.vibrate==='function')navigator.vibrate(120);
     open('invitation');
@@ -703,7 +766,7 @@ export function createOpeningExperience(
   const sealed=worldThreat.phase==='sealed';
   if(sealed&&!runtime.curtain_deployed)runtime={...runtime,curtain_deployed:true};
   else if(!sealed&&worldThreat.phase==='purged'&&runtime.curtain_deployed)runtime={...runtime,curtain_deployed:false};
-  atmo()?.update(dt,{incident:sealed,curtain:sealed,paused:g.paused});
+  atmo()?.update(dt,{incident:sealed,curtain:sealed,paused:g.paused,timeMs:performance.now()});
   if(g.paused&&!wasPaused&&modal!=='staff')audio.stopOpeningCues();wasPaused=g.paused;
   const surface=explorer.world.surface(g.body.position.x,g.body.position.z,g.body.position.y);
   // The prologue holds the game paused while it owns the screen. Handing that pause to the
@@ -720,7 +783,12 @@ export function createOpeningExperience(
   // score: it would hand the story bus the patrol loop (dark) or the Chapter 1 walk cue,
   // under the finale. No cue hands the bed back to the bus's own `complete` fallback
   // (`hope`), which the credits then crossfade out; the finale stays a one-shot (S-33).
-  audio.story?.update({stage:story.stage,dark:prologueActive?false:alert,chasing:prologueActive?false:r.chasing,music:prologueActive?'mus_prologue':freed?undefined:openingScore(story.stage,alert,r.chasing),player:g.body.position,dt,
+  if(campaignStage!==warmedStage&&!audioPaused){
+   warmedStage=campaignStage;
+   if(campaignStage==='to_lawn'||campaignStage==='lawn')void audio.loadAudioNames(LAWN_SOUNDS);
+   if(campaignStage==='to_sports'||campaignStage==='sports')void audio.loadAudioNames(HALL_SOUNDS);
+  }
+  audio.story?.update({stage:story.stage,dropout:story.stage==='return_b5'&&incidentQueued,dark:prologueActive?false:alert,chasing:prologueActive?false:r.chasing,music:prologueActive?'mus_prologue':freed?undefined:openingScore(story.stage,alert,r.chasing),player:g.body.position,dt,
    robots:active&&alert&&hunting?fleet.units.map((unit,index)=>({id:'opening-robot-'+index,state:unit.state,position:unit.position})):[]});
   const item=target();
   const campaignGoal=campaign()?.objective()??null;
@@ -747,12 +815,16 @@ export function createOpeningExperience(
    cinema={mode:'off',title:'',subtitle:'',hint:'',opacity:0,letterbox:false};
   }
   const view:OpeningView={story,runtime,modal:active?modal:null,objective:objectiveFor(),detail:detailFor(),prompt,saveStatus:saveMessage,saveTick,busReady:true,computerPage,robotState,robotWarning,settings,audioStatus:sound.failed?`${sound.failedFiles.length} sounds unavailable. Retry audio to load them again.`:sound.loading.length?'Loading audio…':sound.state==='uninitialized'?'Use a preview or start the opening to enable audio.':sound.resumeError||'Audio ready.',handoffEvent:'opening.building4_reached',player:g.body.position.toArray() as [number,number,number],yaw:g.yaw,target:goal?[...goal] as [number,number,number]:null,campaign:!!campaign(),modalSerial,voiceLine:staffTalkLine,cinema};
-  ui.update(view);
+  view.campaignStage=campaignStage;
+  view.evacuated=campaignGoal?.evacuated;
+  const route=campaignGoal?.route??openingRoutes[story.stage];
+  if(route)view.guide=projectGuide(route,g.body.position,explorer.camera);
+  ui.update(view,dt);
   const next=[story.stage,story.events.length,story.invitation_read,g.inventory.revision,g.view,runtime.curtain_deployed,runtime.robot_chase_started,runtime.agent_chat_unlocked,runtime.hearts].join(':');
   // Stamp saves (hotbar, hearts, Chapter 1 steps) and the 5 s autosave are quiet.
   if(stamp!==next){stamp=next;persist(true);}else if(!g.paused)persist();
-  const enter=document.getElementById('enter-game');if(enter)enter.textContent=story.elapsedSeconds>0?'Continue':'Start opening';
-  const status=document.getElementById('session-save');if(status)status.textContent=saveMessage;
+  const enter=document.getElementById('enter-game');if(enter)setText(enter,story.elapsedSeconds>0||story.events.length?'Continue':'Start story');
+  const status=document.getElementById('session-save');if(status)setText(status,saveMessage);
  }
  return{update,hearts,announceSave,respawnAtCheckpoint,relocate(){fleet.dispose();fleet=createOpeningFleet(explorer.world);scene.add(fleet.root);updateCrowd(0);safePose();},openComputer(page:ComputerPage='tasks'){const r=computer(page);if(!r.ok)notify(r.message);},openSettings(){open('settings');},
   // The pause card's inline settings (owner, 2026-11-25) write through the same

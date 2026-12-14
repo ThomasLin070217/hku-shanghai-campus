@@ -1,3 +1,4 @@
+import {CDS1_KEYS} from '../opening/keyboardProgress';
 import type {CampaignEvent,CampaignStage} from './state';
 
 /**
@@ -14,7 +15,7 @@ import type {CampaignEvent,CampaignStage} from './state';
  * driven by `flipWallTiles` in `src/model/observedFeatureRooms.ts`, with no
  * campaign state.
  */
-export const B4_PHRASE='ILOVECDS';
+export const B4_PHRASE=CDS1_KEYS;
 export type B4Step='keyboard'|'flip'|'breaker'|'connect'|'done';
 
 export function b4StepOf(stage:CampaignStage):B4Step|null{
@@ -29,27 +30,23 @@ export function b4StepOf(stage:CampaignStage):B4Step|null{
 }
 
 export interface KeyboardState{readonly typed:string;readonly solved:boolean}
-/** accepted: next letter of the phrase; ready: the phrase is complete, Enter boots;
- * reset: a wrong cap (or an early Enter) clears the sequence; ignored: space/modifiers. */
-export type KeyResult='accepted'|'ready'|'solved'|'reset'|'ignored';
-export function createKeyboardState():KeyboardState{return{typed:'',solved:false};}
-const IGNORED=new Set([' ','Space','Shift','Caps Lock','CapsLock','Tab','Backspace']);
+// Each removable cap has one socket. Keep the recovered letters in wall
+// order even if the player picks them up in a different order.
+export type KeyResult='accepted'|'ready'|'solved'|'missing'|'ignored';
+export function createKeyboardState(seated:readonly string[]=[]):KeyboardState{
+ return {typed:[...B4_PHRASE].filter(ch=>seated.includes(ch)).join(''),solved:false};
+}
 export function pressKeyboard(s:KeyboardState,key:string):{state:KeyboardState;result:KeyResult}{
- if(s.solved||IGNORED.has(key))return{state:s,result:'ignored'};
- if(key==='Enter'){
-  if(s.typed===B4_PHRASE)return{state:{typed:s.typed,solved:true},result:'solved'};
-  return{state:{typed:'',solved:false},result:'reset'};
- }
- const cap=key.length===1?key.toUpperCase():key;
- if(s.typed.length<B4_PHRASE.length&&cap===B4_PHRASE[s.typed.length]){
-  const typed=s.typed+cap;
-  return{state:{typed,solved:false},result:typed===B4_PHRASE?'ready':'accepted'};
- }
- return{state:{typed:'',solved:false},result:'reset'};
+ if(s.solved)return{state:s,result:'ignored'};
+ if(key==='Enter')return s.typed===B4_PHRASE
+   ?{state:{...s,solved:true},result:'solved'}
+   :{state:s,result:'missing'};
+ const cap=key.toUpperCase();
+ if(cap.length!==1||!B4_PHRASE.includes(cap)||s.typed.includes(cap))return{state:s,result:'ignored'};
+ const state=createKeyboardState([...s.typed,cap]);
+ return{state,result:state.typed===B4_PHRASE?'ready':'accepted'};
 }
 
-/** 561-tile state from the old B4 flip puzzle. Retained for save compatibility and its
- * unit tests; B5's ambient flip wall does not use it. */
 export interface FlipState{readonly flipped:readonly boolean[]}
 export function createFlipState(count:number,flipped=false):FlipState{return{flipped:Array.from({length:count},()=>flipped)};}
 /** Sweep passes `value=true` (a tile you sweep over shows its back); a click toggles. */

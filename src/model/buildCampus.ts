@@ -1,4 +1,5 @@
 import {campusFont as font,campusSignFont as signFont} from './fonts';
+import {entranceDetail} from './photoDetails';
 import {tagChildren,mergedTraces} from '../scene/authoring';
 import * as THREE from 'three';
 import {glassMaterial,pane,shallowDepth,GLAZING_DEPTH as GD} from './glazing';
@@ -13,7 +14,7 @@ import { DEFAULT_PARAMETERS, validateParameters, type ModelParameters } from './
 
 const mat=(name:string,color:number,roughness=.6,metalness=.08)=>new THREE.MeshStandardMaterial({name,color,roughness,metalness});
 const palette=()=>({
-  core:mat('Opaque facade backing',0x43545a), glass:glassMaterial('office'),
+  core:mat('Opaque facade backing',0x1e3043), glass:glassMaterial('office'),
   glassLight:glassMaterial('clear'),glassDark:glassMaterial('reflective'),
   silver:mat('Warm silver aluminium',0xd9dedb,.42,.35), frame:mat('Slender anodised mullions',0x8fabae,.38,.40),
   white:mat('Entrance lettering',0xf4f1e5),roof:mat('Roof membrane',0x7c9093),equipment:mat('Roof equipment',0xa9b6b4),
@@ -46,8 +47,13 @@ function cylinder(g:THREE.Object3D,name:string,r:number,h:number,pos:number[],m:
 export function compact(g:THREE.Group){
   tagChildren(g);
   for(const child of [...g.children]) if(child instanceof THREE.Group) compact(child);
+  mergeTaggedChildren(g);
+}
+
+/** Batch only direct siblings. Animated subtrees must keep their own transforms. */
+export function mergeTaggedChildren(g:THREE.Group,include?:(mesh:THREE.Mesh)=>boolean){
   const buckets=new Map<THREE.Material,THREE.Mesh[]>();
-  for(const c of g.children) if(c instanceof THREE.Mesh && !Array.isArray(c.material)){
+  for(const c of g.children) if(c instanceof THREE.Mesh && !Array.isArray(c.material) && (!include||include(c))){
     const a=buckets.get(c.material)||[];a.push(c);buckets.set(c.material,a);
   }
   for(const [material,meshes] of buckets){
@@ -198,8 +204,9 @@ export function buildCampus(parameters:ModelParameters={...DEFAULT_PARAMETERS}):
     box(landscape,'Security_camera_simplified',[.18,.13,.4],[px,p.canopyHeight,pz+.14],M.silver);
   }
   box(entrance,'Shallow_threshold',[p.doorWidth+3,.12,2.8],[ex,.06,front+1.4],M.concrete);
-  text3d(signage,'香 港 大 学',1.0,ex,y0+7.4,front+.31,M.white);
-  text3d(signage,'计算与数据科学学院',.9,ex,y0+6.25,front+.31,M.white);
+  entranceDetail(entrance,p);
+  text3d(signage,'香 港 大 学',.78,ex,y0+7.45,front+.39,M.white);
+  text3d(signage,'计算与数据科学学院',.76,ex,y0+6.25,front+.39,M.white);
   box(signage,'CDS1_wayfinding',[.75,2.65,.20],[ex+p.canopyWidth/2+1.4,1.325,front+5.9],M.black);
   text3d(signage,'CDS-1',.19,ex+p.canopyWidth/2+1.4,2.19,front+6.02,M.sign);
   text3d(signage,'HKU',.15,ex+p.canopyWidth/2+1.4,.4,front+6.02,M.sign);

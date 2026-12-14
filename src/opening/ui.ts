@@ -1,4 +1,5 @@
 import './opening.css';
+import {createStoryPresentation} from '../campaign/presentation';
 import {OPENING_UI as T} from '../../content/opening/en';
 import type {OpeningModal, OpeningUIActions, OpeningView} from './contracts';
 import {DEFAULT_SETTINGS} from '../gameplay/save';
@@ -49,9 +50,9 @@ function formatSetting(key: SliderKey, value: number): string {
 export function createOpeningUI(
   stage: HTMLElement,
   actions: OpeningUIActions,
-  device: {instanceId:()=>string|undefined; units:()=>{id:string;name:string;status:string}[]},
+  device: {guardian?:()=>import('../campaign/guardianLink').GuardianLink|null; instanceId:()=>string|undefined; units:()=>{id:string;name:string;status:string}[]},
   voice?: {onAlert?:()=>void},
-): {update(view: OpeningView): void; dispose(): void} {
+): {update(view: OpeningView,dt:number): void; dispose(): void} {
   const events = new AbortController();
   let currentView:OpeningView|null=null;
   const sound=(kind:'hover'|'confirm'|'cancel'|'notify'|'alert')=>actions.sound?.(kind);
@@ -65,7 +66,9 @@ export function createOpeningUI(
   distanceArrow.setAttribute('aria-hidden', 'true');
   const distanceText = node('span', 'opening-distance-text', '');
   distanceEl.append(distanceArrow, distanceText);
-  hud.append(node('p', 'opening-eyebrow', T.hud.objectiveLabel), objective, distanceEl);
+  const heading=node('p','opening-eyebrow',T.hud.objectiveLabel);
+  hud.append(heading,objective,distanceEl);
+  const presentation=createStoryPresentation(stage,heading,()=>sound('notify'));
   // The permanent save line is gone: a save shows a short toast instead.
   const saveToast = node('p', 'opening-save-toast');
   saveToast.hidden = true;
@@ -288,7 +291,7 @@ export function createOpeningUI(
   const localAgent = createLocalAgent();
   const mac = createMacBookExperience({
     actions,
-    devices:device.units,
+    devices:device.units,guardian:device.guardian,
     sessionKey:()=> 'hku.macbook.chat.'+(device.instanceId()??'opening'),
     drawMap: (canvas, large) => actions.drawMap(canvas, large),
     // The opening draws the dark map: the objective is the green dot and the player the
@@ -440,7 +443,7 @@ export function createOpeningUI(
         actions.action('recover');
       });
       recover.dataset.autofocus = 'true';
-      const restart = makeButton('Restart opening', 'danger', () => showCaughtRestart(region));
+      const restart = makeButton('Restart story', 'danger', () => showCaughtRestart(region));
       region.append(recover, restart);
     }
     shell.append(region);
@@ -461,7 +464,7 @@ export function createOpeningUI(
         actions.action('recover');
       });
       recover.dataset.autofocus = 'true';
-      const restart = makeButton('Restart opening', 'danger', () => showCaughtRestart(region));
+      const restart = makeButton('Restart story', 'danger', () => showCaughtRestart(region));
       region.append(recover, restart);
       recover.focus({ preventScroll: true });
     });
@@ -854,7 +857,8 @@ export function createOpeningUI(
     stage.classList.add('opening-cinema-active');
     document.body.classList.add('opening-cinema-active');
   }
-  function update(view: OpeningView): void {
+  function update(view: OpeningView,dt:number): void {
+    presentation.update(view,dt);
     currentView=view;
     // The handoff epilogue appears once, after the completion modal is closed.
     if (view.story.stage === 'complete' && !view.modal && !view.campaign) showEpilogue();
@@ -936,6 +940,7 @@ export function createOpeningUI(
     hideDialog();
     mac.dispose();
     modalRoot.remove();
+    presentation.dispose();
     hud.remove();
     mapCard.remove();
     promptEl.remove();

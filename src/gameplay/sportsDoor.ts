@@ -4,7 +4,7 @@ import type {createExplorer} from '../exploration/controller';
 import {KEYS,keyLabel} from '../exploration/config';
 import {SPORTS_DOOR,sportsDoorWorld} from '../model/sportsDoor';
 import {SPORTS_HALL_PUZZLE} from './sudokuPuzzle';
-import {createSportsDoorCore,rescueBannerMarkup} from './sportsDoorCore';
+import {nearSportsLock,createSportsDoorCore,rescueBannerMarkup} from './sportsDoorCore';
 import {CampusAudio} from './audio';
 import {DEFAULT_SETTINGS} from './save';
 import {hasCorePowerCut} from '../lionBoss/mission';
@@ -179,17 +179,8 @@ export function createSportsDoor(options:{root:()=>T.Object3D;game:()=>CampusGam
   swing=isOpen()?1:0;
  }
  function syncCollision(_g:CampusGame){core.syncCollision();}
- /** Nearest point on the doorway, so the lock is reachable from the jambs too. */
- function near(g:CampusGame){
-  const c=sportsDoorWorld(g.site.sportsZ),p=g.body.position,dx=c.x-p.x;
-  const dz=T.MathUtils.clamp(c.z-p.z,-SPORTS_DOOR.width/2,SPORTS_DOOR.width/2),d=Math.hypot(dx,dz);
-  if(d>3.4)return false;if(d<.45)return true;
-  const facing=new T.Vector3(-Math.sin(g.yaw),0,-Math.cos(g.yaw));
-  const target=new T.Vector3(dx,0,dz);if(target.lengthSq()<1e-6)return true;
-  return facing.dot(target.normalize())>.35;
- }
  function interact(){
-  const g=game();if(g.paused||g.inventoryOpen||g.panel)return false;if(!near(g))return false;
+  const g=game();if(g.paused||g.inventoryOpen||g.panel)return false;if(!nearSportsLock(g))return false;
   if(isOpen()){notify('The glass door is open. Walk through.');return true;}
   flash=1;openLock();return true;
  }
@@ -203,11 +194,11 @@ export function createSportsDoor(options:{root:()=>T.Object3D;game:()=>CampusGam
   flash=Math.max(0,flash-dt*2.6);
   if(led){led.emissive.setHex(open?0x37e07a:0xff3b2f);led.color.setHex(open?0x0b2a16:0x2a0f0d);led.emissiveIntensity=1.15+flash*1.9;}
   syncCollision(g);
-  const show=!g.paused&&!g.inventoryOpen&&!g.panel&&!open&&near(g);
+  const show=!g.paused&&!g.inventoryOpen&&!g.panel&&!open&&nearSportsLock(g);
   prompt.hidden=!show;
   if(show)prompt.textContent=`${keyLabel(KEYS.interact)}  Inspect the lock · Glass door locked`;
   if(opened&&!g.panel)closeLock();
  }
  function dispose(){clearTimeout(bannerTimer);banner.remove();panel.remove();prompt.remove();}
- return{update,interact,unlock,lock,dispose,submitSudoku:core.submitSudoku,submitPassword:core.submitPassword,core,get open(){return isOpen();},get swing(){return swing;},get state(){return{id:SPORTS_DOOR.id,open:isOpen(),swing:Number(swing.toFixed(3)),panel:opened,stage,sudokuSolved};}};
+ return{update,interact,unlock,lock,dispose,submitSudoku(digits:string[]){sudokuSolved=core.submitSudoku(digits);return sudokuSolved;},submitPassword:core.submitPassword,core,get open(){return isOpen();},get swing(){return swing;},get state(){return{id:SPORTS_DOOR.id,open:isOpen(),swing:Number(swing.toFixed(3)),panel:opened,stage,sudokuSolved};}};
 }

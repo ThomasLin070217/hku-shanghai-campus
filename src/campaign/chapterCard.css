@@ -1,37 +1,15 @@
-/* Shared chapter card. Colours come from the opening dark HUD tokens
-   (src/opening/opening.css, `.campaign-card` is in that token selector). */
+/* Live play continues through the slate. Leave the crosshair and map clear. */
 .campaign-card {
-  position: fixed;
-  inset: 0;
-  z-index: 9000;
-  display: grid;
-  place-items: center;
-  background: var(--opening-paper);
-  color: var(--opening-ink);
-  font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  text-align: center;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 300ms ease;
+ position:fixed;bottom:18%;left:0;z-index:9000;pointer-events:none;
+ padding:28px 9vw 28px 5vw;max-width:94vw;
+ font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+ color:var(--opening-ink);background:linear-gradient(90deg,var(--opening-paper-deep),var(--opening-paper) 66%,transparent);
+ opacity:0;transform:translateX(-18px);transition:opacity 300ms,transform 300ms ease-out
 }
-.campaign-card[hidden] { display: none; }
-.campaign-card.is-visible { opacity: 1; }
-.campaign-card-inner {
-  padding: 28px 40px;
-  border-top: 1px solid var(--opening-line-strong);
-  border-bottom: 1px solid var(--opening-line-strong);
-}
-.campaign-card-kicker {
-  margin: 0 0 12px;
-  font: 600 12px/1.2 var(--opening-mono);
-  letter-spacing: 0.22em;
-  color: var(--opening-green);
-}
-.campaign-card-title {
-  margin: 0;
-  font: 400 clamp(30px, 4.6vw, 52px)/1.1 Georgia, "Times New Roman", serif;
-  color: var(--opening-ink);
-}
-@media (prefers-reduced-motion: reduce) {
-  .campaign-card { transition: none; }
-}
+.campaign-card[hidden],body:has(#pause-panel:not([hidden])) .campaign-card {display:none}
+.campaign-card.is-visible {opacity:1;transform:none}
+.campaign-card-inner {padding-left:19px;border-left:3px solid #ffbc5d}
+.campaign-card-kicker {margin:0 0 10px;font:600 12px/1.2 var(--opening-mono);letter-spacing:.22em;color:#ffcd85}
+.campaign-card-title {margin:0;font:400 clamp(26px,4vw,48px)/1.1 Georgia,serif;color:var(--opening-ink)}
+.campaign-card-brief {margin:9px 0 0;font-size:14px;font-weight:500;line-height:1.45;color:#e2efe8}
+@media(prefers-reduced-motion:reduce){.campaign-card{transition:none}}

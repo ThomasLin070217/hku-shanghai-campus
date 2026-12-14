@@ -112,7 +112,10 @@ input.sudoku-cell:focus{outline:3px solid #c58b2c;outline-offset:-3px;background
 #door-lock-panel.campaign-door #door-lock-keypad button:hover{border-color:var(--opening-green);color:var(--opening-green)}
 #door-lock-panel.campaign-door #door-lock-keypad button[data-key=back]{color:var(--opening-gold)}
 #door-lock-panel.campaign-door #door-lock-keypad button[data-key=ok]{background:var(--opening-green);border-color:var(--opening-green);color:#04120c;font-weight:800;letter-spacing:.08em}
-#rescue-banner.campaign-door{background:rgba(3,10,8,.82);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#rescue-banner.campaign-door{background:transparent;backdrop-filter:none;align-items:start;padding-top:5vh;pointer-events:none}
+#rescue-banner.campaign-door>div{padding:14px 24px;width:auto}
+#rescue-banner.campaign-door>div h2{font-size:26px;margin:5px auto}
+#rescue-banner.campaign-door>div p{margin:0 0 5px}
 #rescue-banner.campaign-door>div{
  background:var(--opening-paper);
  color:var(--opening-ink);

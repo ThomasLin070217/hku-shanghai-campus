@@ -1,3 +1,4 @@
+import {page} from './entryHref';
 /**
  * Chapter select for the pause card (owner, 2026-11-25).
  *
@@ -29,6 +30,7 @@ const HINTS: Record<OpeningCheckpoint, string> = {
   'b4-inside': 'Inside B4, restore the backup supercomputer.',
   lawn: 'Start at Building 4, on the walk to the lawn guardian.',
   sports: 'Start on the lawn, on the walk to the sports hall east door.',
+  roll_call: 'Confirm the evacuation on the MacBook.',
   ending: 'The students are free. Watch the barrier come down.',
 };
 
@@ -46,7 +48,7 @@ const GROUPS: readonly ChapterGroup[] = [
     checkpoints: ['b5', 'b6', 'incident', 'b4', 'b4-inside'],
   },
   {title: 'Chapter 2 · The Lawn Guardian', checkpoints: ['lawn']},
-  {title: 'Chapter 3 · Sports Hall Rescue', checkpoints: ['sports']},
+  {title: 'Chapter 3 · Sports Hall Rescue', checkpoints: ['sports','roll_call']},
   {title: 'Epilogue · Barrier Down', checkpoints: ['ending']},
 ];
 
@@ -60,15 +62,7 @@ const GROUPS: readonly ChapterGroup[] = [
  * reloading the save the tab already holds (S-09), and clears any checkpoint.
  */
 function entryHref(checkpoint?: OpeningCheckpoint): string {
-  const params = new URLSearchParams(location.search);
-  params.set('experience', 'opening');
-  params.delete('fresh');
-  if (checkpoint) params.set('checkpoint', checkpoint);
-  else {
-    params.delete('checkpoint');
-    params.set('fresh', '1');
-  }
-  return `?${params.toString()}`;
+  return page('opening',checkpoint?{checkpoint}:{fresh:true});
 }
 
 /**

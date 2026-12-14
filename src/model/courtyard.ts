@@ -40,6 +40,12 @@ export function addObservedCourtyard(parent:T.Group,s:SiteParameters){
  // Segmented glass at the top rim, open only at the two top landings.
  for(let i=0;i<96;i++){const a=i/96*Math.PI*2,b=(i+1)/96*Math.PI*2,mid=(a+b)/2,x=s.plazaX+s.plazaRadiusX*Math.cos(mid),z=s.plazaZ+s.plazaRadiusZ*Math.sin(mid);if(courtyardGate(s,x,z))continue;
   const p0=new T.Vector3(s.plazaX+s.plazaRadiusX*Math.cos(a),1.08,s.plazaZ+s.plazaRadiusZ*Math.sin(a)),p1=new T.Vector3(s.plazaX+s.plazaRadiusX*Math.cos(b),1.08,s.plazaZ+s.plazaRadiusZ*Math.sin(b));pane(root,'Courtyard_top_glass',p0.distanceTo(p1)-.025,.9,x,.55,z,glass,-Math.atan2(p1.z-p0.z,p1.x-p0.x));beam('Courtyard_top_handrail',p0,p1,.05,metal);if(i%2===0)box('Courtyard_top_post',.045,1.07,.045,x,.535,z,metal);
+  // C08: the pale fascia above the louvers is panelled. Keep it between
+  // the retaining wall (r - .175) and the outer tread edge (r - .25).
+  const panel=(name:string,w:number,h:number,d:number,y:number,r:number,m:T.Material)=>
+   box(name,w,h,d,s.plazaX+(s.plazaRadiusX-r)*Math.cos(mid),y,s.plazaZ+(s.plazaRadiusZ-r)*Math.sin(mid),m).rotation.y=-Math.atan2(p1.z-p0.z,p1.x-p0.x);
+  panel('Court_fascia',p0.distanceTo(p1),.98,.041,-.46,.196,stone);
+  if(i%2===0)panel('Court_panel_joint',.022,.98,.01,-.46,.22,dark);
   // Recessed lower-level glass and dark horizontal louvers, visible behind both flights.
   const inX=s.plazaX+(s.plazaRadiusX-.22)*Math.cos(mid),inZ=s.plazaZ+(s.plazaRadiusZ-.22)*Math.sin(mid);pane(root,'Lower_courtyard_glazing',p0.distanceTo(p1)-.06,2.9,inX,-s.plazaDepth+1.45,inZ,lower,-Math.atan2(p1.z-p0.z,p1.x-p0.x));
   for(let row=0;row<3;row++)arcSlab(root,'Lower_louver',s.plazaRadiusX-.30,s.plazaRadiusZ-.30,.04,s.plazaX,s.plazaZ,a,b,-1.0-row*.12,.055,dark);

@@ -73,7 +73,7 @@ export const STORY_AUDIO_URLS:Record<string,URL>={
  'mus_abduction_stinger':new URL('../../assets/audio/story/music/mus_abduction_stinger.mp3',import.meta.url),
  'mus_alert':new URL('../../assets/audio/story/music/mus_alert.mp3',import.meta.url),
  'mus_patrol':new URL('../../assets/audio/story/music/mus_patrol.mp3',import.meta.url),
- 'mus_march_alt':new URL('../../assets/audio/story/music/mus_march_alt.mp3',import.meta.url),
+ // The unused alternate take stays in the source archive, outside the player bundle.
  'mus_puzzle':new URL('../../assets/audio/story/music/mus_puzzle.mp3',import.meta.url),
  'mus_lawn':new URL('../../assets/audio/story/music/mus_lawn.mp3',import.meta.url),
  'mus_lion_boss':new URL('../../assets/audio/story/music/mus_lion_boss.mp3',import.meta.url),

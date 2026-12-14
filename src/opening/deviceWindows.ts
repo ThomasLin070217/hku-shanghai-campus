@@ -142,6 +142,7 @@ export function createWindowManager(host:HTMLElement,changed:(app:MacApp)=>void)
     w.frame.focus({preventScroll:true});
   }
   return {open,focus,state:(app:WindowApp)=>windows.get(app)?.state??'closed',
+    close(app:WindowApp){if(windows.get(app)?.state==='visible')hide(app,'closed');},
     closeFront(){if(active==='desktop')return false;hide(active,'closed');return true;},
     desktop(){for(const [key,w] of windows)if(w.state==='visible')hide(key,'minimized');focus('desktop');},
     dispose(){resized.disconnect();for(const w of windows.values())clearTimeout(w.exitTimer);windows.clear();},

@@ -1,3 +1,4 @@
+import {CROWD} from '../gameplay/studentCrowd';
 import {markLocalModelCleared,resetWorldThreat,tryPurgeWorld,type WorldThreatStorage} from '../gameplay/worldThreat';
 import {clearProgress,type ProgressStorage} from '../levels/resetProgress';
 import {BUILD_STAMP} from '../version';
@@ -5,7 +6,7 @@ import {createFinaleLightShow,type FinaleShow} from './finaleLightShow';
 import type {Chapter,ChapterContext} from './types';
 
 /** The ending has no walking leg: radius 0, the host never emits its entry event. */
-export const ENDING_ENTRY:Chapter['entry']={point:[0,0,0],radius:0,event:'door_opened'};
+export const ENDING_ENTRY:Chapter['entry']={point:[0,0,0],radius:0,event:'send_clearance'};
 
 export interface EndingBeat{
  /** Seconds after the Mac screen starts. */
@@ -68,7 +69,8 @@ export const ENDING_DOME_WAIT_SECONDS=3;
 /** The credits card body. Pure, so the headless check reads the exact copy. */
 export function creditsMarkup():string{
  return '<section id="ending-credits-card" role="dialog" aria-modal="true" aria-label="HKU: Barrier 2030 credits">'
-  +'<p class="ending-kicker">CREDITS</p>'
+  +'<p class="ending-kicker">STORY COMPLETE · '+CROWD.count+' / '+CROWD.count+' SAFE</p>'
+  +'<p class="ending-label">CREDITS</p>'
   +'<h2>HKU: Barrier 2030</h2>'
   +'<p class="ending-subtitle">A CDS campus story</p>'
   +'<p class="ending-team">Thomas · Harry · Frost · WHL</p>'
@@ -139,10 +141,11 @@ const ENDING_CSS=`
 #ending-credits.show{opacity:1}
 /* The credits own the screen: the paused game's card, the Mac overlay and the
    now-stale HUD all step aside until the credits go. */
-body:has(#ending-credits) #pause-panel{display:none}
+body:has(#ending-credits) #pause-panel{display:none!important}
+body:has(#ending-overlay) :is(.opening-hud,.opening-hearts,.opening-mapcard,#inventory-hud,#crosshair,.shell-hint,.shell-chapters){display:none}
 body:has(#ending-credits) #ending-overlay{display:none}
 body:has(#ending-credits) :is(.opening-hud,.opening-hearts,.opening-mapcard,#inventory-hud,.stage-bottom,.shell-hint,.shell-chapters,.stage-top){display:none}
-#ending-credits-card{box-sizing:border-box;max-height:100dvh;overflow:auto;text-align:center;padding:40px 46px;max-width:min(560px,90vw)}
+#ending-credits-card{box-sizing:border-box;text-align:center;padding:40px 46px;max-width:min(640px,96vw);max-height:100dvh;overflow:auto}
 #ending-credits-card .ending-kicker{margin:0 0 18px;font:600 11px/1.2 ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;letter-spacing:.26em;color:#74e6b4}
 #ending-credits-card h2{margin:0;font:400 clamp(40px,7vw,64px)/1.02 Georgia,"Times New Roman",serif;letter-spacing:.01em}
 #ending-credits-card .ending-subtitle{margin:10px 0 0;font:600 12px/1.2 ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;letter-spacing:.24em;color:#74e6b4;text-transform:uppercase}
@@ -156,7 +159,6 @@ body:has(#ending-credits) :is(.opening-hud,.opening-hearts,.opening-mapcard,#inv
 #ending-credits-card .ending-actions #ending-play-again:hover{color:#04120c}
 @keyframes ending-line{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @keyframes ending-blink{0%,49%{opacity:1}50%,100%{opacity:0}}
-@media(max-width:640px){#ending-overlay .ending-screen{padding:24px 20px;min-height:46vh}#ending-credits-card{padding:28px 22px}}
 @media(max-height:540px){
  #ending-credits-card{padding:14px 20px}
  #ending-credits-card h2{font-size:34px}
@@ -197,6 +199,8 @@ export function createEndingChapter():Chapter{
   game.cameraLift=ENDING_CRANE_METRES*t*t*(3-2*t);
  }
 
+ // Restoring "done" skips the boot sequence and enters showCredits directly.
+ // Both entry points need the fixed overlay before the game gives up input.
  function ensureStyles(){
   if(document.getElementById(STYLE_ID))return;
   const style=document.createElement('style');style.id=STYLE_ID;style.textContent=ENDING_CSS;document.head.append(style);
@@ -231,6 +235,7 @@ export function createEndingChapter():Chapter{
    // The opening's stage bed follows the purge written above, so it retires on its own (S-33).
    try{ctx?.stopMusic?.();}catch(error){console.error('ending: could not hand the score to the finale',error);}
    try{ctx?.music?.('mus_finale',{loop:false});}catch(error){console.error('ending: could not start the finale cue',error);}
+   ctx?.onRelease?.();
   }
   if(!lines)return;
   const line=document.createElement('li');

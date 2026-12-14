@@ -70,10 +70,19 @@ function initial(done:number):CombatState {
 }
 export function createCombat(repaired=0) {
   const state=initial(repaired);
-  let patrolIndex=0;
+  let patrolIndex=0,relayStop=0;
+  /** The campaign MacBook can redirect a telegraphed run to a paired beacon.
+   * A signal run ends at the relay and never counts as a hit on the player. */
+  function redirect(relay:Point,final:boolean){
+    if(state.phase!=='chargeWarn'||state.target!=='player')return false;
+    relayStop=final?12:3;
+    state.target='signal';state.signal={...relay};state.remaining=.55;
+    state.yaw=face(state.origin,relay);
+    return true;
+  }
   function transition(phase:Phase,remaining=0,target:CombatState['target']=null){
     state.phase=phase;state.remaining=remaining;state.target=target;state.submit=0;
-    if(phase!=='ghosted')state.signal=null;
+    if(phase!=='ghosted'&&target!=='signal')state.signal=null;
   }
   function reset(done:number) {
     Object.assign(state,initial(done));patrolIndex=0;
@@ -161,9 +170,16 @@ export function createCombat(repaired=0) {
         break;
       }
       case 'chargeWarn':
-        if(!state.remaining)transition('charge',CHARGE_TIME,'player');
+        if(!state.remaining)transition('charge',CHARGE_TIME,state.target);
         break;
       case 'charge':{
+        if(state.target==='signal'&&state.signal){
+          const t=1-state.remaining/CHARGE_TIME;
+          state.lion.x=state.origin.x+(state.signal.x-state.origin.x)*t;
+          state.lion.z=state.origin.z+(state.signal.z-state.origin.z)*t;
+          if(!state.remaining)transition('stunned',relayStop);
+          break;
+        }
         const dx=Math.sin(state.yaw),dz=Math.cos(state.yaw),travel=chargeTravel*(1-state.remaining/CHARGE_TIME);
         state.lion.x=state.origin.x+dx*travel;state.lion.z=state.origin.z+dz*travel;
         const px=player.x-state.origin.x,pz=player.z-state.origin.z,along=px*dx+pz*dz;
@@ -209,5 +225,5 @@ export function createCombat(repaired=0) {
     transition('complete');
     return 'repair';
   }
-  return {state,awaken,start,reset,step,check,cast};
+  return {state,awaken,start,reset,step,check,cast,redirect};
 }

@@ -62,9 +62,9 @@ for(const [name,from,to] of pathLegs){
  console.log('PASS pathfind',name,r.length+'m');
  results.push({name:'findPath '+name,length:r.length,points:r.path.length,visited:r.visited,end:r.path.at(-1)});
 }
-// The planting bed used to seal the Building 5 door axis. Walking straight north
+// The planting bed used to seal the Building 5 door axis. Walking straight south
 // must cross the strip and reach its far (Building 4) edge, not stop on it.
-const bedEdge=PLANTING_BED.middleRow-PLANTING_BED.setback+PLANTING_BED.depth/2;
+const bedEdge=PLANTING_BED.middleRow+PLANTING_BED.vergeDepth/2;
 route('Building5 door through the planting-bed gap',O.checkpoints.b5safe,[[O.b5.door,bedEdge+1]]);
 assert.ok(g.body.position.z>bedEdge,`the planting-bed gap must open the Building 5 door axis; stopped at z=${g.body.position.z}, far edge ${bedEdge}`);
 let called=0;g.scenario={interact(){called++;g.openPanel('computer');return{ok:true,code:'test_modal',message:'Paused'};},computer(){called++;g.openPanel('computer');return{ok:true,code:'page_ready',message:'Paused'};},tick(){},snapshot(){return{};},spawn(){}};

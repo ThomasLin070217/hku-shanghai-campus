@@ -1,10 +1,10 @@
+import {cds1Z} from '../src/model/scaleCalibration';
 /**
  * Task 3: the lawn guardian inside the one-world campaign.
  *
  * Builds the opening-mode campus headless, attaches the lawn chapter with a stub
  * ChapterContext and plays the fight through the chapter's own input routes:
- * Q (window keydown) during `chargeWarn`, then F (`chapter.interact()`, the
- * host's F route) held inside the shutdown ring, released by keyup.
+ * route both MacBook circuits, redirect the two charges, then hold F at the ring.
  */
 import assert from 'node:assert/strict';
 import * as T from 'three';
@@ -29,6 +29,7 @@ const {NODES,SAFE,atMaintenance}=await import('../src/lionBoss/combat');
 const {hasCorePowerCut,recordCorePowerCut}=await import('../src/lionBoss/mission');
 const {loadWorldThreat}=await import('../src/gameplay/worldThreat');
 const {OPENING_MAX_HEARTS,OPENING_CAPTURE_DAMAGE}=await import('../src/opening/runtime');
+const {createGuardianLink,RELAYS}=await import('../src/campaign/guardianLink');
 const {LAWN_ENTRY,createLawnChapter}=await import('../src/campaign/lawnChapter');
 const {CAMPAIGN_TRANSITIONS,createCampaignState,reduceCampaign}=await import('../src/campaign/state');
 type CampaignEvent=import('../src/campaign/state').CampaignEvent;
@@ -58,10 +59,10 @@ assert.deepEqual([LAWN_ENTRY.point[0],LAWN_ENTRY.point[2]],[SAFE.x,SAFE.z]);
 assert.equal(LAWN_ENTRY.event,'reach_lawn');
 assert.equal(CAMPAIGN_TRANSITIONS.reach_lawn.from,'to_lawn');
 const chapter=createLawnChapter();
-assert.deepEqual(chapter.approach[0],[58,25],'the approach starts at the B04 entrance outside point');
+assert.deepEqual(chapter.approach[0],[58,cds1Z(4.5)],'the approach starts at the B04 entrance outside point');
 assert.deepEqual(chapter.approach.at(-1),[SAFE.x,SAFE.z],'the approach ends at the lawn entry');
 const opts={clearance:EXPLORATION.radius,maxStepHeight:EXPLORATION.maxStep,maxDrop:EXPLORATION.maxDrop};
-const leg=findPath(world,[58,0,25],LAWN_ENTRY.point,opts);
+const leg=findPath(world,[58,0,cds1Z(4.5)],LAWN_ENTRY.point,opts);
 assert.ok(leg.ok&&leg.reachable,'the lawn entry is walkable from the B04 entrance: '+leg.reason);
 // The drawn approach is walkable leg by leg (each corner reaches the next).
 for(let i=1;i<chapter.approach.length;i++){
@@ -123,7 +124,13 @@ assert.equal(chapter.interact(),false,'F is not consumed before the fight');
 /* Arrival: the host emits reach_lawn inside the entry radius; the fight starts there, no teleport. */
 place(SAFE);
 assert.ok(emit('reach_lawn'));frames(dt);
-assert.equal(debug.state()?.phase,'patrol','arriving on the lawn wakes L001');
+assert.equal(debug.state()?.phase,'safe','the first shot precedes combat');
+assert.equal(chapter.guardian?.(),null);
+frames(4.1);assert.equal(debug.state()?.phase,'awakening');
+const frozen=debug.state()?.remaining;
+chapter.update(0);assert.equal(debug.state()?.remaining,frozen,'pause holds the shot');
+frames(9);assert.equal(debug.state()?.phase,'patrol');
+assert.ok(chapter.guardian?.(),'the same MacBook now has Guardian Link');
 assert.ok(atMaintenance(pos),'the player starts the fight on the shelter pad');
 const lawn=chapter.objective('lawn');
 assert.ok(lawn&&lawn.text.length>0&&lawn.target,'the objective line and marker come from the chapter');
@@ -155,15 +162,40 @@ assert.equal(heartCalls.filter(c=>c==='heal').length,1,'heal is called once, at 
 assert.ok(atMaintenance(pos),'the retry starts at the shelter');
 assert.notEqual(debug.state()?.phase,'complete');
 
-/* Q during the wind-up, then hold F in the ring. */
+/* Use the same circuit actions as the MacBook and the real Q/F routes. */
+const link=chapter.guardian!()!;
+assert.equal(link.send(),false,'no sending into an open path');
 place(watcher);
-until(()=>debug.state()?.phase==='chase'||debug.state()?.phase==='chargeWarn');
-key('keydown','KeyQ');
-assert.notEqual(debug.state()?.phase,'stunned','Q before the wind-up does nothing');
 until(()=>debug.state()?.phase==='chargeWarn');
 key('keydown','KeyQ');
-assert.equal(debug.state()?.phase,'stunned','Q interrupts the charge');
-assert.equal(chapter.interact(),true,'F is the shutdown hold while L001 is frozen');
+assert.equal(debug.state()?.target,'player','Q alone cannot disable the guardian');
+for(const i of [0,0,0,1,5,5,5])link.turn(i);
+assert.ok(link.send());
+assert.equal(createGuardianLink(device).armed,true,'paired MacBook remembers armed relay');
+assert.equal(createGuardianLink('another-mac').armed,false);
+key('keydown','KeyQ');
+assert.equal(debug.state()?.target,'signal');
+key('keydown','KeyQ');frames(.7);assert.equal(debug.state()?.phase,'charge');
+until(()=>debug.state()?.phase==='stunned');
+assert.equal(link.count,1);assert.equal(link.armed,false);
+assert.equal(createGuardianLink(device).count,1);
+assert.equal(debug.state()?.lion.x,RELAYS[0].x);
+chapter.interact();frames(1.1);assert.equal(debug.state()?.submit,0,'one relay is not enough');
+key('keyup','KeyF');
+assert.equal(hasCorePowerCut(device),false);
+for(const i of [2,3,4,5,5,6,6])link.turn(i);
+assert.ok(link.send());
+assert.equal(link.send(),false,'cannot arm twice');
+key('keydown','KeyQ');assert.notEqual(debug.state()?.target,'signal','only the red warning accepts Q');
+until(()=>debug.state()?.phase==='chargeWarn');
+key('keydown','KeyQ');
+until(()=>debug.state()?.phase==='stunned');
+assert.equal(link.count,2);assert.equal(debug.state()?.lion.x,RELAYS[1].x);
+frames(12.1);assert.equal(campaign.stage,'lawn','expired shutdown window does not advance');
+until(()=>debug.state()?.phase==='chargeWarn');key('keydown','KeyQ');
+until(()=>debug.state()?.phase==='stunned');
+assert.equal(link.count,2,'recover a missed window without replaying the circuits');
+assert.equal(chapter.interact(),true);
 frames(.3);assert.equal(debug.state()!.submit,0,'holding F outside the ring does not charge the shutdown');
 key('keyup','KeyF');
 place(node);
@@ -173,6 +205,7 @@ key('keyup','KeyF');frames(dt);assert.equal(debug.state()!.submit,0,'releasing F
 assert.equal(chapter.interact(),true);
 frames(node.hold+.1);
 assert.equal(debug.state()?.phase,'complete','holding F in the ring shuts L001 down');
+assert.equal(chapter.guardian?.(),null,'the app leaves the Dock after shutdown');
 
 /* Completion writes through the real writers and hands the campaign on. */
 assert.deepEqual(emitted,['reach_lawn','guardian_shutdown']);
@@ -222,4 +255,4 @@ again.detach();
  assert.equal(ld.hearts(),start-OPENING_CAPTURE_DAMAGE,'the local fallback count takes the capture');
  local.detach();
 }
-console.log('PASS campaign lawn: rigged L001 on the opening campus, walkable approach, Q/F shutdown, capture→shelter, heal-and-retry, core power cut');
+console.log('PASS campaign lawn: rigged L001 on the opening campus, walkable approach, film, MacBook circuits, redirects, retry, shutdown, capture→shelter, heal-and-retry, core power cut');
