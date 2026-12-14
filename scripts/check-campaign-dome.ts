@@ -109,15 +109,20 @@ group('loading a completed run mounts visible credits before pausing, without th
  const append=(node:{id:string;textContent:string;innerHTML:string})=>nodes.set(node.id,node);
  const doc={
   head:{append},body:{append},getElementById:(id:string)=>nodes.get(id),
-  createElement:()=>({id:'',textContent:'',innerHTML:'',querySelector:()=>null,classList:{add(){}},remove(){nodes.delete(this.id);}}),
+  createElement:()=>({id:'',textContent:'',innerHTML:'',querySelector:()=>null,classList:{add(name:string){if(name==='show')visible=true;}},remove(){nodes.delete(this.id);}}),
  };
  const chapter=createEndingChapter();
- let pauseReason='';
+ let pauseReason='',visible=false;
  Object.defineProperty(globalThis,'document',{value:doc,configurable:true});
- Object.defineProperty(globalThis,'requestAnimationFrame',{value:(cb:()=>void)=>cb(),configurable:true});
+ Object.defineProperty(globalThis,'requestAnimationFrame',{value:()=>{throw Error('a resumed completion cannot wait for another frame');},configurable:true});
  try{
   chapter.attach({stage:()=> 'done',explorer:{pause(reason:string){pauseReason=reason;}}} as unknown as ChapterContext);
   assert.equal(pauseReason,'ending');
+  assert.ok(visible);
+  chapter.detach();
+  visible=false;
+  chapter.attach({stage:()=> 'done',explorer:{pause(){}}} as unknown as ChapterContext);
+  assert.ok(visible,'reattaching the same chapter must restore the credits again');
   assert.equal(nodes.has('ending-overlay'),false);
   assert.match(nodes.get('ending-styles')?.textContent??'',/#ending-credits\s*\{[^}]*position:\s*fixed/);
   const html=nodes.get('ending-credits')?.innerHTML??'';

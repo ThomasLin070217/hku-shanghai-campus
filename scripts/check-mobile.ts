@@ -190,7 +190,7 @@ check('touch.css: desk-only chrome is hidden on a phone, never overlapped',()=>{
 check('renderer: touch devices cap at 1.15 and main.ts passes it',()=>{
  assert.equal(TOUCH_MAX_PIXEL_RATIO,1.15);
  const main=readFileSync(new URL('../src/main.ts',import.meta.url),'utf8');
- assert.match(main,/createSiteViewer\(host,\(\)=>true,touch\?TOUCH_MAX_PIXEL_RATIO:undefined\)/,'the cap is handed to the viewer');
+ assert.match(main,/createSiteViewer\(host,shouldRender,touch\?TOUCH_MAX_PIXEL_RATIO:undefined\)/,'the cap is handed to the viewer');
  assert.ok(main.includes("createTouchControls(explorer)"));
  assert.ok(main.includes("createFullscreenControl({stage:stageEl"));
 });

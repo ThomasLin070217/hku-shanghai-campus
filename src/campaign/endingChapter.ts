@@ -247,14 +247,17 @@ export function createEndingChapter():Chapter{
   if(beat.line==='BARRIER DOWN'&&barrier){barrier.textContent=beat.line;requestAnimationFrame(()=>barrier?.classList.add('show'));}
  }
 
- function showCredits(){
+ function showCredits(restoring=false){
   if(creditsStarted)return;
   creditsStarted=true;
   if(typeof document!=='undefined'&&!credits){
    ensureStyles();
    credits=document.createElement('div');credits.id='ending-credits';credits.innerHTML=creditsMarkup();
-   document.body.append(credits);
-   requestAnimationFrame(()=>credits?.classList.add('show'));
+   // Restored games start paused. Their controls must not depend on a render tick.
+   const card=credits;
+   if(restoring)card.classList.add('show');
+   document.body.append(card);
+   if(!restoring)requestAnimationFrame(()=>card.classList.add('show'));
    credits.querySelector('#ending-play-again')?.addEventListener('click',()=>playAgain(localStorage,location));
    // The story is over: pause and release pointer lock so the two buttons are clickable.
    try{ctx?.explorer.pause('ending');}catch(error){console.error('ending: could not pause the explorer for the credits',error);}
@@ -273,7 +276,7 @@ export function createEndingChapter():Chapter{
   // is not re-asserted during the Mac sequence).
   markLocalModelCleared();
   // A reload after the credits: the epilogue already played, so go straight back to them.
-  if(c.stage()==='done'){started=cleared=released=finished=true;showCredits();}
+  if(c.stage()==='done'){started=cleared=released=finished=true;showCredits(true);}
   // The light show is scenery, not a save field: a run that already finished restores
   // the lit campus from the ending stage alone.
   finale?.dispose();finale=null;
@@ -353,7 +356,7 @@ export function createEndingChapter():Chapter{
 
  function detach(){
   overlay?.remove();credits?.remove();
-  overlay=null;credits=null;lines=null;barrier=null;
+  overlay=null;credits=null;creditsStarted=false;lines=null;barrier=null;
   finale?.dispose();finale=null;
   ctx=null;
  }

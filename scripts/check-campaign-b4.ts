@@ -229,7 +229,16 @@ cs={...cs,stage:'b4_keyboard'};step();
  // what the player sees.
  // A floor stool is a movable prop, not the wall envelope. Measure the fixed sockets.
  const wall=props!.getObjectByName('Keyboard_wall')!;
- const loose=keyboardKeycaps(wall as T.Group).filter(c=>c.userData.phrase);
+ const seats=keyboardKeycaps(wall as T.Group);
+ assert.equal(seats.length,52);
+ for(const cap of seats){
+  const start=cap.position.clone(),rot=cap.quaternion.clone(),seat=borrowStool(cap);
+  seat.update(1);assert.ok(seat.ready);
+  seat.sit();assert.ok(seat.seated);
+  seat.putBack();assert.ok(seat.update(1));assert.ok(!seat.seated);
+  assert.ok(start.distanceTo(cap.position)<1e-6&&rot.angleTo(cap.quaternion)<1e-6,'seat returns to its original slot or step');
+ }
+ const loose=seats.filter(c=>c.userData.phrase);
  assert.equal(loose.length,8);
  const parents=loose.map(cap=>cap.parent!);
  for(const cap of loose)cap.removeFromParent();

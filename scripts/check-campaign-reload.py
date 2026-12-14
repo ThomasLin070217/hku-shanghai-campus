@@ -15,6 +15,8 @@ from playwright.sync_api import sync_playwright
 ORIGIN = os.environ.get('CAMPUS_URL', 'http://127.0.0.1:5250/')
 CHROME = os.environ.get('CHROME_PATH')
 ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--enable-unsafe-swiftshader']
+if os.environ.get('CAMPUS_ANGLE') == 'metal':
+    ARGS = ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-webgl']
 CAMPAIGN_KEY = 'hku.campaign.v1'
 
 # Count every chapter card shown in this document (the card sets data-chapter-card when it shows).
@@ -156,11 +158,19 @@ with sync_playwright() as p:
                              'reach_lawn', 'guardian_shutdown', 'reach_sports', 'door_opened', 'send_clearance', 'ending_finished'])
         page.goto(ORIGIN + '?experience=opening', wait_until='domcontentloaded', timeout=120000)
         ready(page)
-        try:
-            page.wait_for_function("() => !!document.getElementById('ending-credits')", timeout=8000)
-            credits = True
-        except Exception:
-            credits = False
+        # Wait for chapter attachment, not a graphics frame. Restored credits must
+        # already be painted and interactive when the chapter reports finished.
+        page.wait_for_function("() => __CAMPUS.campaign.debug.ending?.state?.().finished", polling=100, timeout=90000)
+        credits = page.evaluate('''() => {
+          const card = document.getElementById('ending-credits');
+          if (!card || getComputedStyle(card).opacity !== '1') return false;
+          return ['ending-play-again', 'ending-chapters'].every(id => {
+            const el = document.getElementById(id);
+            if (!el) return false;
+            const b = el.getBoundingClientRect();
+            return b.width > 0 && b.height > 0 && el.contains(document.elementFromPoint(b.x + b.width/2, b.y + b.height/2));
+          });
+        }''')
         state = page.evaluate("() => { const d = __CAMPUS.campaign.debug; return {stage: __CAMPUS.campaign.state()?.stage,"
                               " ending: d.ending?.state?.() ?? null, door: d.sports?.door?.() ?? null}; }")
         check('reload at done: the credits show at once', credits and state['stage'] == 'done', state)
@@ -174,7 +184,26 @@ with sync_playwright() as p:
         check('reload at done: the sports door is open, silently', door_open
               and 'door lock' not in page.evaluate("() => document.getElementById('toast')?.textContent ?? ''").lower(),
               page.evaluate("() => __CAMPUS.campaign.debug.sports?.door?.() ?? null"))
+        for width,height in [(1710,980),(1199,787),(844,390),(390,844)]:
+            page.set_viewport_size({"width":width,"height":height})
+            frames(page,2)
+            for el in ['#ending-chapters','#ending-play-again']:
+                b=page.locator(el).bounding_box()
+                assert b and 0<=b['x'] and b['x']+b['width']<=width and 0<=b['y'] and b['y']+b['height']<=height,(el,b)
+                page.locator(el).click(trial=True,timeout=8000)
+            print(width,height,"buttons visible and actionable")
+        page.locator("#ending-chapters").click()
+        page.locator(".story-start").wait_for(timeout=30000)
+        assert page.locator(".chapter").count()==4
+        print("levels",page.locator(".story-start").inner_text())
+        page.locator(".story-start").click()
+        ready(page)
+        page.locator("#ending-play-again").wait_for(timeout=30000)
+        page.locator("#ending-play-again").click()
+        ready(page)
+        assert page.evaluate("() => __CAMPUS.openingDebug.state().story.stage")== "crowd"
         check('no page errors (reload at done)', errors == [], errors)
+        print("PASS: completed save -> chapters -> continue -> credits -> restart at plaza")
         page.close()
 
         # 5. A save at `b4_flip` re-arms the automatic service-wall beat: after the reload the

@@ -42,6 +42,8 @@ CHROME = os.environ.get('CHROME_PATH')
 HEADLESS = os.environ.get('HEADLESS', '1') != '0'
 SHOTS = os.environ.get('SHOTS', '/tmp/one-world/pause-menu/')
 ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--enable-unsafe-swiftshader']
+if os.environ.get('CAMPUS_ANGLE') == 'metal':
+    ARGS = ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-webgl']
 VIEW = {'width': 1280, 'height': 800}
 PHONE = {'width': 390, 'height': 844}
 BASE = ORIGIN + '?experience=opening&intro=0&shell=1'
