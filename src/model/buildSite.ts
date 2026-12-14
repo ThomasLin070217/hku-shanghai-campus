@@ -101,14 +101,17 @@ function auditorium(s:BuildingSpec,m:M){const root=new T.Group();const mass=grou
  const baseGlazing={...m,clear:m.dark};
  for(const side of [-1,1]){glazedFace(glass,W*.83,8,0,0,side*D*.44,12,2,baseGlazing,false,undefined,true);glazedFace(glass,D*.88,8,side*W*.415,0,0,12,2,baseGlazing,true,undefined,true);}
 
- for(const side of [-1,1]){if(side<0)glazedFace(glass,W-2.4,H-10,0,9,side*(D/2+.1),14,3,m,false,undefined,true);else{const eastGlass=glazedFace(glass,W*.47,H-10,W*.24,9,D/2+.1,7,5,m,false,undefined,true);eastGlass.traverse(o=>{if(o instanceof T.Mesh&&(o.material as T.Material).userData?.surfaceRole==='glass')o.material=m.glass;});const signBay=glazedFace(glass,W*.46,H-10,-W*.25,9,D/2-3.8,7,3,m,false,undefined,true);
+ // C08: the broad white front projects past the side walls. Keep the room,
+ // landing, rear wall and the six floor levels on the calibrated footprint.
+ const frontWidth=1.14*W;
+ for(const side of [-1,1]){const W=side>0?frontWidth:s.width;if(side<0)glazedFace(glass,W-2.4,H-10,0,9,side*(D/2+.1),14,3,m,false,undefined,true);else{const eastGlass=glazedFace(glass,W*.47,H-10,W*.24,9,D/2+.1,7,5,m,false,undefined,true);eastGlass.traverse(o=>{if(o instanceof T.Mesh&&(o.material as T.Material).userData?.surfaceRole==='glass')o.material=m.glass;});const signBay=glazedFace(glass,W*.46,H-10,-W*.25,9,D/2-3.8,7,3,m,false,undefined,true);
  east=eastGlass;west=signBay;
  box(ent,'Recessed_exterior_terrace',W*.48,.25,4,-W*.25,8.8,D/2-1.8,m.silver);pane(ent,'Terrace_glass_guard',W*.46,1.05,-W*.25,9.5,D/2+.12,m.guard);box(ent,'Terrace_guard_handrail',W*.46,.06,.06,-W*.25,10.05,D/2+.13,m.frame);for(let i=0;i<=7;i++)box(ent,'Terrace_guard_post',.06,1.1,.06,-W*.48+i*W*.46/7,9.5,D/2+.13,m.frame);}for(const a of [-1,1]){box(framing,'Wide_frame',1.3,H-8,1.5,a*(W/2-.5),8+(H-8)/2,side*(D/2+.4),m.silver);box(framing,'Wide_frame',W,1.3,1.5,0,a===1?H-.6:8.6,side*(D/2+.4),m.silver);}}
  for(const x of [-W*.4,W*.4])box(framing,'Pilotis',1.1,8,1.1,x,4,D*.4,m.silver);
  // C08: the lower right service doors are opaque; the recessed upper entrance is glazed.
  box(ent,'Opaque_hall_service_doors',8,3,.18,W*.20,6.5,D/2+.3,m.silver);for(const x of [-4,0,4])box(ent,'Service_door_frame',.10,3,.22,W*.20+x,6.5,D/2+.4,m.frame);pane(ent,'Closed_upper_hall_glass_doors',6,3,-W*.25,10.5,D/2-3.6,m.clear);for(const x of [-3,0,3])box(ent,'Upper_hall_door_frame',.10,3,.18,-W*.25+x,10.5,D/2-3.5,m.frame);box(ent,'Hall_door_canopy',11,.22,2.4,0,8.1,D/2+1.3,m.silver);
- finishAuditorium(framing,east,west,s);
- addHallSign(framing,W,D,m.white);
+ finishAuditorium(framing,east,west,{...s,width:frontWidth});
+ addHallSign(framing,frontWidth,D,m.white);
  box(rt,'Flat_hall_roof',W,.25,D,0,H-.4,0,m.roof);for(const k of [-1,1])box(rt,'Hall_roof_edge',W,.6,.3,0,H-.1,k*D/2,m.silver);box(rt,'Service_volume_PROVISIONAL',6,1.3,8,7,H+.4,-7,m.equipment);return root;
 }
 /** Watertight strip with variable level; preserves a true open sunken courtyard. */

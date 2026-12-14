@@ -1,5 +1,9 @@
 [
   {
+    "name": "CDS-1 ceiling and welcome pair, B6 north wall and sliding doors",
+    "passed": true
+  },
+  {
     "name": "Bus inside to exit",
     "seconds": 2.0166666666666666,
     "end": [

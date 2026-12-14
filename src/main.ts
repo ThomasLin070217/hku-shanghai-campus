@@ -163,8 +163,7 @@ let syncPauseCard=()=>{};
 }
 if(openingMode){
  // One world: after Chapter 1 the campaign runs B4 → lawn → sports hall → ending
- // in this page, on this campus model, explorer and HUD, in first person.
- explorer.lockView('first');
+ // in this page. Walking uses the player's saved view; only scripted shots take the lens.
  let dragControls=false;
  const host=createCampaignHost({context:{
   scene:viewer.scene,root:()=>asset.root,explorer,notify,atmosphere:()=>atmosphere,

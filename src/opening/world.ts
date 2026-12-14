@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {createWelcomePair} from './welcomePair';
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js';
 import {campusFont} from '../model/fonts';
 import {glassMaterial} from '../model/glazing';
@@ -488,7 +489,7 @@ function buildB6Hall(root:T.Group){
  // Walls in the solid margin; each inner face lands on the walkable plane.
  box(group,'opening-b6-wall-west',WALL,hall.clearHeight,hall.z1-hall.z0,hall.x0-WALL/2,F+hall.clearHeight/2,(hall.z0+hall.z1)/2,materials.wall);
  box(group,'opening-b6-wall-east',WALL,hall.clearHeight,hall.z1-hall.z0,hall.x1+WALL/2,F+hall.clearHeight/2,(hall.z0+hall.z1)/2,materials.wall);
- box(group,'opening-b6-wall-north',hall.x1-hall.x0,WALL,hall.z1-hall.z0,(hall.x0+hall.x1)/2,F+hall.clearHeight/2,hall.z0-WALL/2,materials.wall);
+ box(group,'opening-b6-wall-north',hall.x1-hall.x0,hall.clearHeight,WALL,(hall.x0+hall.x1)/2,F+hall.clearHeight/2,hall.z0-WALL/2,materials.wall);
  // The front wall is split around the entrance, with the lintel above it.
  box(group,'opening-b6-wall-front-west',doorL-hall.x0,hall.clearHeight,WALL,(hall.x0+doorL)/2,F+hall.clearHeight/2,front-WALL/2,materials.wall);
  box(group,'opening-b6-wall-front-east',hall.x1-doorR,hall.clearHeight,WALL,(doorR+hall.x1)/2,F+hall.clearHeight/2,front-WALL/2,materials.wall);
@@ -576,6 +577,7 @@ export function createOpeningWorld(){
  const bus=buildBus(root,busMaterials());
  const dinner=buildDinner(root);
  const hall=buildB6Hall(root);
+ const pair=createWelcomePair();root.add(pair.root);
 
  let doorT=0;         // 0 closed, 1 fully open
  let incident=false;
@@ -600,7 +602,8 @@ export function createOpeningWorld(){
   dinner.roomLights.forEach((light,index)=>{light.color.setHex(next?0xff5a45:index===0?0xc7b8ff:0x91beff);light.intensity=next?7:30;});
   for(const [index,light] of hall.roomLights.entries()){light.color.setHex(next?0xff5a45:index===0?0xfff1d8:0xffe6c0);light.intensity=next?5:index===0?34:22;}
  }
- function update(state:{incident:boolean;laptopAcquired:boolean;doorOpen:boolean;invitationRead?:boolean},dt:number){
+ function update(state:{incident:boolean;laptopAcquired:boolean;doorOpen:boolean;invitationRead?:boolean},dt:number,player?:T.Vector3){
+  pair.update(dt,player);
   // dt may be zero (paused frame): animation must not advance, state must not reset.
   if(dt>0){
    const goal=state.doorOpen?1:0;

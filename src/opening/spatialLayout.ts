@@ -131,9 +131,9 @@ export const B4_LIFT={
  /** How long the doors wait for a passenger before the car leaves. */
  dwellSeconds:1.4,
  /** 5F: the landing is the car footprint plus a 3.0 m lobby, then a 6.0 m corridor. */
- lobbyDepth:3.0,corridorLength:6.0,corridorWidth:1.8,
+ lobbyDepth:3.0,corridorLength:6.0,corridorWidth:2.4,
  /** The principal's office door closes the corridor. Task E builds what is behind it. */
- officeDoor:{width:1.0,height:2.20},
+ officeDoor:{width:1.2,height:2.20},
 } as const;
 
 /**

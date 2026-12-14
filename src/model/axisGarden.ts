@@ -96,11 +96,11 @@ export function addStairHandrails(parent:T.Object3D){
  }
  for(let i=0;i<L.stairCount;i++){
   const top=stairHeight(i),front=STAIR_BACK+(i+1)*L.stairRun;
-  box('Tread_nosing',L.stairWalkWidth,.03,.05,0,top-.015,front-.018,lip);
+  box('Tread_nosing',L.stairWalkWidth,.03,.05,0,top-.012,front-.018,lip);
   box('Tread_shadow_line',L.stairWalkWidth,.022,.009,0,top-.042,front+.002,groove);
   if(i%3===2)for(const side of [-1,1]){
    const w=(L.stairWidth-L.stairWalkWidth)/2,x=side*(L.stairWalkWidth+w)/2,y=stairHeight(i-2);
-   box('Seat_nosing',w,.048,.075,x,y-.024,front-.028,lip);
+   box('Seat_nosing',w,.048,.075,x,y-.021,front-.028,lip);
    box('Seat_reveal',w,.038,.012,x,y-.068,front+.003,groove);
    for(let j=1;j<4;j++)box('Seat_stone_joint',.015,.49,.009,side*(L.stairWalkWidth/2+j*w/4),y-.25,front+.001,groove);
   }

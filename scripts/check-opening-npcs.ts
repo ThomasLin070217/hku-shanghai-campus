@@ -18,6 +18,20 @@ for(const spec of OPENING_CAST){
  assert.ok(head.geometry,'reuse the shared character rig');
 }
 const coordinator=npcs.root.getObjectByName('opening-staff')!;
+{
+ const guest=new T.Vector3(58,.02,-60);
+ npcs.startStaffTalk(guest);
+ for(let i=0;i<240;i++){
+  npcs.update(1/60,false,false,guest);
+  const {x,y,z}=coordinator.position;
+  assert.ok(!world.blocked(x,z,y),'staff approach must use the open aisle');
+ }
+ const distance=guest.distanceTo(coordinator.position);
+ assert.ok(distance>2&&distance<3,'coordinator stops within speaking distance');
+ const facing=new T.Vector3(0,0,-1).applyAxisAngle(new T.Vector3(0,1,0),coordinator.rotation.y);
+ assert.ok(facing.dot(guest.clone().sub(coordinator.position).normalize())>.999,'coordinator faces the new arrival');
+ npcs.reset();
+}
 // The High Table Dinner is seated (2026-11-26). Every seated guest has both legs
 // swung forward and the body lowered onto a chair from the same list the scenery
 // draws; the forecourt pair has no chair nearby and stays standing.

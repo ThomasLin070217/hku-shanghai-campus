@@ -185,20 +185,20 @@ check(inside(D.evacSign.x, D.evacSign.z, corridorRect) && D.evacSign.y > FLOOR +
  'geometry:dressing-evac', `the evacuation notice must hang on a corridor wall at eye height, read ${JSON.stringify(D.evacSign)}`);
 check(D.evacSign.z <= LIFT_LANDING.corridorZ0 + .05, 'geometry:dressing-evac-wall',
  `the evacuation notice must be on the corridor's north wall ${LIFT_LANDING.corridorZ0}, read z ${D.evacSign.z}`);
-// E.11: the trolley stands mid-corridor, not against a wall. Its rotated footprint is the
+// The trolley parks clear of the walk line at the north wall. Its rotated footprint is the
 // deck's .60 × .95 m box at its yaw, so "clear of the walls" is a computed reach, not a centre.
 const trolleyHalfX = .30 * Math.abs(Math.cos(D.trolley.yaw)) + .475 * Math.abs(Math.sin(D.trolley.yaw));
 const trolleyHalfZ = .30 * Math.abs(Math.sin(D.trolley.yaw)) + .475 * Math.abs(Math.cos(D.trolley.yaw));
 check(inside(D.trolley.x, D.trolley.z, corridorRect) && near(D.trolley.y, FLOOR, 1e-9),
  'geometry:dressing-trolley', `the trolley must stand on the 5F corridor floor, read ${JSON.stringify(D.trolley)}`);
-check(D.trolley.z - trolleyHalfZ > LIFT_LANDING.corridorZ0 + .28 && D.trolley.z + trolleyHalfZ < LIFT_LANDING.corridorZ1 - .28,
+check(D.trolley.z - trolleyHalfZ > LIFT_LANDING.corridorZ0 + .035 && D.trolley.z + trolleyHalfZ < CZ - .45,
  'geometry:dressing-trolley-clear',
  `the trolley must stand clear of both corridor walls (${LIFT_LANDING.corridorZ0}…${LIFT_LANDING.corridorZ1}), reach ${r4(D.trolley.z - trolleyHalfZ)}…${r4(D.trolley.z + trolleyHalfZ)}`);
 check(D.trolley.x - trolleyHalfX > corridorRect.x0 + .4 && D.trolley.x + trolleyHalfX < corridorRect.x1 - .4,
  'geometry:dressing-trolley-mid',
  `the trolley must stand mid-corridor, not in either mouth, reach ${r4(D.trolley.x - trolleyHalfX)}…${r4(D.trolley.x + trolleyHalfX)}`);
 check(Math.abs(Math.sin(D.trolley.yaw)) > .5, 'geometry:dressing-trolley-angled',
- `the trolley must be angled across the walk, as if abandoned, read yaw ${D.trolley.yaw}`);
+ `the trolley must be aligned with the wall, read yaw ${D.trolley.yaw}`);
 check(inside(D.flickerPanel.x, D.flickerPanel.z, corridorRect) && near(D.flickerPanel.y, LIFT_LANDING.ceilBottom - .02, 1e-9),
  'geometry:dressing-flicker', `the flickering panel must be a corridor ceiling panel, read ${JSON.stringify(D.flickerPanel)}`);
 check(B4_OFFICE.doorSwingSeconds >= .6 && B4_OFFICE.doorSwingSeconds <= 1.2, 'geometry:door-swing-seconds',
@@ -415,10 +415,10 @@ let swingMs = -1;
 for (let i = 0; i < 400; i++) {
  tickOffice(CX, CZ, FLOOR);
  const d = officeDebug().door;
- if (midSwing === null && d.swinging && d.angle <= swingTarget * .5) {
+ if (midSwing === null && d.swinging && d.angle >= swingTarget * .5) {
   midSwing = {angle: d.angle, blocked: blockedAt(samples(doorLeg), FLOOR).length, swinging: d.swinging};
  }
- if (!d.swinging && d.angle <= d.target + 1e-6) { swingMs = Date.now() - swingStart; break; }
+ if (!d.swinging && Math.abs(d.angle-d.target) < 1e-4) { swingMs = Date.now() - swingStart; break; }
  const until = Date.now() + 16;
  while (Date.now() < until) { /* let the wall clock reach the next frame */ }
 }

@@ -145,7 +145,18 @@ export function createOpeningNPCs(){
    new T.Vector3(spread,y,DOOR.z+(index%3)*.12)];
  });
  const pathIndex=OPENING_CAST.map(()=>0);
- const startStaffTalk=()=>{staffTarget=new T.Vector3(61.5,.02,-59.0);};
+ const startStaffTalk=(player:T.Vector3)=>{
+  // Keep the coordinator in the open portal, stop two metres short of
+  // the player and never retrace a sightline through the timber partition.
+  const start=staff.root.position;
+  const toward=player.clone().sub(start);toward.y=0;
+  const travel=Math.max(0,toward.length()-2.1);
+  staffTarget=start.clone().addScaledVector(toward.normalize(),Math.min(3.35,travel));
+  staffTarget.x=T.MathUtils.clamp(staffTarget.x,60.65,64);
+  // Approach along the aisle between the first table and the planter.
+  // A straight diagonal to the entrance catches the corner of a chair.
+  staffTarget.z=T.MathUtils.clamp(staffTarget.z,-61.35,-59.3);
+ };
  const beginLeaving=()=>{leaving=true;staffTarget=null;for(const index of seats.keys())stand(index);};
  const reset=()=>{
   staffTarget=null;leaving=false;pathIndex.fill(0);
@@ -196,13 +207,15 @@ export function createOpeningNPCs(){
    // A seated guest is still: `animate()` would put the legs back under the body.
    if(seats.has(index))continue;
    if(actor===staff&&staffTarget){
-    const dx=staffTarget.x-actor.root.position.x,dz=staffTarget.z-actor.root.position.z,distance=Math.hypot(dx,dz);
+    const dx=staffTarget.x-actor.root.position.x;
+    const lateral=T.MathUtils.clamp((63.45-actor.root.position.x)/.6,0,1);
+    const dz=(staffTarget.z-actor.root.position.z)*lateral,distance=Math.hypot(dx,dz);
     if(distance>.12){
-     // Walk-and-talk: the coordinator leads the player toward the dinner tables.
-     const step=Math.min(distance,.85*dt);
+     // Approach the guest, then use the idle facing below.
+     const step=Math.min(distance,1.15*dt);
      actor.root.position.x+=dx/distance*step;actor.root.position.z+=dz/distance*step;
      actor.root.rotation.y=Math.atan2(-dx,-dz);
-     actor.animate(dt,step,true,0,.85);
+     actor.animate(dt,step,true,0,1.15);
      continue;
     }
     staffTarget=null;

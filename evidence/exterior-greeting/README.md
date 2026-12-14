@@ -1,0 +1,5 @@
+# Exterior greeting and B6 (local review)
+
+Isolated 1280 × 760 Chrome profile, high quality. The 36.087-second in-engine sequence uses two existing exterior recordings and the greeting, followed by a two-second dinner card. The host stills come from the in-engine timeline; the avatar image is from a real V toggle. Sky, detail, pair, lobby, cabin, corridor and office are fixed inspection-camera frames in the same live renderer, not a claim that a saved game walked between them. The white frame is a photo-based projection fit, not a survey. The lobby and upper level remain at 5.10 m and 21.06 m.
+
+Checks: npm run check:all (offline lift leg), npm run check:prologue-browser (desktop and simulated 390 × 844), npm run check:lift (separate Chrome walk via the B6 checkpoint, call, ascent, doors and exit to corridor), npm run export:glb, npm run validate:glb, npm run build:strict and the payload gate on dist. Additional interactive inspection confirmed V toggles back, does not switch in the backpack, and third person survives a local save reload. Phone hardware and a complete campaign walkthrough were not tested.

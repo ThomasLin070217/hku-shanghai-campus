@@ -124,8 +124,10 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
   * story carry pose are set together, so the open MacBook never shows one frame in the walking pose. */
  const showViewModel=()=>{if(opening)firstPerson.setCarry(deviceOpen);arms.visible=firstPersonVisible({enabled,first:game.view==='first',story:opening,deviceOpen,hidden:firstPersonHidden});};
  function updateCamera(dt:number){const p=game.body.position;
-  student.root.visible=enabled&&game.view==='third';showViewModel();
-  if(game.view==='first'){
+  // Scripted cameras hide the body without changing the saved walking preference.
+  const scripted=storyCamera||game.cameraLift>0||!!document.body.dataset.campaignFocus||document.body.classList.contains('prologue-active');
+  student.root.visible=enabled&&!scripted&&game.view==='third';showViewModel();
+  if(game.view==='first'||scripted){
    camera.position.copy(p).y+=C.eyeHeight+game.cameraLift+(bob&&!game.paused&&game.body.grounded&&Math.hypot(game.body.velocity.x,game.body.velocity.z)>.1?Math.sin(game.timeMs*.012)*.018:0);camera.rotation.set(-game.pitch,game.yaw,0,'YXZ');actualDistance=0;
   }else{
    const target=p.clone().add(new T.Vector3(0,C.targetHeight,0));
@@ -160,7 +162,7 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
   setStoryCamera(active:boolean){if(storyCamera===active)return;storyCamera=active;clear();if(!active)updateCamera(0);},
   setFirstPersonHidden(hidden:boolean){firstPersonHidden=hidden;showViewModel();},setComfort(fov:number,shake:boolean){camera.fov=T.MathUtils.clamp(fov,60,90);camera.updateProjectionMatrix();bob=shake;}, get game(){return game;},get position(){return game.body.position;},get world(){return world;},get enabled(){return enabled;},get state(){return{...game.observe(),yaw:game.yaw,pitch:game.pitch,distance,actualDistance,locked:locked(),compat,touchSprint,keys:[...keys]};},
   setSensitivity(v:number){sensitivity=T.MathUtils.clamp(v,.0004,.006);},
-  /** Pin the view (story mode keeps first person) or pass null to give the V toggle back. */
+  /** Pin a view for a special mode or pass null to restore the V toggle. */
   lockView(view:'first'|'third'|null){viewLock=view;if(view){game.view=view;updateCamera(1);}},get viewLock(){return viewLock;},takeover(){pause('human_takeover');},enableAI(){if(locked())document.exitPointerLock();clear();game.enableAI();},
   setEnabled(v:boolean){if(!v)deviceView.show(false);game.inventoryOpen=false;enabled=v;pause('mode_change');student.root.visible=v&&game.view==='third';showViewModel();if(v)updateCamera(1);},
   inspectAt(x:number,y:number,z:number,heading=0){pause('qa_inspection');student.gait.reset();student.animate(.02,0,true,0);game.body.position.set(x,y,z);game.body.velocity.set(0,0,0);game.yaw=heading;game.pitch=0;turn=heading;student.root.position.copy(game.body.position);updateCamera(1);},

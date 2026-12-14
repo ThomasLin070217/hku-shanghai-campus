@@ -23,6 +23,7 @@ import {createHallRouter,crowdArrivals,dinnerTables,crowdWorld} from './crowdArr
 import {getGraphicsQuality} from '../viewer/graphicsQuality';
 import {createOpeningFleet} from './robots';
 import {createOpeningNPCs} from './npcs';
+import {WELCOME_PAIR} from './welcomePair';
 import {createB6FlipWall} from './b6FlipWall';
 import {createOpeningUI} from './ui';
 import {drawOpeningMap} from './map';
@@ -64,7 +65,7 @@ export function createOpeningExperience(
  getCampaign?:()=>CampaignHost|undefined,
 ){
  const g=explorer.game,stage=document.querySelector<HTMLElement>('.stage')!;
- let story=createOpeningState(),runtime=createOpeningRuntime(),settings:Settings={...DEFAULT_SETTINGS,music:.2},modal:OpeningModal=null,computerPage:ComputerPage='tasks';
+ let story=createOpeningState(),runtime=createOpeningRuntime(),settings:Settings={...DEFAULT_SETTINGS,fov:64,music:.2},modal:OpeningModal=null,computerPage:ComputerPage='tasks';
  /** Bumped when open() shows a dialog that was not already up (a reopen after a close counts): the UI keys its dialog on it. */
  let modalSerial=0;
  let worldThreat:WorldThreat=loadWorldThreat();
@@ -101,6 +102,7 @@ export function createOpeningExperience(
    // Keep the spawn clear and keep every student off the parked shuttle.
    if(Math.hypot(x-O.handoff[0],z-O.handoff[2])<2.6)continue;
    if(x>59.2&&x<69.6&&Math.abs(z-O.bus.z)<2.6)continue;
+   if(Math.hypot(x-WELCOME_PAIR.x-.5,z-WELCOME_PAIR.z+.18)<1.62)continue;
    if(out.some(p=>Math.hypot(p.x-x,p.z-z)<1.15))continue;
    out.push({x,z,yaw:0,scale:.93+random()*.13});
   }
@@ -216,7 +218,13 @@ export function createOpeningExperience(
  function startStaffIntro(force=false){
   if(staffTalkStarted&&!force)return;
   staffTalkStarted=true;staffTalkDone=false;staffTalkClock=0;staffTalkLine=0;staffVoiceStarted=false;
-  npcs.startStaffTalk();
+  npcs.startStaffTalk(g.body.position);
+  // The first greeting used to play over an arbitrary view of a wall. A single
+  // eyeline cut puts the coordinator in shot without locking the mouse.
+  if(!force&&!g.armed&&!g.owner){
+   const to=npcs.staffPosition().sub(g.body.position);
+   g.yaw=Math.atan2(-to.x,-to.z);g.pitch=.085;
+  }
   // The High Table Dinner's toast. It plays once, under the coordinator's speech,
   // on the story bus; the cue ships with the game but never with the first click,
   // so it is fetched here, the one moment it can be heard.
@@ -614,7 +622,7 @@ export function createOpeningExperience(
   // checkpoint start at `b6` lands directly on `to_b6` and is armed on its first tick.
   setOfficeArmed(story.stage!=='crowd'&&story.stage!=='to_b5');
   if(modal!=='caught'&&failed)failed=false;
-  if(story.stage==='to_b5'&&!staffTalkStarted&&!staffTalkDone&&!g.panel&&!g.inventoryOpen&&!g.paused&&g.body.position.distanceTo(new T.Vector3(...O.staff))<6.5){
+  if(story.stage==='to_b5'&&!staffTalkStarted&&!staffTalkDone&&!g.panel&&!g.inventoryOpen&&!g.paused&&g.body.position.z<-58.45&&g.body.position.z>-62.6&&g.body.position.distanceTo(new T.Vector3(...O.staff))<6.5){
    startStaffIntro();
   }
   if(staffTalkStarted&&!staffTalkDone){
@@ -769,7 +777,7 @@ export function createOpeningExperience(
   const r=alert&&hunting?fleet.update(0,g.body.position,active,true):fleet.standby(active&&fleetShown);robotState=r.state;robotWarning=r.warning;
   // The shuttle is parked scenery now: its door stays closed and the paper
   // invitation never appears — the invitation lives on the phone.
-  getWorld()?.update({incident:alert,laptopAcquired:story.laptop_acquired,doorOpen:false,invitationRead:true},g.paused?0:dt);
+  getWorld()?.update({incident:alert,laptopAcquired:story.laptop_acquired,doorOpen:false,invitationRead:true},g.paused?0:dt,g.body.position);
   // The sky is owned by the persistent world state, not by the chapter flag.
   // A sealed runtime without a world record is repaired here, and a purged
   // world record always wins over a stale curtain flag.

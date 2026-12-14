@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as T from 'three';
 import {CampusGame} from '../src/exploration/game';
+import {createOpeningWorld} from '../src/opening/world';
 import {createNavigation} from '../src/exploration/navigation';
 import {BUILDINGS,SITE} from '../src/model/campusParameters';
 import {OPENING as O,atDinnerReturn,B6_HALL,B4_LIFT as L6} from '../src/opening/spatialLayout';
@@ -20,6 +21,27 @@ import {disposeAsset} from '../src/model/buildCampus';
 const baseline=buildSite(),opening=buildSite(undefined,undefined,true);
 const baseIndex=sceneRegistry(baseline.root),index=sceneRegistry(opening.root);
 const results:object[]=[];
+{
+ const trim=index.entities.filter(e=>e.name==='B4_dropped_ceiling_perimeter');
+ assert.equal(trim.length,4);
+ assert.ok(trim.every(e=>e.bounds.min[0]>=O.b4.x0&&e.bounds.max[0]<=O.b4.x1),'ceiling trim escaped into the street');
+ assert.equal(index.get('B04-P-0f5ffdf8b9a4')?.center[0],O.b4.x0+.15);
+ const leaves=['north','south'].map(dir=>opening.root.getObjectByName('B4_lift_door_'+dir));
+ assert.ok(leaves.every(o=>o?.parent&&typeof o.userData.closedZ==='number'),'compaction merged a sliding car door');
+ assert.equal(index.entities.filter(e=>e.name==='B6_landing_shutter').length,4);
+ const overlay=createOpeningWorld();
+ try{
+  overlay.root.updateMatrixWorld(true);
+  const north=new T.Box3().setFromObject(overlay.root.getObjectByName('opening-b6-wall-north')!);
+  assert.ok(Math.abs(north.max.z-B6_HALL.interior.z0)<.001&&Math.abs(north.min.y-O.b6.floor)<.001&&Math.abs(north.max.y-O.b6.floor-B6_HALL.interior.ceiling)<.001,
+   'the lobby north wall must not become a floating slab through the lift');
+  for(const id of ['CDS1_demo_dog','CDS1_demo_host']){
+   const bounds=new T.Box3().setFromObject(overlay.root.getObjectByName(id)!);
+   assert.ok(bounds.min.x>60&&bounds.min.z>6&&Math.abs(bounds.min.y-.08)<.002,'welcome pair must stand clear of the entrance');
+  }
+ }finally{overlay.dispose();}
+ results.push({name:'CDS-1 ceiling and welcome pair, B6 north wall and sliding doors',passed:true});
+}
 const w=createNavigation(BUILDINGS,SITE,true),g=new CampusGame(w,BUILDINGS,SITE);
 function route(name:string,start:readonly number[],points:readonly (readonly number[])[]){g.body.position.fromArray([...start]);g.body.velocity.set(0,0,0);g.paused=false;g.body.grounded=true;let total=0;
  for(const [x,z]of points){let count=0;while(Math.hypot(x-g.body.position.x,z-g.body.position.z)>.08&&count<14000){g.yaw=Math.atan2(-(x-g.body.position.x),-(z-g.body.position.z));g.human={forward:1,right:0,sprint:false};g.step(1/120);count++;}assert.ok(count<14000,`${name} blocked toward ${x},${z}, at ${g.body.position.toArray()}, contacts ${JSON.stringify(g.body.contacts)}`);total+=count;}
