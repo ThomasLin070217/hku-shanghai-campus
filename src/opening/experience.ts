@@ -14,7 +14,7 @@ import {LAWN_APPROACH} from '../campaign/lawnChapter';
 import {createOpeningRuntime,damageOpeningHearts,healOpeningHearts,syncRuntimeWithStory,OPENING_RESPAWN_GRACE_SECONDS,OPENING_MAX_HEARTS,type OpeningRuntime} from './runtime';
 import {loadWorldThreat,sealWorld,resetWorldThreat,tryPurgeWorld,markLionDefeated,markPowerCut,markLocalModelCleared,cloneWorldThreat,type WorldThreat} from '../gameplay/worldThreat';
 import {createThreatRefresh} from './threatRefresh';
-import {OPENING as O,OPENING_WORLD_REVISION,dinnerChairPlaces} from './spatialLayout';
+import {OPENING as O,OPENING_WORLD_REVISION,atDinnerReturn,dinnerChairPlaces} from './spatialLayout';
 import {B4_OFFICE,officeDebug,officeDoorOffered,openOfficeDoor,resetOffice,setOfficeArmed,setOfficeCue} from './b4Office';
 import {resetLift} from './lift';
 import {createStudentCrowd,crowdVariants} from '../gameplay/studentCrowd';
@@ -71,6 +71,7 @@ export function createOpeningExperience(
  const refreshThreat=createThreatRefresh(1);
  let saveMessage='Progress saves on this device.',saveTick=0,announcePending=false,protectedSave=false,ownsSave=false,storageOkay=true,lastSave=0,stamp='',disposed=false,failed=false,scanClock=0,wasPaused=true;
  let warmedStage:string|undefined;
+ let pendingCampaignPose=false;
  let incidentClock=0,disturbancePlayed=false,incidentQueued=false,heartbeatClock=0,chaseCueClock=0,respawnGrace=0,compatBeforePanel=false;
  /** True when Settings was opened from the pause card: closing it must return to the card (S-03). */
  let settingsFromPause=false;
@@ -310,7 +311,14 @@ export function createOpeningExperience(
   // the subtitle line and the "talk to the coordinator" objective (S-06) — the same
   // derivation `startAtCheckpoint` makes.
   staffTalkStarted=false;staffTalkDone=story.stage!=='crowd'&&story.stage!=='to_b5';staffTalkClock=0;staffTalkLine=0;staffVoiceStarted=false;acceptVoicePlayed=false;acceptVoiceBusy=false;repeatVoiceBusy=false;npcs.reset();fleet.reset();resetCrowd(story.stage);
-  if(validPose(s)&&!staleErrandPose(s)&&story.stage!=='incident'&&story.stage!=='to_b4')pose(s.position,s.yaw);else safePose();
+  // On first load the host is created *after* the opening. An invalid pose
+  // needs its chapter's safe point, not the Chapter 1 fallback at B4.
+  pendingCampaignPose=false;
+  if(validPose(s)&&!staleErrandPose(s)&&story.stage!=='incident'&&story.stage!=='to_b4')pose(s.position,s.yaw);
+  else{
+   pendingCampaignPose=story.stage==='complete'&&!getCampaign?.();
+   safePose();
+  }
   g.pitch=s.pitch;applySettings();
   if(failed)open('caught');
   else if(story.stage==='complete')completePending=true;
@@ -380,6 +388,8 @@ export function createOpeningExperience(
  }
  function outcome(ok:boolean,code:string,message:string):Outcome{return{ok,code,message};}
  function target(){
+  // No pickup or coordinator interaction is possible after the errand.
+  if(story.laptop_acquired)return null;
   const staffRoot=npcs.staffRootPosition();
   const nearStaff=story.stage==='to_b6'&&staffTalkDone&&!acceptVoiceBusy&&!story.laptop_acquired&&g.body.position.distanceTo(staffRoot)<3.2;
   const repeat=nearStaff?{id:'opening-staff-repeat',position:[staffRoot.x,staffRoot.y,staffRoot.z] as [number,number,number],label:'Ask the coordinator about the laptop'}:null;
@@ -624,14 +634,12 @@ export function createOpeningExperience(
   if(story.stage==='return_b5'&&story.laptop_acquired){
    incidentClock+=dt;
    if(!runtime.curtain_deployed&&!disturbancePlayed&&incidentClock>1.1){disturbancePlayed=true;audio.openingCue('disturbance');notify('A low mechanical vibration rolls across the campus.');}
-   // "Outside" now means outside Building 6: the pickup is on its 5F, so the seal
-   // waits for the exit down the entrance stair instead of firing on the office floor.
-   const outside=g.body.position.z>O.b6.z1+1.5||incidentClock>4.2;
-   if(!runtime.curtain_deployed&&outside)beginIncident();
-  }
-  if(story.stage==='return_b5'&&g.body.position.distanceTo(new T.Vector3(...O.returnPoint))<3.3){
-   transition('return_b5');worldThreat=sealWorld();runtime={...runtime,curtain_deployed:true};atmo()?.startIncident();audio.openingAmbience('dark');
-   notify('The dinner hall is empty. Chairs are overturned. Open the MacBook with C.');
+   // The timer is foreshadowing only. Walking back into the dinner hall,
+   // not waiting in the office or taking the lift, seals the campus.
+   if(atDinnerReturn(g.body.position)&&transition('return_b5')){
+    beginIncident(false);
+    notify('The dinner hall is empty. Chairs are overturned. Open the MacBook with C.');
+   }
   }
   const alert=story.campus_alert_triggered||runtime.curtain_deployed;
   const active=alert&&fleetHunts();
@@ -665,6 +673,9 @@ export function createOpeningExperience(
   try{params.delete('fresh');const query=params.toString();history.replaceState(null,'',location.pathname+(query?'?'+query:'')+location.hash);}catch{/* the URL is cosmetic */}
  }else try{raw=localStorage.getItem(OPENING_SAVE_KEY);const saved=raw?parseOpeningSave(JSON.parse(raw)):null;if(saved){restore(saved);loadedAt=saved.savedAt;saveMessage='Opening checkpoint restored.';}else{g.inventory.slots.fill(null);g.inventory.revision++;safePose();if(raw){protectedSave=true;saveMessage='Unrecognized save protected. Restart to back it up.';}}}catch{g.inventory.slots.fill(null);g.inventory.revision++;safePose();protectedSave=!!raw;storageOkay=false;saveMessage='Save unavailable. A new session is ready.';}
  const requestedCheckpoint=openingCheckpoint(params.get('checkpoint'));
+ // Consume a valid chapter link on the first successful save only. Leaving
+ // it in the URL made Refresh start another run with a different MacBook.
+ checkpointInURL=requestedCheckpoint!==null;
  if(requestedCheckpoint)startAtCheckpoint(requestedCheckpoint);
  // A Chapter 1 checkpoint begins in Chapter 1's own daylight world: a sealed/purged
  // record from an earlier campaign must not leak in (`R-07`). This runs before the world
@@ -704,6 +715,10 @@ export function createOpeningExperience(
  }
  function update(dt:number){
   if(disposed)return;
+  if(pendingCampaignPose){
+   pendingCampaignPose=false;
+   if(!requestedCheckpoint&&campaign())safePose();
+  }
   if(completePending){completePending=false;if(story.stage==='complete'&&!campaign()&&!failed&&!modal)open('complete');}
   // The chapter card is the campaign's only title: a wake or title still pending from
   // Chapter 1 ends here, so it never letterboxes the HUD or holds the player still.

@@ -46,6 +46,34 @@ interface LawnDebug{
 
 const device='campaign-lawn-check-mac',dt=1/120;
 
+// Closing the laptop or reloading partway through either circuit must not
+// reset the puzzle. A draft never grants an extra milestone or crosses runs.
+{
+ const id='interrupted-mac',key='hku.lawn.board.v1.'+id;
+ const west=createGuardianLink(id),initial=[...west.tiles];
+ west.turn(0);west.turn(1);
+ assert.notDeepEqual(west.tiles,initial);
+ const oldDraft=saved.get(key)!;
+ assert.deepEqual(createGuardianLink('fresh-mac').tiles,initial);
+ const resumed=createGuardianLink(id);
+ assert.deepEqual(resumed.tiles,west.tiles);
+ for(const i of [0,0,5,5,5])resumed.turn(i);
+ assert.ok(resumed.send());assert.equal(saved.has(key),false);
+ assert.equal(createGuardianLink(id).armed,true);
+ assert.ok(resumed.hit());const east=[...resumed.tiles];
+ saved.set(key,oldDraft);
+ assert.deepEqual(createGuardianLink(id).tiles,east,'a West draft is ignored on East');
+ saved.set(key,'2999999999');
+ assert.deepEqual(createGuardianLink(id).tiles,east,'bad rotations are ignored');
+ resumed.turn(2);
+ const again=createGuardianLink(id);
+ assert.deepEqual(again.tiles,resumed.tiles);assert.notDeepEqual(again.tiles,east);
+ for(const i of [3,4,5,5,6,6])again.turn(i);
+ assert.ok(again.send());assert.ok(again.hit());
+ assert.equal(createGuardianLink(id).count,2);assert.equal(saved.has(key),false);
+ console.log('PASS both guardian drafts, round and device isolation, invalid data and legacy milestones');
+}
+
 /* The opening-mode world: one campus model, one navigation, one game. */
 const asset=buildSite(BUILDINGS,SITE,true);
 const world=createNavigation(BUILDINGS,SITE,true);

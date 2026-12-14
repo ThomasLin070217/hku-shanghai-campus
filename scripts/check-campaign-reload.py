@@ -93,11 +93,16 @@ with sync_playwright() as p:
         page.add_init_script(COUNT_CARDS)
         seeded = seed_campaign(page, ['enter_b4', 'keyboard_solved', 'flip_solved'])
         check('seed: opening complete, campaign at b4_breaker', seeded['story'] == 'complete' and seeded['stage'] == 'b4_breaker', seeded)
-        page.goto(ORIGIN + '?experience=opening', wait_until='domcontentloaded', timeout=120000)
+        # Reload the actual address. Navigating to a hand-built URL without
+        # checkpoint hid a bug that restarted the chapter with a new MacBook.
+        device = page.evaluate("() => __CAMPUS.campaign.state()?.deviceId")
+        check('a saved chapter link is consumed', page.evaluate("() => !new URL(location.href).searchParams.has('checkpoint')"), page.url)
+        page.reload(wait_until='domcontentloaded', timeout=120000)
         ready(page)
         frames(page)
         s = page.evaluate(SNAPSHOT)
         check('reload keeps the campaign stage', s['stage'] == 'b4_breaker', s)
+        check('reload keeps the paired MacBook', bool(device) and device == page.evaluate("() => __CAMPUS.campaign.state()?.deviceId"))
         check('reload opens no completion modal', s['modal'] is None and not s['dialog'], s)
         check('reload shows at most one chapter card', len(s['cards']) <= 1, s['cards'])
         check('reload asks for no gesture-less pointer lock', 'Pointer lock unavailable' not in s['toast'], s['toast'])
@@ -234,6 +239,28 @@ with sync_playwright() as p:
         s = page.evaluate(SNAPSHOT)
         check('reload at b4_flip: the stage holds at b4_breaker (nothing advances it)', s['stage'] == 'b4_breaker' and s['modal'] is None and not s['dialog'], s)
         check('no page errors (reload at b4_flip)', errors == [], errors)
+        page.close()
+
+        # 6. A prior layout invalidates the opening pose but not the campaign.
+        # Adjust only the revision of this context's real save after pagehide.
+        page = browser.new_page(viewport={'width': 1100, 'height': 700})
+        page.add_init_script(COUNT_CARDS)
+        seed_campaign(page, ['enter_b4', 'keyboard_solved', 'flip_solved', 'breaker_pulled',
+                             'macbook_connected', 'reach_lawn'], freeze=True)
+        page.goto(ORIGIN + '?experience=levels', wait_until='domcontentloaded', timeout=120000)
+        page.evaluate('''() => {
+          const key='hku.opening.v1', s=JSON.parse(localStorage.getItem(key));
+          s.worldRevision='old-layout-for-reload-test';
+          localStorage.setItem(key,JSON.stringify(s));
+        }''')
+        page.goto(ORIGIN + '?experience=opening', wait_until='domcontentloaded', timeout=120000)
+        ready(page)
+        frames(page)
+        restored = page.evaluate('''() => {
+          const c=__CAMPUS,p=c.explorer.game.body.position,entry=c.campaign.chapterEntry();
+          return {stage:c.campaign.state().stage,gap:Math.hypot(p.x-entry[0],p.z-entry[2])};
+        }''')
+        check('stale lawn pose resumes at the shelter, not B4', restored['stage'] == 'lawn' and restored['gap'] < .1, restored)
         page.close()
     finally:
         browser.close()

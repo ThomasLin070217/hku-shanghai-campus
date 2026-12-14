@@ -217,3 +217,9 @@ export const DINNER_HEAD={
  chairOffsets:[-2.35,-1.41,-.47,.47,1.41,2.35],
  chair:{w:.46,d:.47,h:.93},
 };
+
+/** A 3D arrival gate: neither the lift nor an upper floor counts as the hall. */
+export function atDinnerReturn(p:{x:number;y:number;z:number}):boolean{
+ const [x,y,z]=OPENING.returnPoint;
+ return (p.x-x)**2+(p.y-y)**2+(p.z-z)**2<3.3**2;
+}

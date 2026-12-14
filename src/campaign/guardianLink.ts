@@ -26,7 +26,8 @@ export function traceCircuit(tiles:readonly number[]){
 }
 
 // A field repair belongs to this run's MacBook, just like the B4 keycaps.
-// Keep only durable milestones. An interrupted charge can always be retried.
+// Keep the original milestone key readable by older builds. Store an unfinished
+// board separately; charge timing and held input never survive a reload.
 export function createGuardianLink(deviceId:string){
  const key='hku.lawn.relays.v1.'+deviceId;
  let progress=0;
@@ -39,10 +40,26 @@ export function createGuardianLink(deviceId:string){
   for(let j=0;j<turns;j++)p=rotate(p);
   return p;
  });
+ const draftKey='hku.lawn.board.v1.'+deviceId;
+ // Nine quarter-turn counts, not arbitrary masks: even a damaged save
+ // cannot change the tile shapes or bypass the circuit check.
+ const turns=Array<number>(9).fill(0);
  let tiles=board(Math.floor(progress/2));
+ if(deviceId&&(progress===0||progress===2))try{
+  const draft=localStorage.getItem(draftKey);
+  if(draft&&draft.length===10&&Number(draft[0])===progress&&/^[02][0-3]{9}$/.test(draft)){
+   for(let i=0;i<9;i++){
+    turns[i]=Number(draft[i+1]);
+    for(let n=0;n<turns[i];n++)tiles[i]=rotate(tiles[i]);
+   }
+  }
+ }catch{/* A missing draft leaves the round playable. */}
  function advance(){
   progress++;
-  try{if(deviceId)localStorage.setItem(key,String(progress));}catch{/* session only */}
+  turns.fill(0);
+  try{
+   if(deviceId){localStorage.setItem(key,String(progress));localStorage.removeItem(draftKey);}
+  }catch{/* session only */}
  }
  return {
   get count(){return Math.floor(progress/2);},
@@ -52,6 +69,8 @@ export function createGuardianLink(deviceId:string){
   turn(index:number){
    if(progress%2||progress===4||!Number.isInteger(index)||index<0||index>8)return;
    tiles[index]=rotate(tiles[index]);
+   turns[index]=(turns[index]+1)%4;
+   try{if(deviceId)localStorage.setItem(draftKey,progress+turns.join(''));}catch{/* session only */}
   },
   send(){
    if(progress%2||progress===4||!traceCircuit(tiles).connected)return false;

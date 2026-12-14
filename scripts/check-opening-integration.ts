@@ -4,7 +4,7 @@ import * as T from 'three';
 import {CampusGame} from '../src/exploration/game';
 import {createNavigation} from '../src/exploration/navigation';
 import {BUILDINGS,SITE} from '../src/model/campusParameters';
-import {OPENING as O,B6_HALL,B4_LIFT as L6} from '../src/opening/spatialLayout';
+import {OPENING as O,atDinnerReturn,B6_HALL,B4_LIFT as L6} from '../src/opening/spatialLayout';
 import {findPath} from '../src/exploration/pathfind';
 import {EXPLORATION as C} from '../src/exploration/config';
 import {buildSite} from '../src/model/buildSite';
@@ -38,7 +38,11 @@ const c=B6_HALL.counter;
 assert.ok(w.blocked((c.x0+c.x1)/2,(c.z0+c.z1)/2,O.b6.floor+.003),'the canteen counter must be solid');
 assert.ok(w.blocked((L6.x0+L6.x1)/2,L6.z1+ .06,O.b6.floor+.003),'the lift shaft wall must be solid');
 
+assert.equal(atDinnerReturn({x:pickupX,y:L6.landing,z:pickupZ}),false,'5F lift does not trigger lockdown');
+assert.equal(atDinnerReturn(g.body.position),false,'ground-floor lift does not trigger lockdown');
+assert.equal(atDinnerReturn({x:O.returnPoint[0],y:L6.landing,z:O.returnPoint[2]}),false,'wrong floor does not trigger lockdown');
 route('Building6 back to Building5',pickup,[...O.routeB6].reverse());
+assert.ok(atDinnerReturn(g.body.position),'the return route reaches the dinner hall lockdown trigger');
 // `routeErrand` is the same walk as `routeB6` (the MacBook errand lives in Building 6),
 // so walking it again would re-prove the leg above. Point the minimap contract at it instead.
 assert.equal(O.routeErrand,O.routeB6,'the errand marker route must be the B5 -> B6 walk');

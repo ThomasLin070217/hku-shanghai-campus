@@ -69,7 +69,7 @@ export function createKeyboardPanel(press:(key:string)=>unknown,leave:()=>void,c
   boot.disabled=typed!==B4_PHRASE;
   status.textContent=!boot.disabled?'All keys recovered. Press Enter to start CPU 01.'
    :missing?`Still missing ${B4_PHRASE.length-typed.length} keys. Check the platform.`
-   :`${typed.length} / 8   Pick up the gold keys or type their letters.`;
+   :`${typed.length} / 8   Pick up gold keys in any order, or type the phrase left to right.`;
  }
  (document.querySelector('.stage')??document.body).append(panel);
  panel.addEventListener('click',e=>{

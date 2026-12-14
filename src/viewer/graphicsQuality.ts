@@ -86,7 +86,7 @@ export interface ResolutionGovernor {
  * timing is never touched — only the render target resolution.
  */
 export function createResolutionGovernor(steps: readonly number[] = RESOLUTION_STEPS): ResolutionGovernor {
-  let index = 0, ema = 0;
+  let index = 0, ema = 0, longFrames = 0;
   // Reference cadence. Seeded at 60 Hz and only ever lowered when faster frames are
   // actually seen, so a machine that is slow from the first frame cannot raise its own
   // bar and escape adaptation.
@@ -97,8 +97,13 @@ export function createResolutionGovernor(steps: readonly number[] = RESOLUTION_S
     get step() { return index; },
     get frameMs() { return ema; },
     sample(frameMs: number) {
-      // Ignore tab-restore stalls, context loss and shader-compile hitches.
-      if (!Number.isFinite(frameMs) || frameMs <= 0 || frameMs > 250) return false;
+      // Ignore isolated stalls (tab restores / shader compilation), not an
+      // entire run below 4 fps. Bound the evidence from each consecutive stall.
+      if (!Number.isFinite(frameMs) || frameMs <= 0) { longFrames = 0; return false; }
+      if (frameMs > 250) {
+        if (++longFrames < 3) return false;
+        frameMs = 250;
+      } else longFrames = 0;
       if (warmup > 0) { warmup--; if (warmup === 0) ema = frameMs; return false; }
       ema = ema ? ema * .9 + frameMs * .1 : frameMs;
       if (ema < floorMs) floorMs = ema;
@@ -116,6 +121,6 @@ export function createResolutionGovernor(steps: readonly number[] = RESOLUTION_S
       index = next; slowFor = 0; fastFor = 0; settle = 750; ema = 0;
       return true;
     },
-    reset() { index = 0; ema = 0; floorMs = 1000 / 60; warmup = 45; settle = 0; slowFor = 0; fastFor = 0; restores = 0; },
+    reset() { index = 0; ema = 0; longFrames = 0; floorMs = 1000 / 60; warmup = 45; settle = 0; slowFor = 0; fastFor = 0; restores = 0; },
   };
 }
