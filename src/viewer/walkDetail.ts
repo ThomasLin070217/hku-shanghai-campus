@@ -1,3 +1,4 @@
+import {floatNormalClone} from '../model/staticBuffers';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -31,7 +32,7 @@ export function createWalkDetail(scene:T.Scene){
   }
   for(const group of bands.values()){
    if(group.length<2)continue;
-   const pieces=group.map(m=>m.geometry.clone().applyMatrix4(m.matrixWorld));
+   const pieces=group.map(m=>floatNormalClone(m.geometry).applyMatrix4(m.matrixWorld));
    const geometry=mergeGeometries(pieces);
    pieces.forEach(g=>g.dispose());
    if(!geometry)continue;

@@ -294,7 +294,12 @@ export function resourceReport(root:THREE.Object3D){
   });
   for(const m of materials)for(const value of Object.values(m))if(value instanceof THREE.Texture&&!value.isRenderTargetTexture)textures.add(value);
   let geometryBytes=0;
-  for(const g of geometries){for(const attribute of Object.values(g.attributes))geometryBytes+=(attribute.array as ArrayLike<number>).length*4;if(g.index)geometryBytes+=g.index.array.length*4;}
+  const buffers=new Set<ArrayBufferLike>();
+  for(const g of geometries){
+    for(const attribute of Object.values(g.attributes))buffers.add(attribute.array.buffer);
+    if(g.index)buffers.add(g.index.array.buffer);
+  }
+  for(const buffer of buffers)geometryBytes+=buffer.byteLength;
   let textureBytes=0;
   for(const t of textures){const image=t.image as ({width?:number;height?:number;data?:ArrayLike<number>}|undefined);if(!image)continue;const w=Number(image.width)||0,h=Number(image.height)||0;textureBytes+=image.data?.length??w*h*4;}
   return{geometries:geometries.size,materials:materials.size,textures:textures.size,geometryBytes,textureBytes};

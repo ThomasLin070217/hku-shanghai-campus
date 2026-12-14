@@ -71,7 +71,7 @@
     "scene": "tsx scripts/scene-catalog.ts",
     "agent": "node scripts/agent-cli.mjs",
     "agent:mcp": "node scripts/agent-mcp.mjs",
-    "check:scene": "tsx scripts/check-scene.ts",
+    "check:scene": "tsx scripts/check-scene.ts && tsx scripts/check-static-buffers.ts",
     "check:agent-tools": "node scripts/check-agent-tools.mjs",
     "check:ai-runtime": "tsx scripts/check-ai-runtime.ts",
     "check:agent-live": "node scripts/check-agent-live.mjs",
