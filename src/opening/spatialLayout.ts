@@ -13,7 +13,7 @@ export const OPENING_WORLD_REVISION='opening-2030-v10-b6-lift-cds-lane';
  * serves both the B5 → B6 walk (`routeB6`) and the errand's own marker route
  * (`routeErrand`), so the two can never drift apart as they did when the errand moved house.
  */
-const ROUTE_B6: [number,number][]=[[64,-61],[58,-61.5],[58,-48],[24,-48],[18,-48],[18,-26],[4,-26],[4,-52.2],[4,-55.0],[2.3,-55.0],[2.3,-56.9]];
+const ROUTE_B6: [number,number][]=[[63.35,-61.5],[58,-61.5],[58,-48],[24,-48],[18,-48],[18,-26],[4,-26],[4,-52.2],[4,-55.0],[2.3,-55.0],[2.3,-56.9]];
 export const OPENING={
  bus:{
   x:64.4,z:cds1Z(10.4),
@@ -42,7 +42,7 @@ export const OPENING={
   * by that lift. The floor is the campus model's entrance landing, not the plaza: the grand
   * stair tops out at 5.1 m, so a hall at plaza level would sit under the model's landing. */
  b6:{id:'B06',x0:-4,x1:15.6,z0:-62,door:4,doorWidth:2.4,floor:5.1,z1:-52.925,clearHeight:4.4,doorHeight:3.2},
- staff:[64,.02,-61] as [number,number,number],
+ staff:[63.35,.02,-61.5] as [number,number,number],
  /** The retired Building 6 presentation-desk anchor: scenery only. The interactive
   * MacBook lives in the B4 5F principal's office (`B4_OFFICE.laptop`). */
  presentationDesk:[7.3,5.9,-58.2] as [number,number,number],
@@ -85,12 +85,12 @@ export const OPENING={
   [[20,0,-48],[20,0,-20],[20,0,10],[20,0,30]],
   [[56,0,cds1Z(12.4)],[50,0,cds1Z(12.4)],[50,0,cds1Z(10.1)]],
  ] as [number,number,number][][],
- routeB5:[[63.4,cds1Z(7.3)],[52,cds1Z(7.3)],[52,cds1Z(13)],[24,cds1Z(13)],[24,-48],[58,-48],[58,-61.5],[64,-61]],
+ routeB5:[[63.4,cds1Z(7.3)],[52,cds1Z(7.3)],[52,cds1Z(13)],[24,cds1Z(13)],[24,-48],[58,-48],[58,-61.5],[63.35,-61.5]],
  /** B5 → Building 6 entrance, then the left turn to the lift (owner ruling 2026-11-27).
   * The same array is the errand's minimap route: the MacBook lives in this building now. */
  routeB6:ROUTE_B6,
  routeErrand:ROUTE_B6,
- routeB4:[[64,-61],[58,-61.5],[58,-48],[90,-48],[90,cds1Z(13)],[58,cds1Z(13)],[58,cds1Z(4.5)]],
+ routeB4:[[63.35,-61.5],[58,-61.5],[58,-48],[90,-48],[90,cds1Z(13)],[58,cds1Z(13)],[58,cds1Z(4.5)]],
 } as const;
 
 /** B04 room-shell wall thickness (`b4Layout.ts` `WALL`); repeated here so this
@@ -146,8 +146,8 @@ export const B6_HALL={
  /** Canteen partition with a 3.4 m opening; the room is east of the entry axis. */
  canteen:{partitionX:10.40,openingZ0:-58.60,openingZ1:-55.20},
  tables:[
-  {x:12.15,z:-58.90,w:1.05,d:3.20,top:.76},
-  {x:14.25,z:-58.90,w:1.05,d:3.20,top:.76},
+  {x:11.62,z:-58.90,w:.80,d:3.20,top:.76},
+  {x:14.48,z:-58.90,w:.80,d:3.20,top:.76},
  ] as const,
  counter:{x0:10.70,x1:15.30,z0:-53.78,z1:-53.14,h:.95},
  /** The observed HKU flip wall, centred on the hall's north wall and facing south.

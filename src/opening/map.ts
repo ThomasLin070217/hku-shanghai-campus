@@ -26,10 +26,10 @@ interface CampusMapOverlay {
 const MAP_THEMES={
  light:{ground:'#e6e9dc',road:'#b0bbab',building:'#bcc4b7',b04:'#87a38e',label:'#173f32',route:'#2e7962',marker:'#34564b',target:'#ad7031',player:'#254b91',font:'system-ui'},
  // Dark ground, ink buildings, the green current target, the gold player (opening.css tokens).
- dark:{ground:'#08120f',road:'#1f3029',building:'rgba(232,244,238,.24)',b04:'rgba(116,230,180,.34)',label:'#e8f4ee',route:'#74e6b4',marker:'#a4bcb1',target:'#74e6b4',player:'#ffb648',font:'Inter, system-ui'},
+ dark:{ground:'#111820',road:'#38424c',building:'rgba(232,235,238,.28)',b04:'rgba(244,203,130,.30)',label:'#f6f0df',route:'#ffbc62',marker:'#cad0d7',target:'#ffca79',player:'#ffffff',font:'Inter, system-ui'},
 } as const;
 export function drawCampusMap(canvas:HTMLCanvasElement,g:CampusGame,overlay:CampusMapOverlay,large=false){
- const focus=overlay.focus??{x:0,z:-14,width:220,depth:270};
+ const focus=overlay.focus??(!large&&overlay.theme==='dark'?{x:g.body.position.x,z:g.body.position.z,width:86,depth:104}:{x:0,z:-14,width:220,depth:270});
  const c=canvas.getContext('2d');if(!c)return;const w=canvas.width,h=canvas.height,s=Math.min((w-32)/focus.width,(h-32)/focus.depth),px=(x:number)=>w/2+(x-focus.x)*s,pz=(z:number)=>h/2+(z-focus.z)*s;
  const k=MAP_THEMES[overlay.theme??'light'];
  c.fillStyle=k.ground;c.fillRect(0,0,w,h);c.strokeStyle=k.road;c.lineWidth=5*s;

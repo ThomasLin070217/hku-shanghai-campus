@@ -267,6 +267,10 @@ function armPose(robot:OpeningRobot):ArmPose[]{
  assert.equal(held.states.chase,undefined,'the caught state does not resume hunting');
  pass('capture requires physical reach and the encounter holds afterwards',{caughtAtSecond:caught.caughtAtSecond,gapAtCapture:round(reach)});
 
+ robot.acknowledgeContact();
+ assert.equal(robot.diagnostics.caught,false);
+ for(let i=0;i<75;i++)assert.equal(robot.update(DT,player,true,false,false,undefined,false).caught,false,'contact protection while moving');
+ assert.equal(robot.update(DT,ground(24,-25),true,false).caught,false,'an old hit must not follow a player who has moved clear');
  // Same footprint, wrong height difference: it must still chase but never capture.
  const raised=fresh();
  const raisedPlayer=ground(O.patrol[1][0],O.patrol[1][2],ROBOT.captureRise+.6);
@@ -463,7 +467,7 @@ function armPose(robot:OpeningRobot):ArmPose[]{
  assert.equal(tipBeyondWall,0,'no drawn wedge tip is ever behind a wall');
  // The public surface stays exactly the caller contract: no combat, coordinate-write or DOM capability.
  const surface=Object.keys(robot).sort();
- assert.deepEqual(surface,['diagnostics','dispose','position','reset','root','state','update','warning'],'robot API surface is the documented one');
+ assert.deepEqual(surface,['acknowledgeContact','diagnostics','dispose','position','reset','root','state','update','warning'],'robot API surface is the documented one');
  assert.deepEqual(Object.keys(robot.update(0,ground(58,-48),false,true)).sort(),['caught','state','warning'],'the update result carries only caught/state/warning');
  // Shorten to the blocker: with the eye facing the wall the drawn sector must stop inside the room.
  const geometryDispose=new Map<T.BufferGeometry,number>();

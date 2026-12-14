@@ -1,3 +1,4 @@
+import {LOUNGE_PLAN as plan} from './loungePlan';
 import * as T from 'three';
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -140,7 +141,7 @@ function buildKeyboardRoom() {
   const buckets=Array.from({length:4},()=>({position:[] as number[],normal:[] as number[],uv:[] as number[]}));
   for(let tri=0;tri<fp.count;tri+=3){
     const x=(fp.getX(tri)+fp.getX(tri+1)+fp.getX(tri+2))/3,z=(fp.getZ(tri)+fp.getZ(tri+1)+fp.getZ(tri+2))/3+floorCentreZ;
-    const dx=x-1.20,dz=z-3.22,distance=Math.hypot(dx,dz);
+    const dx=(x-.2)*.67,dz=(z-1.96)*1.91,distance=Math.hypot(dx,dz);
     let surface=0;
     if(distance<3.15){
       surface=1;
@@ -182,48 +183,38 @@ function buildKeyboardRoom() {
 
   // One shallow curved white plinth replaces the old three-storey timber staircase.
   const plinthOutline = new T.Shape();
-  plinthOutline.moveTo(-3.51, -3.95);
-  plinthOutline.lineTo(5.39, -3.95);
-  for (let index = 16; index >= 0; index--) {
-    const x = -3.51 + 8.90 * index / 16;
-    plinthOutline.lineTo(x, -(-1.18 + .035 * (x - .7) ** 2));
+  // Extrusion is rotated -90° about X. Its former 3.95 m front edge ran
+  // under all the seating; stop beyond the last loose stool instead.
+  plinthOutline.moveTo(-3.51, -.36);
+  plinthOutline.lineTo(5.39, -.36);
+  for(let i=16;i>=0;i--){
+    const x=-3.51+8.90*i/16;
+    plinthOutline.lineTo(x,1.18-.008*(x-.94)**2);
   }
   plinthOutline.closePath();
-  const plinthGeometry = new T.ExtrudeGeometry(plinthOutline, {depth: .22, bevelEnabled: false});
+  const plinthGeometry = new T.ExtrudeGeometry(plinthOutline, {depth: .18, bevelEnabled: false});
   plinthGeometry.rotateX(-Math.PI / 2);
   // A single curved plinth: the old rectangular slab overlapped this mesh and
   // produced a grey horizontal seam across its front face.
   mesh(steps, 'Keyboard_low_white_plinth', plinthGeometry, plinthMat, 0, .02, 0);
 
   const sofa=section(furniture,'Curved_modular_sofa');
-  // Square upholstered modules on the photographed arc. TubeGeometry made each seat read
-  // as a horizontal pipe; softly rounded boxes keep the curve while giving it a low back,
-  // a seat cushion and a visible base.
-  for(let module=0;module<7;module++){
-    const mid=-1.78+(module+.5)*.49,width=2*1.58*Math.sin(.49/2)+.035;
-    const seatX=2.15+1.58*Math.sin(mid),seatZ=3.35+1.58*Math.cos(mid);
-    const backX=2.15+1.98*Math.sin(mid),backZ=3.35+1.98*Math.cos(mid);
-    const base=mesh(sofa,'Curved_sofa_base',new RoundedBoxGeometry(width,.16,.58,3,.045),trim,seatX,.16,seatZ);
-    base.rotation.y=mid;
-    const seat=mesh(sofa,'Curved_seat_module',new RoundedBoxGeometry(width,.42,.72,3,.065),sofaFabric,seatX,.43,seatZ);
-    seat.rotation.y=mid;
-    const back=mesh(sofa,'Curved_back_module',new RoundedBoxGeometry(width,.46,.20,3,.055),sofaFabric,backX,.82,backZ);
-    back.rotation.y=mid;
-    back.rotation.x=-.06;
+  // Seven fan-shaped modules. Their inner and outer edges share seams; old
+  // equal-width rectangular blocks intersected inside and opened up at the back.
+  function wedge(name:string,front:number,back:number,h:number,d:number,r:number,y:number,x:number,z:number,yaw:number,mat:T.Material){
+    const geo=new RoundedBoxGeometry(back,h,d,2,r),v=geo.attributes.position;
+    for(let j=0;j<v.count;j++)v.setX(j,v.getX(j)*T.MathUtils.lerp(1,front/back,v.getZ(j)/d+.5));
+    geo.computeVertexNormals();
+    const m=mesh(sofa,name,geo,mat,x,y,z);m.rotation.y=yaw;
   }
-  // Low tan timber bench in front of the sofa, with splayed legs.
-  box(furniture,'Lounge_bench_seat',timber,1.95,.11,.56,3.15,.47,4.98);
-  for(const sx of [-1,1])for(const sz of [-1,1]){
-    const leg=box(furniture,'Lounge_bench_leg',timber,.075,.43,.075,3.15+sx*.76,.215,4.98+sz*.19);
-    leg.rotation.z=-sx*.13;leg.rotation.x=sz*.13;
+  for(const {x,z,bx,bz,yaw} of plan.sofa){
+    wedge('Curved_sofa_base',.43,.637,.10,.48,.034,.05,x,z,yaw,trim);
+    wedge('Curved_seat_module',.40,.69,.36,.68,.066,.28,x,z,yaw,sofaFabric);
+    wedge('Curved_back_module',.626,.714,.39,.235,.085,.652,bx,bz,yaw,sofaFabric);
   }
-  mesh(furniture,'Sofa_side_table_top',new T.CylinderGeometry(.29,.29,.045,16),whiteStone,4.35,.57,4.59);
-  mesh(furniture,'Sofa_side_table_pedestal',new T.CylinderGeometry(.065,.19,.54,12),whiteStone,4.35,.28,4.59);
   const leaf=material('Ivory deep green planter foliage',0x3f654d,.82);
   const sageLeaf=material('Ivory sage planter foliage',0x708466,.82);
-  // Move the plants into the photographed sightline: one at the seating edge and
-  // two beside the glazing, with a smaller foreground accent.
-  for(const [x,z,height] of [[4.72,2.05,1.02],[4.80,4.72,.88],[-4.72,3.52,.80],[-3.92,5.34,.96]] as const){
+  for(const [x,z,height] of plan.planters){
     mesh(furniture,'White_planter',new T.CylinderGeometry(.25,.21,.60,20),planterMat,x,.30,z);
     mesh(furniture,'Planter_stem',new T.CylinderGeometry(.022,.032,height,8),leaf,x,.34+height/2,z);
     for(let spray=0;spray<9;spray++){
@@ -232,25 +223,28 @@ function buildKeyboardRoom() {
       foliage.scale.set(.58,1.55,.26);foliage.rotation.set(.32,angle,.48);
     }
   }
-  for (const [x, z, angle] of [[-1.35, 1.9, .4], [2.1, 1.7, -.55], [-.9, 3.55, 2.45]]) {
+  // Three rounded club chairs around a shared table. The middle lane leading
+  // from the readers to the wall is deliberately left open.
+  for (const [x, z, angle] of plan.chairs) {
     const chair = section(furniture, 'Upholstered_armchair');
-    chair.position.set(x, 0, z);
-    chair.rotation.y = angle;
-    box(chair, 'Seat', sofaFabric, .92, .20, .75, 0, .46, 0);
-    const back = box(chair, 'Back', sofaFabric, .92, .55, .17, 0, .77, -.33);
-    back.rotation.x = -.15;
-    for (const side of [-1, 1]) {
-      box(chair, 'Armrest', sofaFabric, .14, .15, .68, side * .46, .62, 0);
-      for (const offset of [-.30, .30]) box(chair, 'Chair_leg', trim, .043, .36, .043, side * .36, .19, offset);
+    chair.position.set(x, 0, z);chair.rotation.y=angle;
+    const pad=(name:string,w:number,h:number,d:number,x:number,y:number,z:number)=>
+      mesh(chair,name,new RoundedBoxGeometry(w,h,d,2,.058),sofaFabric,x,y,z);
+    pad('Seat',.71,.20,.65,0,.36,0);
+    pad('Back',.79,.50,.155,0,.612,-.30).rotation.x=-.11;
+    for(const side of [-1,1]){
+      pad('Armrest',.116,.30,.57,side*.346,.51,.014);
+      for(const end of [-1,1]){
+        const leg=box(chair,'Chair_leg',timber,.045,.275,.045,side*.285,.136,end*.244);
+        leg.rotation.z=side*.075;leg.rotation.x=-end*.075;
+      }
     }
   }
-  for (const [x, z, radius] of [[.4, 2.48, .37], [-1.1, .6, .27], [3.8, .72, .27]]) {
-    mesh(furniture, 'Round_marble_top', new T.CylinderGeometry(radius, radius, .055, 16), whiteStone, x, .65, z);
-    mesh(furniture, 'Tapered_table_pedestal', new T.CylinderGeometry(radius * .37, radius * .7, .62, 12), whiteStone, x, .31, z);
-  }
-  for (const [x, z] of [[-1.65, 4.8], [.10, 5.35], [4.70, 2.60]]) {
-    mesh(furniture, 'Pale_lounge_stool_seat', new T.CylinderGeometry(.22, .22, .07, 16), whiteStone, x, .46, z);
-    mesh(furniture, 'Pale_lounge_stool_stem', new T.CylinderGeometry(.035, .13, .42, 10), whiteStone, x, .23, z);
+  for(const [x,z,r] of plan.tables){
+    mesh(furniture,'Round_marble_top',new T.CylinderGeometry(r,r,.036,32),whiteStone,x,.493,z);
+    mesh(furniture,'Round_marble_edge',new T.CylinderGeometry(r-.01,r-.019,.016,32),trim,x,.468,z);
+    mesh(furniture,'Tapered_table_pedestal',new T.CylinderGeometry(.058,.16,.46,16),timber,x,.23,z);
+    mesh(furniture,'Round_bronze_foot',new T.CylinderGeometry(.188,.195,.018,20),trim,x,.009,z);
   }
 
   // Cutaway metal ceiling: a canopy over the keyboard, a dropped perimeter band and
@@ -483,12 +477,12 @@ function buildRingDisplayRoom(){
   return root;
 }
 
-/** HKU lettering on a 33 x 17 grid. Every stroke is exactly three tiles wide:
- * H 0-8 (left 0-2, right 6-8, crossbar rows 7-9); gap 9;
+/** HKU lettering on a 33 x 17 grid. H calibrated from V01-001000 + P03 oblique:
+ * leave column 0 wood, then 2 + 4 + 2 across, centred crossbar rows 7-9; gap 9;
  * K stem 10-12, three-wide diagonals fanning to 19-21; U 22-31
  * (left 22-24, right 29-31, foot rows 14-16). Column 32 stays wood. */
 function isDarkTile(column: number, row: number) {
-  if (column <= 8) return column <= 2 || column >= 6 || (row >= 7 && row <= 9);
+  if (column <= 8) return column >= 1 && (column <= 2 || column >= 7 || (row >= 7 && row <= 9));
   if (column >= 22) return column <= 31 && (column <= 24 || column >= 29 || row >= 14);
   if (column >= 10 && column <= 12) return true;
   if (column < 13) return false;

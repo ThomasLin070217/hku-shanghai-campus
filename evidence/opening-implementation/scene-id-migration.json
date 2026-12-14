@@ -1,7 +1,7 @@
 {
   "scope": "opening asset mode only",
   "baselineRevision": "93c9a85c3342",
-  "openingRevision": "d24a6ef5805c",
+  "openingRevision": "7c75e63080cc",
   "migrations": [
     {
       "oldId": "B04-G-5238d2dc03c3",

@@ -89,7 +89,7 @@ const order=['keyboard','breaker','port'] as const;
 // entry→keyboard leg: at the end of the full loop the body stands at the port, so the old
 // placement silently tested the port stand instead.
 {
- const s=B4_STATIONS.keyboard;route('entry -> keyboard',[[53.6,O.b4.z1-0.9],[53.6,O.b4.z1-8.3],[s.stand[0],s.stand[2]]]);
+ const s=B4_STATIONS.keyboard;route('entry -> keyboard',[[58,O.b4.z1-2.79],[s.stand[0],s.stand[2]]]);
  assert.ok(Math.abs(g.body.position.y-O.b4.floor)<.05,`the keyboard stand is on the B04 floor, y=${g.body.position.y}`);
 }
 let from='keyboard';
@@ -140,7 +140,7 @@ const doorRay=()=>new T.Raycaster(new T.Vector3(O.b4.door,O.b4.floor+1.3,O.hando
  const freshShell=buildB4Shell();
  let shellLights=0;freshShell.traverse(o=>{if(o instanceof T.Light)shellLights++;});assert.equal(shellLights,0,'the B04 shell carries no lights: the room cannot glow by itself in the daytime');
  // The CDS-1 gate bank: four pedestals and three glass wings across the main
- // entrance, seated inside the door. It is scenery — no collision rect — and the
+ // entrance, seated inside the door. Each post is solid; the
  // centre lane at the door axis must stay clear so the walk in is unchanged.
  const bank=freshShell.getObjectByName('B04_gate_bank');
  assert.ok(bank,'the CDS-1 gate bank stands at the B04 entrance');
@@ -161,7 +161,7 @@ const doorRay=()=>new T.Raycaster(new T.Vector3(O.b4.door,O.b4.floor+1.3,O.hando
  assert.ok(bankMinX<=O.b4.door-1.25&&bankMaxX>=O.b4.door+1.25,`the bank spans the 2.6 m doorway, ${bankMinX.toFixed(2)}..${bankMaxX.toFixed(2)}`);
  const lane=new T.Raycaster(new T.Vector3(O.b4.door,O.b4.floor+1.3,O.b4.z1-.05),new T.Vector3(0,0,-1),0,3).intersectObject(bank!,true)[0];
  assert.ok(!lane,`the centre approach lane is clear, got ${lane?lane.object.name:'nothing'} at ${lane?.distance}`);
- assert.equal(B4_OBSTACLES.filter(r=>/gate/i.test(r.name)).length,0,'the gate bank adds no collision rect');
+ assert.equal(B4_OBSTACLES.filter(r=>/gate/i.test(r.name)).length,4,'the four pedestals are solid');
  const roomLights:string[]=[];site.root.traverse(o=>{if(o instanceof T.Light){const p=o.getWorldPosition(new T.Vector3());if(p.x>O.b4.x0&&p.x<O.b4.x1&&p.z>O.b4.z0&&p.z<O.b4.z1)roomLights.push(o.name||o.type);}});
  assert.deepEqual(roomLights,[],'Chapter 1: no light inside the B04 rooms');
  console.log('PASS Chapter 1: closed, solid B04 door; capped room shell; no room lights');
@@ -291,9 +291,15 @@ cs={...cs,stage:'b4_keyboard'};step();
  site.root.traverse(o=>{if(o instanceof T.Mesh)for(const p of (o.userData.authorParts??[]) as {name:string;bounds:number[]}[])if(p.name==='Curved_seat_module'){seatTraces++;
   seatUnion.union(new T.Box3(new T.Vector3().fromArray(p.bounds),new T.Vector3().fromArray(p.bounds,3)).applyMatrix4(o.matrixWorld));}});
  assert.equal(seatTraces,7,`the observed sofa keeps its seven seat modules (${seatTraces})`);
- const sofaRect=B4_OBSTACLES.find(o=>o.name==='opening-b4-lounge-sofa')!;
- assert.ok(seatUnion.min.x>=sofaRect.x0-.05&&seatUnion.max.x<=sofaRect.x1+.05&&seatUnion.min.z>=sofaRect.z0-.05&&seatUnion.max.z<=sofaRect.z1+.05,
-  `the sofa modules stay inside their collision rect (modules ${seatUnion.min.x.toFixed(2)}..${seatUnion.max.x.toFixed(2)} × ${seatUnion.min.z.toFixed(2)}..${seatUnion.max.z.toFixed(2)}, rect ${sofaRect.x0}..${sofaRect.x1} × ${sofaRect.z0}..${sofaRect.z1})`);
+ const segments=B4_OBSTACLES.filter(o=>o.name.startsWith('opening-b4-lounge-sofa-'));
+ assert.equal(segments.length,7);
+ const occupied=new T.Box3();
+ for(const r of segments)occupied.union(new T.Box3(new T.Vector3(r.x0,r.bottom,r.z0),new T.Vector3(r.x1,r.top,r.z1)));
+ assert.ok(occupied.expandByScalar(.105).containsBox(seatUnion),'seven independent sofa footprints contain the modules');
+ const gates=new T.Box3().setFromObject(buildB4Shell().getObjectByName('B04_gate_bank')!);
+ assert.ok(gates.min.z-seatUnion.max.z>1,'a metre of uninterrupted clearance behind the sofa');
+ for(let z=O.b4.z1-.2;z>B4_STATIONS.keyboard.stand[2];z-=.08)
+  assert.ok(!B4_OBSTACLES.some(o=>/gate|armchair|sofa|table|plant/.test(o.name)&&o.x0<58.43&&o.x1>57.57&&o.z0<z&&o.z1>z),'clear direct entrance at '+z);
  const chair=partBounds(site.root,'Upholstered_armchair');
  assert.ok(chair.max.y>B4_LAYOUT.room.floor+.5,`the observed armchairs are real seat height (top ${chair.max.y.toFixed(2)})`);
  const rackRect=B4_OBSTACLES.find(o=>o.render==='rack')!;

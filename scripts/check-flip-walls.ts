@@ -1,4 +1,5 @@
 import {pathToFileURL} from 'node:url';
+import {buildObservedFeatureRoom,flipWallTiles} from '../src/model/observedFeatureRooms';
 import fs from 'node:fs';
 import * as T from 'three';
 import {BUILDINGS, SITE} from '../src/model/campusParameters';
@@ -250,6 +251,12 @@ export function runGate(): string[] {
   'flip-wall:mount-backing-buried', `the built panel's back is z ${flip.built.z0}; it must not float south of the wall plane ${W.z}`);
  check(Math.abs(flip.yaw - W.yaw) <= EPS && Math.abs(flip.yaw) <= EPS, 'flip-wall:mount-yaw',
   `the mount yaw ${flip.yaw} must be 0 so the builder's +Z face looks south into the hall`);
+ const glyph=flipWallTiles(buildObservedFeatureRoom('flipWall',{parts:['wall']})).map(t=>t.userData);
+ check(glyph.length===33*17&&glyph.every(t=>t.front!==t.back),'wall:front-back','Every tile must flip to the inverse colour.');
+ for(let r=0;r<17;r++){
+  const green=glyph.filter(t=>t.row===r&&t.column<10&&t.front==='green').map(t=>t.column).join(',');
+  check(green===(r>=7&&r<=9?'1,2,3,4,5,6,7,8':'1,2,7,8'),'wall:H:'+r,'Check H against the footage: wood margin, 2-tile stems and centred bar.');
+ }
  check(flip.tiles.meshes === 2 && flip.tiles.total > 0 && flip.tiles.dark > 0 && flip.tiles.light > 0, 'flip-wall:tiles',
   `the wall must carry its observable tiles as two instanced meshes in two tones, read ${JSON.stringify(flip.tiles)}`);
  check(flip.collision !== null, 'flip-wall:collision-mounted', 'navigation.ts must mount the wall\'s own collision box');

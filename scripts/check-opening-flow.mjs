@@ -46,9 +46,10 @@ for(let attempt=0;attempt<80&&!finished;attempt++){
   await mark('agent-reply');await shot('11-agent-chat');
   if(!/Building 4|4 号楼|central walk|中央/i.test(reply))throw Error('agent did not guide to Building 4: '+reply.slice(0,80));
   await click('.opening-mac-closehint');await sleep(300);
-  await ev("__CAMPUS.openingDebug.setHearts(4);__CAMPUS.openingDebug.catchNow();__CAMPUS.experience.update(1/60)");await sleep(400);s=await mark('caught');if(s.hearts!==2||s.modal!=='caught')throw Error('capture did not deduct 2');await shot('12-caught');
-  await click('.opening-caught-actions .opening-button--primary');await sleep(400);s=await mark('retry');if(s.hearts!==2||s.modal!==null)throw Error('retry must keep hearts');
-  await ev("__CAMPUS.openingDebug.setHearts(2);__CAMPUS.openingDebug.catchNow();__CAMPUS.experience.update(1/60)");await sleep(400);s=await mark('zero');if(s.hearts!==0)throw Error('zero missing');await shot('13-game-over');
+  await ev("__CAMPUS.explorer.enterCompat();__CAMPUS.openingDebug.setHearts(4);__CAMPUS.openingDebug.catchNow();__CAMPUS.openingDebug.catchNow();__CAMPUS.experience.update(1/60)");
+  s=await mark('contact');if(s.hearts!==2||s.modal!==null)throw Error('contact must not pause or stack');await shot('12-contact');
+  for(let i=0;i<80&&await ev("__CAMPUS.explorer.game.scenario.snapshot().hitGraceSeconds>0");i++)await sleep(100);
+  await ev("__CAMPUS.openingDebug.catchNow();__CAMPUS.experience.update(1/60)");await sleep(400);s=await mark('zero');if(s.hearts!==0||s.modal!=='caught')throw Error('zero missing');await shot('13-game-over');
   await click('.opening-caught-actions .opening-button--primary');await sleep(400);s=await mark('heal');if(s.hearts!==10)throw Error('recover must restore 10');
   await ev("__CAMPUS.openingDebug.arriveB4();__CAMPUS.experience.update(1/60)");await sleep(400);s=await mark('complete');if(s.stage!=='complete')throw Error('complete missing');await shot('14-complete');
   const expected=['invitation_read','opening.bus_exited','opening.laptop_requested','laptop_acquired','campus_alert_triggered','opening.alert_acknowledged','opening.building4_reached'];

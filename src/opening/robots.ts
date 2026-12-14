@@ -31,7 +31,8 @@ export interface OpeningFleetUpdate{
 
 export interface OpeningFleet{
  root:T.Group;
- update(dt:number,player:T.Vector3,active:boolean,paused:boolean):OpeningFleetUpdate;
+ update(dt:number,player:T.Vector3,active:boolean,paused:boolean,contactEnabled?:boolean):OpeningFleetUpdate;
+ acknowledgeContact():void;
  reset():void;
  standby(visible:boolean):OpeningFleetUpdate;
  dispose():void;
@@ -88,7 +89,7 @@ export function createOpeningFleet(world:Navigation):OpeningFleet{
   for(let index=0;index<units.length;index++)shadows[index]=chosen.has(index);
  };
 
- function update(dt:number,player:T.Vector3,active:boolean,paused:boolean):OpeningFleetUpdate{
+ function update(dt:number,player:T.Vector3,active:boolean,paused:boolean,contactEnabled=true):OpeningFleetUpdate{
   root.visible=active;
   lastPlayer.copy(player);
   // Re-rank at a low fixed rate (and after a real move) so the last shadow slot cannot flap.
@@ -104,7 +105,7 @@ export function createOpeningFleet(world:Navigation):OpeningFleet{
   let caught=false,warning=0,best:OpeningRobotState='patrol';
   const states:Record<string,OpeningRobotState>={};
   for(const [index,unit] of units.entries()){
-   const result=unit.update(dt,player,active,paused,shadows[index],others[index]);
+   const result=unit.update(dt,player,active,paused,shadows[index],others[index],contactEnabled);
    const id=String(unit.root.userData.fleetId??unit.root.name);
    states[id]=result.state;
    caught=caught||result.caught;
@@ -117,6 +118,11 @@ export function createOpeningFleet(world:Navigation):OpeningFleet{
  return{
   root,
   update,
+  acknowledgeContact(){
+   for(const unit of units)unit.acknowledgeContact();
+   for(const id in last.states)if(last.states[id]==='caught')last.states[id]='chase';
+   last={...last,caught:false,state:'chase',chasing:true};
+  },
   standby(visible:boolean){
    root.visible=visible;
    rankShadows(lastPlayer);

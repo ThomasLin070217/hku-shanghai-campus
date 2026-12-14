@@ -14,38 +14,38 @@
   },
   {
     "name": "Building4 to Building5 then turn right",
-    "seconds": 62.358333333333334,
+    "seconds": 62.108333333333334,
     "end": [
-      63.92092035041585,
+      63.285905328472616,
       0.02,
-      -61.005706929340384
+      -61.49919768461284
     ]
   },
   {
     "name": "Building5 to the Building 6 lift",
-    "seconds": 49.06666666666667,
+    "seconds": 48.80833333333333,
     "end": [
-      2.3025420506144654,
+      2.302542050609749,
       5.1,
-      -56.83681214685705
+      -56.83681214693074
     ]
   },
   {
     "name": "Building6 back to Building5",
-    "seconds": 49.05,
+    "seconds": 48.8,
     "end": [
-      63.920916649649484,
+      63.28591248307599,
       0.02,
-      -61.0057089167139
+      -61.49919933200583
     ]
   },
   {
     "name": "Building5 to Building4 handoff",
-    "seconds": 59.858333333333334,
+    "seconds": 59.6,
     "end": [
-      58.0005348146226,
+      58.000534814709326,
       0.08,
-      7.571778263682756
+      7.57177824368309
     ]
   },
   {
@@ -61,20 +61,20 @@
   },
   {
     "name": "findPath busExit -> staff",
-    "length": 118.42,
+    "length": 118.027,
     "points": 9,
-    "visited": 2614,
+    "visited": 2633,
     "end": [
-      64,
+      63.35,
       0.02,
-      -61
+      -61.5
     ]
   },
   {
     "name": "findPath staff -> B6 lift",
-    "length": 104.755,
-    "points": 9,
-    "visited": 1781,
+    "length": 103.592,
+    "points": 8,
+    "visited": 1731,
     "end": [
       2.3,
       5.1,
@@ -83,20 +83,20 @@
   },
   {
     "name": "findPath B6 lift -> staff",
-    "length": 104.151,
+    "length": 103.758,
     "points": 9,
-    "visited": 1082,
+    "visited": 1120,
     "end": [
-      64,
+      63.35,
       0.02,
-      -61
+      -61.5
     ]
   },
   {
     "name": "findPath staff -> handoff",
-    "length": 131.989,
-    "points": 9,
-    "visited": 2357,
+    "length": 130.827,
+    "points": 8,
+    "visited": 2315,
     "end": [
       58,
       0.08,
@@ -107,7 +107,7 @@
     "name": "findPath B5 door -> handoff",
     "length": 120.992,
     "points": 7,
-    "visited": 2329,
+    "visited": 2286,
     "end": [
       58,
       0.08,
@@ -118,7 +118,7 @@
     "name": "findPath b5safe -> handoff",
     "length": 120.992,
     "points": 7,
-    "visited": 2329,
+    "visited": 2286,
     "end": [
       58,
       0.08,

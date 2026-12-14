@@ -268,6 +268,10 @@ function buildDinner(root:T.Group){
  box(group,'opening-b5-portal-front',.24,room.clearHeight,room.z1-D.doorZ1,D.partitionX,room.clearHeight/2,(room.z1+D.doorZ1)/2,timber);
  box(group,'opening-b5-counter',3.4,.86,.55,56.8,.43,-76,materials.table);
  box(group,'opening-b5-counter-front',3.4,.12,.04,56.8,.5,-75.7,timber);
+ // A lit host desk, with space on the left for the incident props.
+ box(group,'opening-b5-registration-top',3.48,.044,.62,56.8,.88,-76,timber);
+ box(group,'opening-b5-host-light',3.28,.024,.02,56.8,.81,-75.712,materials.lamp);
+ for(let i=0;i<5;i++)box(group,'opening-b5-programme-'+i,.27,.01,.20,58,.907+i*.01,-76,materials.plate).rotation.y=.015*i;
  // Shallow plank joints keep the floor readable without adding hundreds of lights.
  const floorDetails=tag(new T.Group(),'opening-b5-plank-details','Opening_b5_plank_details');group.add(floorDetails);
  for(let row=0;row<28;row++){
@@ -358,6 +362,11 @@ function buildDinner(root:T.Group){
   for(const [j,[dx,dz]] of [[.43,-2],[-.43,2],[.43,2]].entries())box(props,'opening-b5-extra-leg-'+i+'-'+j,.10,.70,.10,x+dx,.35,z+dz,materials.frame);
   // Green formal linens and place settings from the opening-night photograph.
   const settingKey='opening-b5-setting-'+i;
+  box(settings,settingKey+'-runner',.165,.009,D.tableLength+.02,x,floorTop+.807,z,materials.cloth);
+  for(const side of [-1,1]){
+   box(settings,settingKey+'-menu-'+side,.16,.11,.028,x,floorTop+.873,z+side*1.55,materials.plate).rotation.x=-.16;
+   box(settings,settingKey+'-menu-foot-'+side,.18,.02,.08,x,floorTop+.821,z+side*1.55,materials.accent);
+  }
   box(settings,settingKey+'-linen',D.tableWidth+.035,.025,D.tableLength+.045,x,floorTop+.79,z,materials.green);
   for(const [j,dz]of D.chairOffsets.entries())for(const side of [-1,1]){
    const place=settingKey+'-'+j+'-'+side;
@@ -420,8 +429,11 @@ function buildDinner(root:T.Group){
   hallFrame.add(chair);
   box(chair,'opening-b5-chair-standing-seat',.44,.07,.44,0,.45,0,materials.chair);
   box(chair,'opening-b5-chair-standing-back',.44,.48,.07,0,.72,-.20,materials.chair);
-  box(chair,'opening-b5-chair-standing-leg',.06,.42,.06,0,.21,0,materials.frame);
-  tipping.push({node:chair,upright:new T.Vector3(x,floorTop,z),uprightYaw:yaw,fallen:new T.Vector3(x+.30,floorTop+.10,z+.22),fallenEuler:1.42});
+  for(const u of [-.16,.16])for(const v of [-.16,.16])box(chair,'opening-b5-chair-standing-leg',.045,.42,.045,u,.21,v,materials.frame);
+  chair.rotation.set(1.42,yaw+.4,.2);
+  const grounded=floorTop-new T.Box3().setFromObject(chair,true).min.y;
+  chair.rotation.set(0,yaw,0);
+  tipping.push({node:chair,upright:new T.Vector3(x,floorTop,z),uprightYaw:yaw,fallen:new T.Vector3(x-.38,grounded,z+.22),fallenEuler:1.42});
  });
  // Left-behind items. They rest on the catering counter while the hall is in use and
  // end up on the floor afterwards.
@@ -430,9 +442,9 @@ function buildDinner(root:T.Group){
   const mesh=box(group,key,w,h,d,upright.x,upright.y,upright.z,material);
   dropped.push({node:mesh,upright,fallen});
  };
- drop('opening-b5-dropped-cup',.09,.12,.09,new T.Vector3(56.6,floorTop+.92,-76),new T.Vector3(62.4,floorTop+.06,-60.6),materials.cup);
- drop('opening-b5-dropped-menu',.21,.02,.30,new T.Vector3(57.3,floorTop+.88,-76),new T.Vector3(63.1,floorTop+.01,-59.4),materials.cloth);
- drop('opening-b5-fallen-lamp',.12,.30,.12,new T.Vector3(56,floorTop+1.01,-76),new T.Vector3(61.7,floorTop+.15,-60.9),materials.accent);
+ drop('opening-b5-dropped-cup',.09,.12,.09,new T.Vector3(56.6,floorTop+.962,-76),new T.Vector3(62.4,floorTop+.06,-60.6),materials.cup);
+ drop('opening-b5-dropped-menu',.21,.02,.30,new T.Vector3(57.3,floorTop+.912,-76),new T.Vector3(63.1,floorTop+.01,-59.4),materials.cloth);
+ drop('opening-b5-fallen-lamp',.12,.30,.12,new T.Vector3(56,floorTop+1.052,-76),new T.Vector3(61.7,floorTop+.15,-60.9),materials.accent);
 
  // The beams have local pixel UVs. Bake transforms only after voxelization, and
  // leave the named pendant centres, furniture, lights and moving props intact.
@@ -469,6 +481,7 @@ function buildB6Hall(root:T.Group){
   steel:std('Opening_b6_steel',0x5b6668),
   shaft:std('Opening_b6_shaft_stone',0x3d4a49),
   wood:std('Opening_b6_canteen_wood',0xa8784f),
+  plate:std('Canteen_porcelain',0xf1eee8),cup:std('Canteen_glazed_cup',0x475757),
   counter:std('Opening_b6_counter_stone',0xd9d3c5),
   seat:std('Opening_b6_bench',0x8d6c46),
   lamp:std('Opening_b6_lamp',0xfff1cd,0xffe3a8,.8),
@@ -537,7 +550,7 @@ function buildB6Hall(root:T.Group){
  eatLabel.userData={sourceFile:SOURCE_FILE,source:SOURCE,confidence:CONFIDENCE,authorKey:'opening-b6-canteen-label'};
  group.add(eatLabel);
  for(const [i,t] of W.tables.entries()){
-  box(group,'opening-b6-table-top-'+i,t.w,.06,t.d,t.x,t.top-.03,t.z,materials.wood);
+  box(group,'opening-b6-table-top-'+i,t.w,.06,t.d,t.x,F+t.top-.03,t.z,materials.wood);
   for(const dx of [-t.w/2+.08,t.w/2-.08])for(const dz of [-t.d/2+.10,t.d/2-.10])
    box(group,'opening-b6-table-leg-'+i+'-'+dx.toFixed(2)+'-'+dz.toFixed(2),.06,t.top-.06,.06,t.x+dx,F+(t.top-.06)/2,t.z+dz,materials.steel);
   for(const side of [-1,1]){
@@ -548,13 +561,31 @@ function buildB6Hall(root:T.Group){
  }
  const counter=W.counter;
  box(group,'opening-b6-counter-body',counter.x1-counter.x0,counter.h-.05,counter.z1-counter.z0,(counter.x0+counter.x1)/2,F+(counter.h-.05)/2,(counter.z0+counter.z1)/2,materials.counter);
- box(group,'opening-b6-counter-top',counter.x1-counter.x0+.06,.05,counter.z1-counter.z0+.06,(counter.x0+counter.x1)/2,counter.h-.025,(counter.z0+counter.z1)/2,materials.wood);
- box(group,'opening-b6-counter-machine',.46,.34,.34,counter.x0+.42,counter.h+.17,(counter.z0+counter.z1)/2,materials.steel);
- box(group,'opening-b6-counter-tray',.52,.03,.34,counter.x1-.40,counter.h+.015,(counter.z0+counter.z1)/2,materials.trim);
+ box(group,'opening-b6-counter-top',counter.x1-counter.x0+.06,.05,counter.z1-counter.z0+.06,(counter.x0+counter.x1)/2,F+counter.h-.025,(counter.z0+counter.z1)/2,materials.wood);
+ box(group,'opening-b6-counter-machine',.46,.34,.34,counter.x0+.42,F+counter.h+.17,(counter.z0+counter.z1)/2,materials.steel);
+ box(group,'opening-b6-counter-tray',.52,.03,.34,counter.x1-.40,F+counter.h+.015,(counter.z0+counter.z1)/2,materials.trim);
+ const service=tag(new T.Group(),'opening-b6-service','Opening_B6_breakfast_bar');group.add(service);
+ for(const [i,t] of W.tables.entries()){
+  box(service,'canteen-inlay-'+i,.078,.006,t.d-.06,t.x,F+t.top+.003,t.z,materials.trim);
+  for(const side of [-1,1])for(let j=0;j<3;j++){
+   const x=t.x+side*.216,z=t.z+(j-1)*.936,id='canteen-'+i+'-'+side+'-'+j;
+   box(service,id+'-mat',.275,.006,.395,x,F+t.top+.003,z,materials.seat);
+   box(service,id+'-dish',.195,.02,.195,x,F+t.top+.016,z,materials.plate);
+   if((i+j+side+1)%3===0)box(service,id+'-cup',.068,.091,.068,x-side*.064,F+t.top+.052,z+.149,materials.cup);
+  }
+ }
+ for(let k=0;k<3;k++){
+  const x=counter.x0+1.18+k*.78;
+  box(service,'canteen-special-'+k,.66,.58,.025,x,F+1.83,counter.z1-.012,materials.sign);
+  for(let r=0;r<4;r++)box(service,'canteen-menu-'+k+'-'+r,.43-r*.046,.012,.012,x,F+1.99-.104*r,counter.z1-.032,materials.ink);
+ }
+ box(service,'canteen-machine-screen',.27,.112,.02,counter.x0+.42,F+counter.h+.215,(counter.z0+counter.z1)/2-.18,materials.sign);
+ box(service,'canteen-machine-light',.151,.02,.014,counter.x0+.42,F+counter.h+.225,(counter.z0+counter.z1)/2-.195,materials.lamp);
+ compact(service);
  // Pendants over the tables: the canteen reads as a room even from the door.
  for(const t of W.tables){
-  box(group,'opening-b6-pendant-cord',.03,CEIL-2.55,.03,t.x,CEIL-(CEIL-2.55)/2,t.z,materials.trim);
-  box(group,'opening-b6-pendant-shade',.46,.10,.46,t.x,2.50,t.z,materials.lamp);
+  box(group,'opening-b6-pendant-cord',.03,CEIL-F-2.55,.03,t.x,CEIL-(CEIL-F-2.55)/2,t.z,materials.trim);
+  box(group,'opening-b6-pendant-shade',.46,.10,.46,t.x,F+2.50,t.z,materials.lamp);
  }
  // Recessed strips down the entry hall, plus the canteen and lift-side pools of light.
  for(const z of [-55.2,-58.8])box(group,'opening-b6-ceiling-strip',4.6,.03,.16,3.0,CEIL-.015,z,materials.lamp);
@@ -562,8 +593,8 @@ function buildB6Hall(root:T.Group){
   new T.PointLight(0xfff1d8,34,16,2),
   new T.PointLight(0xffe6c0,22,12,2),
  ];
- roomLights[0].position.set(3.2,F+CEIL-.3,-56.4);
- roomLights[1].position.set(13.0,F+CEIL-.3,-56.6);
+ roomLights[0].position.set(3.2,CEIL-.3,-56.4);
+ roomLights[1].position.set(13.0,CEIL-.3,-56.6);
  for(const light of roomLights)group.add(light);
  return{group,roomLights,materials};
 }

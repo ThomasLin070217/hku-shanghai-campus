@@ -1,6 +1,6 @@
 {
   "scope": "Opening scene, historic IDs. A building fallback is not an equivalent part.",
-  "openingRevision": "f206afa04f22",
+  "openingRevision": "7c75e63080cc",
   "sources": [
     {
       "source": "v9.2.3 (24777e8)",
@@ -797,6 +797,102 @@
           "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#19",
           "newId": "B06",
           "match": "parent building only; previous part retired or replaced"
+        }
+      ]
+    },
+    {
+      "source": "dusk before lounge regroup (e1bba5d)",
+      "baselineRevision": "d24a6ef5805c",
+      "migrations": [
+        {
+          "oldId": "B04-P-01aa9f035b10",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_keyboard_lounge#1/Lounge_furniture#1/Lounge_bench_seat#1",
+          "newId": "B04-G-f99dd8b5064c",
+          "match": "parent lounge only; redundant bench, tables and stools retired to clear the entry"
+        },
+        {
+          "oldId": "B04-P-2e13114b6ffc",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_keyboard_lounge#1/Lounge_furniture#1/Pale_lounge_stool_stem#1",
+          "newId": "B04-G-f99dd8b5064c",
+          "match": "parent lounge only; redundant bench, tables and stools retired to clear the entry"
+        },
+        {
+          "oldId": "B04-P-2f1312def5e8",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_keyboard_lounge#1/Lounge_furniture#1/Pale_lounge_stool_stem#2",
+          "newId": "B04-G-f99dd8b5064c",
+          "match": "parent lounge only; redundant bench, tables and stools retired to clear the entry"
+        },
+        {
+          "oldId": "B04-P-301314717bd4",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_keyboard_lounge#1/Lounge_furniture#1/Pale_lounge_stool_stem#3",
+          "newId": "B04-G-f99dd8b5064c",
+          "match": "parent lounge only; redundant bench, tables and stools retired to clear the entry"
+        },
+        {
+          "oldId": "B04-P-587b32e3d646",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_keyboard_lounge#1/Lounge_furniture#1/Pale_lounge_stool_seat#1",
+          "newId": "B04-G-f99dd8b5064c",
+          "match": "parent lounge only; redundant bench, tables and stools retired to clear the entry"
+        },
+        {
+          "oldId": "B04-P-597b34765c32",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_keyboard_lounge#1/Lounge_furniture#1/Pale_lounge_stool_seat#2",
+          "newId": "B04-G-f99dd8b5064c",
+          "match": "parent lounge only; redundant bench, tables and stools retired to clear the entry"
+        },
+        {
+          "oldId": "B04-P-5a7b3609e21d",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_keyboard_lounge#1/Lounge_furniture#1/Pale_lounge_stool_seat#3",
+          "newId": "B04-G-f99dd8b5064c",
+          "match": "parent lounge only; redundant bench, tables and stools retired to clear the entry"
+        },
+        {
+          "oldId": "B04-P-62c51a88e447",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_keyboard_lounge#1/Lounge_furniture#1/Round_marble_top#3",
+          "newId": "B04-G-f99dd8b5064c",
+          "match": "parent lounge only; redundant bench, tables and stools retired to clear the entry"
+        },
+        {
+          "oldId": "B04-P-6701235f151e",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_keyboard_lounge#1/Lounge_furniture#1/Tapered_table_pedestal#3",
+          "newId": "B04-G-f99dd8b5064c",
+          "match": "parent lounge only; redundant bench, tables and stools retired to clear the entry"
+        },
+        {
+          "oldId": "B04-P-b861c1b6ef14",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_keyboard_lounge#1/Lounge_furniture#1/Sofa_side_table_top#1",
+          "newId": "B04-G-f99dd8b5064c",
+          "match": "parent lounge only; redundant bench, tables and stools retired to clear the entry"
+        },
+        {
+          "oldId": "B04-P-c38d1758f9d0",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_keyboard_lounge#1/Lounge_furniture#1/Lounge_bench_leg#3",
+          "newId": "B04-G-f99dd8b5064c",
+          "match": "parent lounge only; redundant bench, tables and stools retired to clear the entry"
+        },
+        {
+          "oldId": "B04-P-c48d18eb7fbc",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_keyboard_lounge#1/Lounge_furniture#1/Lounge_bench_leg#2",
+          "newId": "B04-G-f99dd8b5064c",
+          "match": "parent lounge only; redundant bench, tables and stools retired to clear the entry"
+        },
+        {
+          "oldId": "B04-P-c58d1a7e05a8",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_keyboard_lounge#1/Lounge_furniture#1/Lounge_bench_leg#1",
+          "newId": "B04-G-f99dd8b5064c",
+          "match": "parent lounge only; redundant bench, tables and stools retired to clear the entry"
+        },
+        {
+          "oldId": "B04-P-ca8d225d73e5",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_keyboard_lounge#1/Lounge_furniture#1/Lounge_bench_leg#4",
+          "newId": "B04-G-f99dd8b5064c",
+          "match": "parent lounge only; redundant bench, tables and stools retired to clear the entry"
+        },
+        {
+          "oldId": "B04-P-e7ee3a197a8d",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_keyboard_lounge#1/Lounge_furniture#1/Sofa_side_table_pedestal#1",
+          "newId": "B04-G-f99dd8b5064c",
+          "match": "parent lounge only; redundant bench, tables and stools retired to clear the entry"
         }
       ]
     }

@@ -1,4 +1,5 @@
 import './opening.css';
+import './field.css';
 import {createStoryPresentation} from '../campaign/presentation';
 import {OPENING_UI as T} from '../../content/opening/en';
 import type {OpeningModal, OpeningUIActions, OpeningView} from './contracts';
@@ -7,7 +8,6 @@ import {setHidden, setText} from '../ui/dom';
 import {createLocalAgent} from './agent';
 import {createMacBookExperience} from './macbook';
 import {bindBackupRelay, relayRestored} from './backupRelay';
-import {OPENING_CAPTURE_DAMAGE} from './runtime';
 import {createVitalsHud} from '../ui/vitals';
 
 /**
@@ -303,14 +303,11 @@ export function createOpeningUI(
   });
 
   // ------------------------------------------------------------ Modals.
-  /** The phone that replaces the paper invitation: a notification sliding up
-   * from the bottom of the screen, exactly the approved copy, one Yes button. */
+  /** Readable inset of the held card. Legacy selectors preserve the existing input contract. */
   function invitationDialog(): HTMLElement {
     const shell = dialogShell('invitation');
     shell.classList.add('opening-phone-shell');
     const card = node('div', 'opening-phone');
-    const notch = node('div', 'opening-phone-notch');
-    notch.setAttribute('aria-hidden', 'true');
     const screen = node('div', 'opening-phone-screen');
     const notification = node('div', 'opening-phone-notification');
     const app = node('p', 'opening-phone-app', T.invitation.eyebrow);
@@ -323,7 +320,7 @@ export function createOpeningUI(
     yes.dataset.autofocus = 'true';
     notification.append(app, title, body, provisioned, yes);
     screen.append(notification);
-    card.append(notch, screen);
+    card.append(screen);
     shell.append(card);
     return shell;
   }
@@ -407,8 +404,8 @@ export function createOpeningUI(
     const card = node('div', 'opening-caught-card');
     const eye = node('div', 'opening-caught-eye');
     eye.setAttribute('aria-hidden', 'true');
-    const eyebrow = node('p', 'opening-caught-eyebrow', view.runtime.hearts > 0 ? 'PERIMETER UNIT CONTACT' : 'CRITICAL CONDITION');
-    const title = node('h2', 'opening-caught-title', view.runtime.hearts > 0 ? 'Caught' : 'Signal lost');
+    const eyebrow = node('p', 'opening-caught-eyebrow', 'CRITICAL CONDITION');
+    const title = node('h2', 'opening-caught-title', 'Signal lost');
     title.id = 'opening-modal-title';
     const hearts = node('div', 'opening-caught-hearts');
     for (let i = 0; i < view.runtime.maxHearts; i++) {
@@ -416,27 +413,13 @@ export function createOpeningUI(
       heart.innerHTML = '<svg viewBox="0 0 8 11" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="2" height="1"/><rect x="5" y="0" width="2" height="1"/><rect x="0" y="1" width="8" height="4"/><rect x="1" y="5" width="6" height="2"/><rect x="2" y="7" width="4" height="2"/><rect x="3" y="9" width="2" height="2"/></svg>';
       hearts.append(heart);
     }
-    const lost = node('p', 'opening-caught-loss', view.runtime.hearts > 0
-      ? `−${OPENING_CAPTURE_DAMAGE} hearts · ${view.runtime.hearts} / ${view.runtime.maxHearts} remaining`
-      : 'All hearts lost');
-    const copy = node('p', 'opening-caught-copy', view.runtime.hearts > 0
-      ? 'A campus security unit reached you. The screen cuts to black; the checkpoint will restore your body, but not your hearts.'
-      : 'The perimeter closed in. Your run has failed, but the opening can be recovered from the last checkpoint without deleting the story.');
-    const note = node('p', 'opening-caught-note', view.runtime.hearts > 0
-      ? 'Your MacBook, invitation and story progress are kept.'
-      : 'Recover at the checkpoint to restore all 10 hearts; restarting returns to the plaza.');
+    const lost = node('p', 'opening-caught-loss', 'All hearts lost');
+    const copy = node('p', 'opening-caught-copy', 'Return to safety with your MacBook, items and progress.');
+    const note = node('p', 'opening-caught-note', 'Recover to restore all 10 hearts. Restarting returns to the plaza.');
     card.append(eye, eyebrow, title, hearts, lost, copy, note);
     shell.append(card);
     const region = node('div', 'opening-caught-actions');
-    if (view.runtime.hearts > 0) {
-      const retry = makeButton('Recover at checkpoint', 'primary', () => {
-        if (retrySent) return;
-        retrySent = true;
-        actions.action('retry');
-      });
-      retry.dataset.autofocus = 'true';
-      region.append(retry);
-    } else {
+    {
       const recover = makeButton('Recover at checkpoint', 'primary', () => {
         if (retrySent) return;
         retrySent = true;
@@ -894,7 +877,7 @@ export function createOpeningUI(
       // CSS `rotate()` is positive-CLOCKWISE: the arrow needs the negated angle, or a
       // target on the right points the arrow left (R-06).
       distanceArrow.style.transform = `rotate(${-rel}rad)`;
-      setText(distanceText, `${dist < 10 ? dist.toFixed(1) : Math.round(dist)} m to objective`);
+      setText(distanceText, `${dist < 10 ? dist.toFixed(1) : Math.round(dist)} m`);
       distanceEl.hidden = false;
     } else {
       distanceEl.hidden = true;

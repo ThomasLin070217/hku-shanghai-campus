@@ -74,7 +74,12 @@ for(const count of [52,28]){
  * crowd falls back on. So the control asks for a crowd the rings cannot hold (200) with the chair
  * list withheld: students must then land in chairs. If this ever fails, the chairs have gained
  * collision and the rule can be retired. */
-const crowded=(withChairs:boolean)=>crowdArrivals(200,world,tables,withChairs?chairs:[]);
+// Exercise the old geometry-only case independently of the new solid chair backs.
+const controlNav=createNavigation(BUILDINGS,SITE,true);
+for(let i=controlNav.obstacles.length-1;i>=0;i--)if(controlNav.obstacles[i].name.startsWith('dinner-chair-'))controlNav.obstacles.splice(i,1);
+const controlWorld=crowdWorld(()=>controlNav);
+assert.equal(navigation.obstacles.filter(o=>o.name.startsWith('dinner-chair-')).length,77);
+const crowded=(withChairs:boolean)=>crowdArrivals(200,withChairs?world:controlWorld,tables,withChairs?chairs:[]);
 const inChairs=crowded(false).filter(p=>onChair(p)).length;
 assert.ok(inChairs>=8,'CONTROL: with the chairs withheld, a crowd of 200 must put students in chairs (found '+inChairs+') — otherwise the chair rule is not being tested');
 const inChairsGuarded=crowded(true).filter(p=>onChair(p)).length;

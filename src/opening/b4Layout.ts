@@ -1,3 +1,4 @@
+import {LOUNGE_PLAN as plan} from '../model/loungePlan';
 const lobbyZ=(z:number)=>R.z1+(z-20.5);
 import * as T from 'three';
 import {OPENING} from './spatialLayout';
@@ -75,7 +76,7 @@ export const B4_LOUNGE={
   panel:{x0:54.575,x1:62.385,y0:F+1.565,y1:F+3.715,z0:lobbyZ(9.661),z1:lobbyZ(10.236)},
   faceZ:lobbyZ(10.236)},
  /** The room's low curved timber plinth: one 0.24 m step in front of the wall. */
- plinth:{x0:54.49,x1:63.39,z0:lobbyZ(12.72),z1:lobbyZ(17.85),top:F+.243},
+ plinth:{x0:54.49,x1:63.39,z0:lobbyZ(12.72),z1:lobbyZ(14.26),top:F+.203},
 } as const;
 /** The lounge's plinth as the one step the B4 gates report. */
 export const B4_TIERS=[{name:'opening-b4-lounge-plinth',x0:B4_LOUNGE.plinth.x0,x1:B4_LOUNGE.plinth.x1,top:B4_LOUNGE.plinth.top}] as const;
@@ -149,6 +150,10 @@ export const B4_LAYOUT={
 } as const;
 
 const rect=(name:string,x0:number,x1:number,z0:number,z1:number,bottom:number,top:number,render?:B4Rect['render']):B4Rect=>({name,x0,x1,z0,z1,bottom,top,render});
+function loungeSolid(id:string,x:number,z:number,w:number,d:number,h:number){
+ const [cx,,cz]=B4_LOUNGE.origin;
+ return rect('opening-b4-lounge-'+id,cx+x-w,cx+x+w,cz+z-d,cz+z+d,F,F+h);
+}
 /** Every static collision box of the lobby. Rects with `render` are drawn by the shell;
  * the lounge and keyboard-wall rects stand in front of the meshes `b4Shell.ts` mounts. */
 export const B4_OBSTACLES:B4Rect[]=[
@@ -172,12 +177,14 @@ export const B4_OBSTACLES:B4Rect[]=[
  rect('opening-b4-lounge-east-wall',63.22,63.40,lobbyZ(9.79),lobbyZ(14.09),F,F+3.70),
  rect('opening-b4-lounge-glazing',63.35,63.41,lobbyZ(10.45),lobbyZ(19.35),F,F+3.65),
  rect('opening-b4-lounge-plinth',B4_LOUNGE.plinth.x0,B4_LOUNGE.plinth.x1,B4_LOUNGE.plinth.z0,B4_LOUNGE.plinth.z1,F,B4_LOUNGE.plinth.top),
- rect('opening-b4-lounge-sofa',58.06,62.26,lobbyZ(16.90),lobbyZ(19.36),F,F+1.07),
- rect('opening-b4-lounge-armchair-1',55.98,57.28,lobbyZ(15.17),lobbyZ(16.35),F,F+1.05),
- rect('opening-b4-lounge-armchair-2',59.45,60.79,lobbyZ(14.93),lobbyZ(16.20),F,F+1.05),
- rect('opening-b4-lounge-armchair-3',56.40,57.75,lobbyZ(16.82),lobbyZ(18.14),F,F+1.05),
- rect('opening-b4-lounge-bench',60.17,62.13,lobbyZ(18.60),lobbyZ(19.16),F,F+.52),
- rect('opening-b4-lounge-tables',56.13,62.92,lobbyZ(14.23),lobbyZ(19.47),F,F+.68),
+ ...plan.sofa.map(({x,z,bx,bz},i)=>loungeSolid('sofa-'+i,(x+bx)/2,(z+bz)/2,.36,.455,.855)),
+ ...plan.chairs.map(([x,z,angle],i)=>{
+  const r=.40*Math.abs(Math.cos(angle))+.36*Math.abs(Math.sin(angle));
+  return loungeSolid('armchair-'+i,x,z,r,r,.87);
+ }),
+ ...plan.tables.map(([x,z,r],i)=>loungeSolid('table-'+i,x,z,r,r,.512)),
+ ...plan.planters.map(([x,z],i)=>loungeSolid('plant-'+i,x,z,.25,.25,.64)),
+ ...plan.gates.map((dx,i)=>rect('opening-b4-gate-'+i,R.door+dx-.17,R.door+dx+.17,B4_LAYOUT.door.z-1.81,B4_LAYOUT.door.z-.49,F,F+1.29)),
  // Aux power closet: the rack contents and both cavity sides; the service shutter closes its mouth.
  rect('opening-b4-closet',closetBox.x0,closetBox.x1,Math.max(inner.z0,closetBox.z0),closetOrigin[2]+FW.closet.contentsFront,0,closetBox.y1),
  rect('opening-b4-closet-west',closetBox.x0,closetBox.x0+FW.closet.side,closetOrigin[2]+FW.closet.contentsFront,closetBox.z1,0,closetBox.y1),
@@ -256,15 +263,17 @@ export function setB4FlipPanel(world:{obstacles:Obstacle[];meshes:T.Mesh[]},clos
 }
 
 /** Interior waypoints use the clear west aisle between the lounge and its plinth.
- * A straight line from the door to the wall runs directly through the tables. */
+ * The new centre lane is also clear from the readers to the keyboard. */
 export function loungeWaypoint(p:{x:number;z:number},to:'keyboard'|'service'|'exit',stand:V3):V3{
- const aisle=53.6,threshold=R.z1-.6,front=B4_STATIONS.keyboard.stand[2],rear=B4_STATIONS.breaker.stand[2];
+ const aisle=53.6,threshold=R.z1-2.79,front=B4_STATIONS.keyboard.stand[2],rear=B4_STATIONS.breaker.stand[2];
  const west=Math.abs(p.x-aisle)<.16;
+ if(to==='keyboard'&&Math.abs(p.x-R.door)<.42)return stand;
  if(to==='exit'){
   if(p.z>=threshold-.18)return Math.abs(p.x-R.door)>.18?[R.door,F,threshold]:stand;
   if(!west)return [aisle,F,p.z<keyboardPanel.z0?rear:front];
   return [aisle,F,threshold];
  }
+ if(p.z>threshold+.25)return [R.door,F,threshold];
  if(p.z>front+.28)return !west?[aisle,F,threshold]:[aisle,F,front];
  if(to==='keyboard')return stand;
  if(p.z>rear+.2)return !west?[aisle,F,front]:[aisle,F,rear];

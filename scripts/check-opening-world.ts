@@ -18,6 +18,12 @@ function ok(name:string){results.push({name,passed:true});console.log('  ok '+na
 
 group('1. The world builds in Node with finite geometry');
 const world=createOpeningWorld();
+const bounds=(name:string)=>new T.Box3().setFromObject(world.root.getObjectByName(name)!,true);
+for(const [name,h] of [['opening-b6-table-top-0',.76],['opening-b6-table-top-1',.76],['opening-b6-counter-top',.95],['opening-b6-counter-machine',1.29],['opening-b6-pendant-shade',2.55]] as const){
+ assert.ok(Math.abs(bounds(name).max.y-O.b6.floor-h)<.005,name+' relative to the B6 finished floor');
+}
+assert.ok(bounds('opening-b6-pendant-cord').min.y>=O.b6.floor+2.54);
+for(const n of ['CDS1_demo_dog','plaza_0_CDS1_demo_dog','plaza_1_CDS1_demo_host','plaza_2_CDS1_demo_dog','plaza_3_CDS1_demo_host'])assert.ok(world.root.getObjectByName(n),n);
 {
  assert.ok(world.root instanceof T.Group,'the world must expose a THREE.Group root');
  assert.equal(typeof world.update,'function');
@@ -121,6 +127,8 @@ group('5. The dinner area switches between the tidy and the abandoned state');
  // exported GLB keeps the same geometry in both states.
  const chair=world.root.getObjectByName('Opening_b5_tipping_chair_0') as T.Group;
  assert.ok(chair,'a tipping chair must exist');
+ const checkFloor=()=>{for(let i=0;i<3;i++)assert.ok(Math.abs(bounds('Opening_b5_tipping_chair_'+i).min.y-O.b5.floor)<.004,'chair '+i+' touches the floor');};
+ checkFloor();
  const upright=chair.position.clone();
  const cup=world.root.getObjectByName('opening-b5-dropped-cup') as T.Mesh;
  assert.ok(cup,'the dropped cup must exist');
@@ -130,6 +138,7 @@ group('5. The dinner area switches between the tidy and the abandoned state');
  const bright=lamp.material as T.MeshStandardMaterial;
  const normalEmissive=bright.emissiveIntensity;
  world.update({incident:true,laptopAcquired:false,doorOpen:false},1/60);
+ checkFloor();
  assert.ok(chair.position.distanceTo(upright)>0.2,'a chair must topple during the incident');
  assert.ok(Math.abs(chair.rotation.x)>0.5,'the toppled chair must be lying on its side');
  assert.ok(cup.position.distanceTo(cupRest)>0.5,'the left-behind items must fall to the floor');

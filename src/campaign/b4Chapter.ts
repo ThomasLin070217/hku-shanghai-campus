@@ -47,6 +47,9 @@ type World={obstacles:Parameters<typeof setB4FlipPanel>[0]['obstacles'];meshes:T
  */
 export function createB4Chapter():Chapter{
  let ctx:ChapterContext|null=null,group:T.Group|null=null,lights:T.Group|null=null,powered:T.Group|null=null;
+ let thought=0,thoughtSeen=false,chargeAge=Infinity,charge:HTMLElement|undefined;
+ const pools:{label:string;halo:T.Mesh;material:T.MeshBasicMaterial}[]=[];
+ const wash:T.MeshStandardMaterial[]=[];
  let recovery:ReturnType<typeof keyboardRecovery>|undefined,bootQueued=false;
  let keyboard:KeyboardState=createKeyboardState();
  let caps:T.Group[]=[],phraseCaps:T.Group[]=[],enterCap:T.Group|null=null;
@@ -109,6 +112,11 @@ export function createB4Chapter():Chapter{
   // surround's own material, in the builder's local frame (kbRoot is at the room origin).
   const surround=(requirePart(kb,'Keyboard_timber_wall') as T.Mesh).material as T.MeshStandardMaterial;
   for(const name of ['Keyboard_timber_wall','Keyboard_wall']){const o=requirePart(kb,name);o.removeFromParent();kbRoot.add(o);}
+  kbRoot.traverse(o=>{
+   if(o instanceof T.Mesh&&o.material instanceof T.MeshStandardMaterial&&o.material.name==='Ivory backlit cream keyboard backing'){
+    const m=own(o.material.clone());o.material=m;wash.push(m);
+   }
+  });
   const backWall=new T.Mesh(new T.BoxGeometry(8.70,3.02,.06),own(surround.clone()));
   tag(backWall,'B4_keyboard_wall_backing');
   backWall.position.set(.48,2.23,-4.27);backWall.castShadow=backWall.receiveShadow=true;kbRoot.add(backWall);
@@ -150,7 +158,7 @@ export function createB4Chapter():Chapter{
  /** Room lights exist only while the B4 chapter runs; each sphere stays inside the room. */
  function addLights(){
   if(lights||!group)return;lights=new T.Group();tag(lights,'B4_room_lights');
-  for(const {p,d} of B4_LAYOUT.lights.emergency){const l=new T.PointLight(0xff2d1a,28,d,2);l.position.fromArray(p);lights.add(l);emergency.push(l);}
+  for(const {p,d} of B4_LAYOUT.lights.emergency){const l=new T.PointLight(0xffc375,1,d,2);l.position.fromArray(p);lights.add(l);emergency.push(l);}
   work=new T.PointLight(0xfff1dc,0,B4_LAYOUT.lights.work.d,2);work.position.fromArray(B4_LAYOUT.lights.work.p);lights.add(work);
   rackLight=new T.PointLight(0x4dff9a,0,B4_LAYOUT.lights.rack.d,2);rackLight.position.fromArray(B4_LAYOUT.lights.rack.p);lights.add(rackLight);
   group.add(lights);lights.updateMatrixWorld(true);
@@ -207,6 +215,7 @@ export function createB4Chapter():Chapter{
  /* ---------------- puzzle actions (focus view and debug share them) ---------------- */
  function press(key:string){
   if(chairs||step()!=='keyboard')return 'ignored';
+  controls?.dismiss();
   if(key==='Enter'&&keyboard.typed===B4_PHRASE&&recovery?.flying){
    // Honour a fast Enter without cutting off the last key's landing.
    bootQueued=true;controls?.booting();return 'queued';
@@ -226,7 +235,14 @@ export function createB4Chapter():Chapter{
   if(r.result==='solved'&&ctx){
    if(id)saveKeyboardProgress(id,[...keyboard.typed],true);
    ctx.sound?.('cc0_impact_metal_hit',B4_STATIONS.breaker.point);
-   ctx.notify('CPU 01 online. The service wall unlocks.');leaveFocus();ctx.emit('keyboard_solved');
+   leaveFocus();
+   chargeAge=0;
+   if(typeof document!=='undefined'){
+    charge=document.createElement('div');charge.className='relay-charge';charge.setAttribute('role','status');
+    charge.innerHTML='<span>CPU 01</span> MacBook · charging<i></i>';
+    (document.querySelector('.stage')??document.body).append(charge);
+   }
+   ctx.emit('keyboard_solved');
   }
   return r.result;
  }
@@ -251,6 +267,7 @@ export function createB4Chapter():Chapter{
  /* ---------------- first-person focus ---------------- */
  function nearest(stage=ctx?.stage()):B4StationId|null{
   const s=step(stage),p=body();if(!ctx||!p||!s||s==='done'||s==='flip')return null;
+  if(s==='keyboard'&&recovery?.drops.some(({point,label})=>!keyboard.typed.includes(label)&&Math.hypot(point.x-p.x,point.z-p.z)<1.92))return 'keyboard';
   const id=STEP_STATION[s];return stationDistance(B4_STATIONS[id],p.x,p.z)<=B4_REACH?id:null;
  }
  function aim(point:readonly number[]){
@@ -277,6 +294,10 @@ export function createB4Chapter():Chapter{
    controls=createKeyboardPanel(press,leaveFocus,chairMode);
    controls.update(keyboard.typed);
   }
+  if(!thoughtSeen&&controls&&!keyboard.typed){
+   thoughtSeen=true;thought=5.8;
+   controls.think(()=>{thought=0;});
+  }
   applyFocus();startLoop();
  }
  /** The explorer puts the camera at the body's eye every frame; the focus view overrides it
@@ -298,11 +319,15 @@ export function createB4Chapter():Chapter{
   }
   cam.position.copy(seat?.seated?seat.eye:focusEye);cam.lookAt(focusTarget);
   if(seat&&!seat.seated)cam.rotateX(-.23);
+  if(thought>0&&typeof window!=='undefined'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+   // A small, slow glance down and back. Do not change the framing for a pointer pick.
+   cam.rotateX(-.073*Math.sin(Math.PI*(1-thought/5.8)));
+  }
   cam.rotateY(lookYaw);cam.rotateX(-lookPitch);cam.updateMatrixWorld();
   hideViewModel(true);
  }
  function leaveFocus(){
-  if(!ctx||!focus)return;seat?.restore();seat=undefined;chairs=false;lookYaw=lookPitch=0;focus=null;bootQueued=false;stopLoop();hint(null);downAt=null;controls?.remove();controls=undefined;
+  if(!ctx||!focus)return;thought=0;seat?.restore();seat=undefined;chairs=false;lookYaw=lookPitch=0;focus=null;bootQueued=false;stopLoop();hint(null);downAt=null;controls?.remove();controls=undefined;
   if(typeof document!=='undefined')delete document.body.dataset.campaignFocus;
   ctx.closePanel();ctx.resume();
  }
@@ -343,7 +368,7 @@ export function createB4Chapter():Chapter{
    const next=[...B4_PHRASE].find(key=>!keyboard.typed.includes(key));
    if(e.key==='Enter'||e.key.toUpperCase()===next)press(e.key);
   }
-  else if(e.code==='Space')used();
+  else if(e.code==='Space'){used();controls?.dismiss();}
  };
  let downAt:{x:number;y:number}|null=null;
  const onDown=(e:PointerEvent)=>{if(!focus||e.button!==0||!ndcOf(e))return;downAt={x:e.clientX,y:e.clientY};};
@@ -363,7 +388,7 @@ export function createB4Chapter():Chapter{
   switch(s){
    case 'keyboard':{const n=keyboard.typed.length;
     if(focus==='keyboard')return{text:n===B4_PHRASE.length?'Press Enter to boot CPU 01':`Recover the gold keys (${n}/${B4_PHRASE.length})`,target};
-    return{text:go('Keyboard Wall')+' to recover the missing keys',target};}
+    return{text:nearest(stage)==='keyboard'?'Press '+USE+' to inspect the glowing stools':'Follow the glowing stools to the Keyboard Wall',target};}
    case 'breaker':return{text:go('open closet')+' to pull the red breaker lever',target};
    case 'connect':return{text:go('supercomputer port')+' to plug in the MacBook',target};
   }
@@ -379,8 +404,33 @@ export function createB4Chapter():Chapter{
   if(doorOpen<.999){doorOpen+=(1-doorOpen)*Math.min(1,dt*3);if(doorOpen>.999)doorOpen=1;setB4DoorLeaves(leaves,doorOpen);}
   const pulled=reached('b4_connect');leverPull+=((pulled?1:0)-leverPull)*k;if(lever)lever.rotation.x=-.45+.9*leverPull;
   lightLevel+=((pulled?1:0)-lightLevel)*Math.min(1,dt*2.2);
-  for(const [i,l] of emergency.entries())l.intensity=28*(1-lightLevel)*(.85+.15*Math.sin(now*.006+i));
-  if(work)work.intensity=2+58*lightLevel;if(rackLight)rackLight.intensity=24*lightLevel;
+  if(thought>0){thought=Math.max(0,thought-dt);if(!thought)controls?.dismiss();}
+  chargeAge+=dt;
+  if(charge){
+   charge.style.setProperty('--flow',String(Math.min(1,chargeAge/2.4)));
+   if(chargeAge>=3.1){charge.remove();charge=undefined;}
+  }
+  for(const {halo,material,label} of pools){
+   halo.visible=step()==='keyboard'&&!keyboard.typed.includes(label);
+   if(halo.visible)material.opacity=.27+.16*pulse;
+  }
+  const online=reached('b4_flip');
+  for(const m of wash)m.emissiveIntensity=online?.3:.014;
+  for(const [i,l] of emergency.entries()){
+   const t=chargeAge-i*.27;
+   const ignite=online?Math.min(1,Math.max(0,t*3)):0;
+   const surge=t>0&&t<1.1?Math.sin(t*Math.PI/1.1):0;
+   l.intensity=(.63+ignite*(13+surge*38))*(1-lightLevel);
+  }
+  if(work)work.intensity=.32+(online?10*Math.min(1,chargeAge):0)+48*lightLevel;
+  if(rackLight)rackLight.intensity=24*lightLevel;
+  if(keyboard.solved&&chargeAge<2.6){
+   let i=0;
+   for(const m of capGlow.values()){
+    const wave=chargeAge*1.44-(i++/52);
+    m.emissiveIntensity=.9+(wave>0&&wave<.7?2.1*Math.sin(Math.PI*wave/.7):0);
+   }
+  }
   for(const m of rackMaterials)m.emissiveIntensity=.12+1.85*lightLevel;
   for(const m of rackBodies)m.emissiveIntensity=.9*lightLevel;
   for(const m of ceilingPanels)m.emissiveIntensity=.14*lightLevel;
@@ -415,6 +465,7 @@ export function createB4Chapter():Chapter{
  }
  function detach(){
   leaveFocus();liveMixer()?.live?.stopLoopCue(HUM_LOOP,.1);
+  charge?.remove();charge=undefined;chargeAge=Infinity;thoughtSeen=false;thought=0;pools.length=0;wash.length=0;
   useWall?.remove();useWall=undefined;
   if(bed)ctx?.stopMusic?.();
   bed='';
@@ -454,6 +505,12 @@ export function createB4Chapter():Chapter{
    const device=c.deviceId();
    keyboard=createKeyboardState(device?readKeyboardProgress(device).seated:[]);
    recovery=keyboardRecovery(phraseCaps,keyboard.typed);
+   for(const {label,point} of recovery.drops){
+    const material=own(new T.MeshBasicMaterial({color:0xffbd55,transparent:true,opacity:.32,depthWrite:false,side:T.DoubleSide}));
+    const halo=new T.Mesh(new T.RingGeometry(.299,.339,36),material);
+    halo.name='B4_stool_beacon_'+label;halo.position.set(point.x,B4_TIERS[0].top+.011,point.z);
+    halo.rotation.x=-Math.PI/2;halo.visible=false;group!.add(halo);pools.push({label,halo,material});
+   }
    // Give a paused player in reach an explicit mouse/touch path to the
    // same puzzle. Recheck reach on activation, including after a reset.
    if(typeof document!=='undefined'&&document.getElementById('enter-game')){

@@ -70,6 +70,19 @@ export function createWelcomePair(){
  }
  const wave=bot.getObjectByName('host_arm_1')!;
  compact(root);
+ // Reuse the compacted rigs, buffers and materials. No extra light or shadow pass.
+ const displays=[
+  {piece:dog,x:53.5,z:7.6,yaw:.61},{piece:bot,x:50.5,z:8,yaw:.94},
+  {piece:dog,x:65,z:8,yaw:-.94},{piece:bot,x:66.8,z:9,yaw:-1.24},
+ ].map(({piece,x:px,z:pz,yaw},index)=>{
+  const model=piece.clone(true);
+  const neck=model.getObjectByName(piece===dog?'dog_head':'host_head')!;
+  const motion=model.getObjectByName(piece===dog?'dog_tail':'host_arm_1')!;
+  model.position.set(px-x,0,pz-z);model.rotation.y=yaw;
+  model.traverse(o=>{o.castShadow=false;tag(o,'plaza_'+index+'_'+o.name);});
+  root.add(model);
+  return{neck,motion,px,pz,yaw,dog:piece===dog,phase:index*2.3};
+ });
  let clock=0;
  return {root,update(dt:number,player?:T.Vector3){
   if(!player||dt<=0)return;
@@ -77,6 +90,15 @@ export function createWelcomePair(){
   root.visible=r<42;
   if(!root.visible)return;
   clock+=dt;
+  for(const a of displays){
+   const dx=player.x-a.px,dz=player.z-a.pz,nearby=Math.hypot(dx,dz)<6&&Math.abs(player.y-y)<2;
+   const bearing=Math.atan2(dx,dz)-a.yaw,beat=clock+a.phase;
+   const desired=nearby?T.MathUtils.clamp(Math.atan2(Math.sin(bearing),Math.cos(bearing)),-.83,.83):0;
+   a.neck.rotation.y=T.MathUtils.damp(a.neck.rotation.y,desired,5,dt);
+   a.neck.rotation.x=nearby?(a.dog?-.22:.02)+.069*Math.sin(beat*2):0;
+   if(a.dog)a.motion.rotation.y=.66*Math.sin(beat*(nearby?12:2));
+   else a.motion.rotation.z=T.MathUtils.damp(a.motion.rotation.z,nearby?2.43+.25*Math.sin(beat*4):.07,6,dt);
+  }
   const near=r<6&&Math.abs(player.y-y)<2;
   const yaw=near?T.MathUtils.clamp(Math.atan2(player.x-x,player.z-z)+.7,-.9,.9):0;
   head.rotation.y=T.MathUtils.damp(head.rotation.y,yaw,6,dt);

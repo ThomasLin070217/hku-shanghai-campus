@@ -14,51 +14,46 @@
 #prologue[hidden] { display: none !important; }
 
 .prologue-gate {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 14px;
-  padding: calc(28px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
-  background: radial-gradient(120% 90% at 50% 40%, #0c1a14f5 0%, #050b08fb 62%, #030605 100%);
-  text-align: center;
-  pointer-events: auto;
+  position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
+  padding:calc(24px + env(safe-area-inset-top)) calc(7vw + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(7vw + env(safe-area-inset-left));
+  background:linear-gradient(90deg,#0a1117f2 0%,#0a1117ba 24%,#0a11171c 62%,transparent 85%),linear-gradient(0deg,#0e121a7a 0%,transparent 28%);
+  color:#fff5df;pointer-events:auto;animation:gate-reveal 1.35s ease-out both;
 }
-.prologue-gate[hidden] { display: none !important; }
+@keyframes gate-reveal {from{background-color:#090e13}to{background-color:transparent}}
+.prologue-gate[hidden] {display:none!important}
 .prologue-gate h1 {
-  margin: 0;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(38px, 8vw, 92px);
-  font-weight: 400;
-  line-height: 1;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #f4f0e1;
+  margin:clamp(15px,3dvh,36px) 0 0;color:#fff4df;
+  font:900 min(9.1vw,14dvh)/.87 "Arial Narrow",Arial,sans-serif;
+  letter-spacing:-.058em;transform-origin:left;transform:scaleX(.85);text-shadow:0 2px 22px #0a111736
 }
-.prologue-gate p {
-  margin: 0;
-  font-size: clamp(11px, 1.4vw, 14px);
-  letter-spacing: 0.32em;
-  text-transform: uppercase;
-  color: #c8a85e;
-}
+.prologue-gate h1 em {display:block;font-style:normal;color:#ffca78;font-variant-numeric:tabular-nums}
+.prologue-gate p {margin:0}
+.prologue-locator {font:600 clamp(10px,1.05vw,16px)/1.4 ui-monospace,monospace;letter-spacing:.17em;color:#ffd294;border-left:3px solid;padding-left:13px}
+.prologue-gate .prologue-lead {margin-top:clamp(12px,3dvh,30px);font:italic clamp(16px,1.8vw,26px)/1.35 Georgia,serif;color:#f7efdf}
 .prologue-begin {
-  margin-top: 28px;
-  min-width: 168px;
-  min-height: 52px;
-  padding: 14px 34px;
-  border: 1px solid #c8a85e;
-  background: #c8a85e;
-  color: #101a14;
-  font: 600 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  cursor: pointer;
+  margin-top:clamp(20px,5dvh,52px);display:flex;justify-content:space-between;align-items:center;
+  min-width:clamp(184px,18vw,266px);min-height:50px;padding:0 20px;border:none;
+  background:#ffc16a;color:#171a1a;font:750 14px/1 ui-monospace,monospace;
+  letter-spacing:.14em;text-transform:uppercase;cursor:pointer
 }
-.prologue-begin:hover { background: #e0c37a; }
-.prologue-begin:focus-visible { outline: 2px solid #f4f0e1; outline-offset: 4px; }
-
+.prologue-begin span:last-child {font:24px/1 system-ui}
+.prologue-begin:hover,.prologue-begin:focus-visible {background:#ffda9c}
+.prologue-begin:focus-visible {outline:2px solid #fff;outline-offset:4px}
+.prologue-frame {animation:gate-to-campus 1.45s ease-out both}
+@keyframes gate-to-campus {from{background-color:#070d13db}to{background-color:transparent}}
+@media(max-aspect-ratio:9/10) {
+ .prologue-gate{justify-content:flex-start;background:linear-gradient(#080e15e6,#080e158a 23%,transparent 39%,transparent 63%,#080e15ec 96%);padding-top:calc(6dvh + env(safe-area-inset-top))}
+ .prologue-gate h1 {font-size:clamp(32px,12.7vw,9dvh);white-space:nowrap;transform:scaleX(.90);margin-top:14px}
+ .prologue-gate h1 em{display:inline}
+ .prologue-gate .prologue-lead {margin-top:12px;font-size:clamp(15px,3.8vw,21px)}
+ .prologue-gate .prologue-begin{margin-top:auto;width:100%;max-width:none;margin-bottom:3dvh}
+}
+@media(max-height:440px) and (min-aspect-ratio:9/10) {
+ .prologue-gate h1 {font-size:min(8vw,13dvh);margin-top:10px}
+ .prologue-gate .prologue-lead{font-size:15px}
+ .prologue-gate .prologue-begin{width:36vw;margin-top:14px}
+}
+@media(prefers-reduced-motion:reduce){.prologue-gate,.prologue-frame{animation:none}}
 .prologue-frame { position: fixed; inset: 0; pointer-events: none; }
 .prologue-frame[hidden] { display: none !important; }
 .prologue-bar {
@@ -144,13 +139,13 @@
 .prologue-endcard p + p { color: #c8a85e; font-size: clamp(16px, 3vw, 34px); }
 
 body.prologue-active #pause-panel { display: none !important; }
-body.prologue-active :is(.opening-hud,.opening-mapcard,.opening-prompt,.opening-warning,.opening-hearts,#inventory-hud,.stage-bottom,#crosshair,#control-badge,.touch-controls,#reset) { visibility: hidden; }
+body.prologue-active :is(.opening-hud,.opening-mapcard,.opening-prompt,.opening-warning,.opening-hearts,#inventory-hud,.stage-bottom,#crosshair,#control-badge,.touch-controls,#reset,.shell-chapters,.shell-hint,.fullscreen-toggle,.story-guide) { visibility: hidden; }
 body.prologue-active .header,
 body.prologue-active .sidebar { visibility: hidden; }
 
 @media (max-width: 700px) {
   .prologue-subtitle { max-width: min(760px, 88vw); font-size: 18px; line-height: 1.5; }
-  .prologue-begin { width: 100%; max-width: 420px; }
+  .prologue-subtitle { font-size: clamp(14px,3.8vw,18px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

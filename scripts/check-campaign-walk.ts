@@ -93,7 +93,7 @@ await leg('Building 5 -> Building 4 handoff',()=>{const n=walk(O.routeB4);assert
 /* ---------------- The campaign takes over at the handoff (relay offline) ---------------- */
 sealWorld();host=makeHost();host.start(device,'b4_enter');host.update(dt);
 await leg('handoff -> B04 door (enter_b4)',()=>{const c=CAMPAIGN_CHAPTERS.b4();const n=walk(c.approach);expectStage('b4_keyboard');return n;});
-await leg('B04 entry -> Keyboard Wall',()=>{const n=walk([[53.6,O.b4.z1-0.9],[53.6,O.b4.z1-8.3],[B4_STATIONS.keyboard.stand[0],B4_STATIONS.keyboard.stand[2]]]);
+await leg('B04 entry -> Keyboard Wall',()=>{const n=walk([[58,O.b4.z1-2.79],[B4_STATIONS.keyboard.stand[0],B4_STATIONS.keyboard.stand[2]]]);
  assert.equal(b4().state().near,'keyboard','the Keyboard Wall is in reach');b4().type('I LOVE CDS');b4().enter();expectStage('b4_flip');return n;});
 await leg('Keyboard Wall -> service wall lifts (automatic)',()=>{
  // b4_flip is a short automatic beat: no station, no input, bounded wait for b4_breaker.
@@ -121,7 +121,7 @@ await leg('supercomputer port -> outside the B04 door',()=>{
  host!.update=(d:number)=>{before(d);watch();};
  // Back out the way the player came: through the west aisle, along the strip inside the
  // doors, then out. The lounge fills the room's centre, so there is no straight line out.
- try{n=walk([[53.6,O.b4.z1-11.5],[53.6,O.b4.z1-0.9],[58,O.b4.z1-0.6],[58,O.handoff[2]]]);}finally{host!.update=before;}
+ try{n=walk([[53.6,O.b4.z1-11.5],[53.6,O.b4.z1-2.79],[58,O.b4.z1-2.79],[58,O.handoff[2]]]);}finally{host!.update=before;}
  assert.ok(!inside(),'the player is outside B04');return n;});
 await group('B4 room lights go out once the player has left B04',()=>{
  assert.ok(litOnWayOut,'the room was lit on every frame of the walk out');

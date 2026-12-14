@@ -1,3 +1,4 @@
+import {LOUNGE_PLAN as plan} from '../model/loungePlan';
 import * as T from 'three';
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -551,15 +552,13 @@ export function buildB4Shell(){
   pane.name='B4_side_door_leaf_panel';pane.position.set(0,SD.height/2,0);pane.userData={...SOURCE,authorKey:'B4_side_door_leaf_panel'};leaf.add(pane);
  }
  // The CDS-1 gate bank from the lobby photographs: four brushed pedestals with
- // top readers and glass wings across the main entrance. Scenery only — no
- // collision rect — so the walk in and out of the room is unchanged, and the
- // 0.72 m centre lane lines up with the player's approach.
+ // top readers. The wings park beside the posts, never across the walkway.
  const gates=group(root,'B04_gate_bank'),gateZ=D.z-1.15;
  const gateScreen=new T.MeshBasicMaterial({name:'B4 gate reader screen',color:0xcfe8e8});
  // Its own glazing: the façade glass is nearly invisible indoors, and the wings
  // have to read as glass from the plaza, so this one is denser and catches light.
  const gateGlass=mats.windowGlass.clone();gateGlass.name='B4 gate glazing';gateGlass.opacity=.34;gateGlass.emissiveIntensity=.45;
- for(const dx of [-1.15,-.50,.50,1.15]){
+ for(const dx of plan.gates){
   const x=mid+dx,side=dx<0?-1:1;
   box(gates,'B4_gate_pedestal',.28,1.15,1.30,x,F+.595,gateZ,mats.car);
   box(gates,'B4_gate_cap',.30,.045,1.32,x,F+1.192,gateZ,mats.white);
@@ -567,13 +566,13 @@ export function buildB4Shell(){
   const screen=new T.Mesh(new T.BoxGeometry(.09,.012,.14),gateScreen);
   screen.name='B4_gate_reader_screen';screen.position.set(x+side*.065,F+1.278,gateZ+.42);screen.userData={...SOURCE};gates.add(screen);
  }
- for(const [lane,clear] of [[-.825,.33],[0,.68],[.825,.33]] as const){
-  const flap=new T.Mesh(new T.BoxGeometry(clear,.95,.02),gateGlass);
-  flap.name='B4_gate_flap';flap.position.set(mid+lane,F+.51,gateZ+.35);flap.userData={...SOURCE};gates.add(flap);
-  box(gates,'B4_gate_flap_rail',clear+.02,.025,.03,mid+lane,F+.035,gateZ+.35,mats.frame);
-  // A metal edge on each wing: clear glass alone disappears against the dark lobby.
-  for(const side of [-1,1])box(gates,'B4_gate_flap_stile',.03,.95,.03,mid+lane+side*(clear/2-.015),F+.51,gateZ+.35,mats.frame);
-  box(gates,'B4_gate_flap_head',clear,.03,.03,mid+lane,F+.955,gateZ+.35,mats.frame);
+ for(const dx of plan.gates.slice(0,3)){
+  const x=mid+dx+.167;
+  const flap=new T.Mesh(new T.BoxGeometry(.018,.85,.54),gateGlass);
+  flap.name='B4_gate_flap';flap.position.set(x,F+.54,gateZ);flap.userData={...SOURCE};gates.add(flap);
+  box(gates,'B4_gate_flap_rail',.026,.025,.55,x,F+.116,gateZ,mats.frame);
+  for(const side of [-1,1])box(gates,'B4_gate_flap_stile',.026,.85,.024,x,F+.54,gateZ+side*.26,mats.frame);
+  box(gates,'B4_gate_flap_head',.026,.024,.55,x,F+.965,gateZ,mats.frame);
  }
  // The core lift and the fifth floor it opens onto. The car is the one part of the shell
  // that moves: `lift.ts` owns the pose and rewrites these transforms from the same tick

@@ -20,7 +20,7 @@ export function cutOpeningBuildings(root:T.Group){
  function tag(o:T.Object3D){if(o instanceof T.Group)tagChildren(o);for(const c of o.children)tag(c);}tag(root);root.updateMatrixWorld(true);
  for(const room of [OPENING.b4,OPENING.b5,OPENING.b6]){
   const building=root.getObjectByName(room.id);if(!building)continue;
-  const boxes=[new T.Box3(new T.Vector3(room.x0+.01,room.floor+.015,room.z0+.12),new T.Vector3(room.x1-.01,room.floor+room.clearHeight,room.z1-.24)),new T.Box3(new T.Vector3(room.door-room.doorWidth/2,room.floor-.02,room.z1-3.3),new T.Vector3(room.door+room.doorWidth/2,room.floor+room.doorHeight,room.z1+('doorDepth' in room?room.doorDepth:.9)))];
+  const boxes=[new T.Box3(new T.Vector3(room.x0+.01,room.floor+.015,room.z0+(room===OPENING.b6?-.01:.12)),new T.Vector3(room.x1-.01,room.floor+room.clearHeight,room.z1-.24)),new T.Box3(new T.Vector3(room.door-room.doorWidth/2,room.floor-.02,room.z1-3.3),new T.Vector3(room.door+room.doorWidth/2,room.floor+room.doorHeight,room.z1+('doorDepth' in room?room.doorDepth:.9)))];
   // Building 6: above the ground hall the tower is hollow only for the lift shaft and
   // the 5F landing/office. Cut both, or the car and the office would sit inside solid
   // tower after the ground cavity ends at the hall ceiling.

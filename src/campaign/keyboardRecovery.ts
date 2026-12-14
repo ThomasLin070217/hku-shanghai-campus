@@ -26,8 +26,11 @@ export function keyboardRecovery(caps:Group[],restored:string){
   group.updateWorldMatrix(false,true);
   return {group,label,floor,rest,yaw,elapsed:0};
  });
+ // A position-only copy: guiding lights never enter cap picking or move with a flying key.
+ const drops=keys.map(({label,floor})=>({label,point:row.localToWorld(floor.clone())}));
  const moving=new Set<typeof keys[number]>();
  return {
+  drops,
   collect(letter:string,instant:boolean){
    const key=keys.find(k=>k.label===letter);
    if(!key)return;

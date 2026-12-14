@@ -53,6 +53,12 @@ export function openingObstacles(obstacles:Obstacle[]){
  const r=O.b5;
  for(const [a,b] of [[r.z0,D.doorZ0],[D.doorZ1,r.z1]])obstacles.push(box('opening-b5-partition',D.partitionX-.12,D.partitionX+.12,a,b,0,r.clearHeight));
  for(const [i,[a,b]] of D.tables.entries()){const [x,z]=dinnerHallPoint(a,b);obstacles.push(box('opening-b5-table-'+i,x-D.tableLength/2,x+D.tableLength/2,z-D.tableWidth/2,z+D.tableWidth/2,0,.79));}
+ obstacles.push(box('opening-b5-counter',55.06,58.54,-76.31,-75.69,0,.902));
+ for(const [i,[a,b]] of D.tables.entries())for(const [j,row] of D.chairOffsets.entries())for(const side of [-1,1]){
+  if(i<3&&j===0&&side===-1)continue; // the incident chairs have a second pose
+  const [x,z]=dinnerHallPoint(a+side*.95,b+row);
+  obstacles.push(box('dinner-chair-'+i+'-'+j+'-'+side,x-.22,x+.22,z-.22,z+.22,0,.925));
+ }
  for(const a of D.archPiers)for(const b of D.archStations){const [x,z]=dinnerHallPoint(a,b);obstacles.push(box('opening-b5-arch-pier',x-.14,x+.14,z-.14,z+.14,0,D.archSpring));}
  // The outer end wall remains solid; the former internal side wall is retired.
  const [endX,endZ]=dinnerHallPoint(D.crossCenter,D.endZ);
@@ -116,6 +122,10 @@ export function openingObstacles(obstacles:Obstacle[]){
   );
   for(const [i,t] of W.tables.entries())
    obstacles.push(box('opening-b6-table-'+i,t.x-t.w/2,t.x+t.w/2,t.z-t.d/2,t.z+t.d/2,F,F+t.top));
+  for(const [i,t] of W.tables.entries())for(const side of [-1,1]){
+   const x=t.x+side*(t.w/2+.34);
+   obstacles.push(box('canteen-bench-'+i+'-'+side,x-.17,x+.17,t.z-t.d/2+.15,t.z+t.d/2-.15,F,F+.465));
+  }
   obstacles.push(box('opening-b6-counter',W.counter.x0,W.counter.x1,W.counter.z0,W.counter.z1,F,F+W.counter.h));
   // The flip wall stands 14 cm proud of the north wall; its tiles are solid to the touch.
   const fw=W.flipWall,half=fw.width/2;

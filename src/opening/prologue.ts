@@ -11,6 +11,7 @@ import type {CampusAudio} from '../gameplay/audio';
 import {PROLOGUE_CAPTIONS,PROLOGUE_LINES,PROLOGUE_TOTAL,PROLOGUE_URLS} from './prologueVoice';
 import {prologuePath,exteriorPose} from './prologueTimeline';
 import {createPrologueVisuals,type PrologueVisuals} from './prologueVisuals';
+import {createInvitation} from './letter';
 import './prologue.css';
 
 export interface PrologueOptions {
@@ -58,7 +59,10 @@ const GAME_CODES = new Set([
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   ...Array.from({length: 9}, (_, index) => `Digit${index + 1}`),
 ]);
-const MARKUP = `<div class="prologue-gate"><h1>HKU: Barrier 2030</h1><p>A CDS campus story</p><button class="prologue-begin" type="button">BEGIN</button></div>
+const MARKUP = `<div class="prologue-gate"><p class="prologue-locator">HKU SHANGHAI &nbsp; / &nbsp; 17:56</p>
+<h1>BARRIER <em>2030</em></h1>
+<p class="prologue-lead">Four minutes until dinner.<br>They’re expecting you.</p>
+<button class="prologue-begin" type="button" aria-label="Begin"><span>Begin</span><span aria-hidden="true">→</span></button></div>
 <div class="prologue-frame"><div class="prologue-bar top"></div><div class="prologue-bar bottom"></div><p class="prologue-subtitle" aria-live="polite"></p><button class="prologue-skip" type="button">Skip</button></div>
 <div class="prologue-endcard" hidden><p>HIGH TABLE DINNER</p><p>BUILDING 5 · 18:00</p></div>`;
 
@@ -100,6 +104,8 @@ export function createPrologue(options: PrologueOptions): Prologue {
   let finalQuaternion: T.Quaternion | null = null;
   const shots=prologuePath(PROLOGUE_LINES);
   let visuals: PrologueVisuals | null = null;
+  let letter:ReturnType<typeof createInvitation>|undefined;
+  let gateTime=0;
   let ducked = false;
   const scratchPosition = new T.Vector3();
   const scratchLook = new T.Vector3();
@@ -189,12 +195,14 @@ export function createPrologue(options: PrologueOptions): Prologue {
    * practicals) lives in one owned group and is disposed on stop/skip/replay. */
   function mountVisuals(): void {
     if (visuals) return;
+    letter=createInvitation(explorer.camera);gateTime=performance.now()*.001;
     visuals = createPrologueVisuals();
     scene.add(visuals.root);
     visuals.update(0);
   }
 
   function disposeVisuals(): void {
+    letter?.dispose();letter=undefined;
     if (!visuals) return;
     visuals.dispose();
     visuals = null;
@@ -307,9 +315,21 @@ export function createPrologue(options: PrologueOptions): Prologue {
   /** The only frame callback: it runs after the explorer's update, so the
    * cinematic camera wins the frame while control is paused. */
   function update(): void {
-    if (phase !== 'starting' && phase !== 'running') return;
+    if (phase !== 'gate' && phase !== 'starting' && phase !== 'running') return;
     captureSpawn();
-    const t = phase === 'running' ? Math.max(0, runClock() - origin + seekDelta) : lastT;
+    const time=reduced?.matches?0:performance.now()*.001-gateTime;
+    if(phase==='gate'||phase==='starting'){
+      const camera=explorer.camera;
+      // A human-height view of the exact staircase where the introduction ends.
+      camera.position.set(4.9+.14*Math.sin(time*.38),2.12,-28.4);
+      camera.lookAt(0,9.7,-54);
+      camera.updateMatrixWorld();
+      letter?.show('title',time);
+      return;
+    }
+    const t = Math.max(0, runClock() - origin + seekDelta);
+    const lower=reduced?.matches?1:T.MathUtils.smootherstep(t,0,1.75);
+    letter?.show(lower<1?'title':'off',time,lower);
     lastT = t;
     applyShot(t);
     visuals?.update(t);

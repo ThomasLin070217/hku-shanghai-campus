@@ -83,5 +83,14 @@ export function createKeyboardPanel(press:(key:string)=>unknown,leave:()=>void,c
   else if(!e.shiftKey&&e.target===last){e.preventDefault();first.focus();}
  });
  panel.tabIndex=-1;panel.focus({preventScroll:true});
- return {update,booting,chairs,moving:()=>chairsButton.disabled=true,settled:()=>chairsButton.disabled=false,remove:()=>panel.remove()};
+ let aside:HTMLDivElement|undefined,done:(()=>void)|undefined;
+ function dismiss(){aside?.remove();aside=undefined;done?.();done=undefined;}
+ function think(stop:()=>void){
+  done=stop;aside=document.createElement('div');aside.className='cds-thought';aside.setAttribute('role','status');
+  aside.innerHTML='<span>YOU</span><em>Those stools have letters… Do they fit the empty sockets?</em><button type="button">Skip</button>';
+  aside.querySelector('button')!.onclick=dismiss;
+  panel.prepend(aside);
+ }
+ panel.addEventListener('click',dismiss,{capture:true});
+ return {think,dismiss,update,booting,chairs,moving:()=>chairsButton.disabled=true,settled:()=>chairsButton.disabled=false,remove:()=>panel.remove()};
 }
