@@ -141,7 +141,7 @@
         ],
         "lastSeen": [
           58,
-          0,
+          0.05,
           -48
         ],
         "searchSeconds": 7.02,
@@ -468,7 +468,7 @@
         "responders": 1,
         "sharedPoint": [
           56,
-          0,
+          0.05,
           -48
         ],
         "watcher": "search",
@@ -500,7 +500,7 @@
       "detail": {
         "lastSeen": [
           55.4,
-          0,
+          0.05,
           -48
         ],
         "plan": [

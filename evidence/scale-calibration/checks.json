@@ -1,5 +1,5 @@
 {
-  "date": "2026-11-22T10:47:41.213Z",
+  "date": "2026-12-14T03:57:45.481Z",
   "measured": [
     {
       "id": "SM01",
@@ -22,7 +22,7 @@
     {
       "id": "SM04",
       "ruler": 73,
-      "model": 72,
+      "model": 73,
       "withinTolerance": true
     },
     {
@@ -50,11 +50,87 @@
       "withinTolerance": true
     }
   ],
+  "gaps": [
+    {
+      "pair": "07-06",
+      "axis": "x",
+      "centres": 58,
+      "bodyGap": 11.175
+    },
+    {
+      "pair": "06-05",
+      "axis": "x",
+      "centres": 58,
+      "bodyGap": 11.075
+    },
+    {
+      "pair": "01-04",
+      "axis": "x",
+      "centres": 116,
+      "bodyGap": 56.4
+    },
+    {
+      "pair": "02-03",
+      "axis": "x",
+      "centres": 116,
+      "bodyGap": 56.4
+    },
+    {
+      "pair": "07-01",
+      "axis": "z",
+      "centres": 50.5,
+      "bodyGap": 13
+    },
+    {
+      "pair": "05-04",
+      "axis": "z",
+      "centres": 50.5,
+      "bodyGap": 13
+    },
+    {
+      "pair": "01-02",
+      "axis": "z",
+      "centres": 73,
+      "bodyGap": 32.75
+    },
+    {
+      "pair": "04-03",
+      "axis": "z",
+      "centres": 73,
+      "bodyGap": 31.85
+    }
+  ],
+  "facadeSamples": [
+    {
+      "pair": "05-04",
+      "height": 1.6,
+      "step": 1,
+      "count": 57,
+      "median": 12.935
+    },
+    {
+      "pair": "04-03",
+      "height": 1.6,
+      "step": 1,
+      "count": 57,
+      "median": 31.72
+    }
+  ],
+  "groundFinishes": [
+    "Campus_plaza",
+    "Campus_asphalt",
+    "Campus_south",
+    "Campus_walk",
+    "Campus_turf",
+    "Campus_entrance",
+    "Campus_granite",
+    "Campus_promenade"
+  ],
   "buildingVisualCollisionSync": true,
   "spawn": [
     58,
     0.045,
-    33.5
+    16
   ],
   "vacatedStripPassable": true,
   "newWallSolid": true,

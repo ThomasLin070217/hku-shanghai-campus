@@ -1,0 +1,804 @@
+{
+  "scope": "Opening scene, historic IDs. A building fallback is not an equivalent part.",
+  "openingRevision": "f206afa04f22",
+  "sources": [
+    {
+      "source": "v9.2.3 (24777e8)",
+      "baselineRevision": "742d0eb30807",
+      "migrations": [
+        {
+          "oldId": "B04-G-5238d2dc03c3",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Revolving_door#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-G-6ce488213f47",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/CDS_entrance_night_photo_detail#1/Observed_blue_vertical_display#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-03a021b89160",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Scenic_depth_PROVISIONAL#1/Scenic_seat_back#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-05145f0ac272",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Revolving_door#1/Door_cap#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-05a024de9d38",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Scenic_depth_PROVISIONAL#1/Scenic_seat_back#3",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-06a026712323",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Scenic_depth_PROVISIONAL#1/Scenic_seat_back#2",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-08a029972efb",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Scenic_depth_PROVISIONAL#1/Scenic_seat_back#4",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-1a701b6ed78b",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Observed_gate_glass#4",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-1c701e94e362",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Observed_gate_glass#2",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-1d702027694e",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Observed_gate_glass#3",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-1f70234d7526",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Observed_gate_glass#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-22c5a5fb08ca",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Observed_gate_body#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-23c5a78e8eb6",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Observed_gate_body#2",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-24c5a92114a2",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Observed_gate_body#3",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-25c5aab49a8d",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Observed_gate_body#4",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-421749e86362",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Door_jamb#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-44174d0e6f39",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Door_jamb#3",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-4c0879b06cff",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Scenic_depth_PROVISIONAL#1/Scenic_table_support#2",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-4f087e69fec2",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Scenic_depth_PROVISIONAL#1/Scenic_table_support#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-5e7c3f2c4a0f",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Revolving_door#1/Closed_revolving_leaf_glass#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-607c425255e6",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Revolving_door#1/Closed_revolving_leaf_glass#3",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-617c43e5dbd2",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Revolving_door#1/Closed_revolving_leaf_glass#2",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-68cf24a3c080",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Scenic_depth_PROVISIONAL#1/Scenic_shadow_panel_PROVISIONAL#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-69cf2636466c",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Scenic_depth_PROVISIONAL#1/Scenic_shadow_panel_PROVISIONAL#2",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-6fd92e1b375f",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/CDS_entrance_night_photo_detail#1/Observed_blue_vertical_display#1/Display_cool_upper_band#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-7d528410cf96",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Observed_warm_portal_upright#2",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-8041c2b001e5",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Scenic_depth_PROVISIONAL#1/Scenic_seat#3",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-805288c9615a",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Observed_warm_portal_upright#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-8141c44387d1",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Scenic_depth_PROVISIONAL#1/Scenic_seat#2",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-8241c5d60dbd",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Scenic_depth_PROVISIONAL#1/Scenic_seat#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-8741cdb57bfa",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Scenic_depth_PROVISIONAL#1/Scenic_seat#4",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-880c142833dc",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Revolving_door#1/Door_post#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-8a0c174e3fb4",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Revolving_door#1/Door_post#3",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-8b0c18e1c5a0",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Revolving_door#1/Door_post#2",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-a1c49dd8bda7",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Scenic_depth_PROVISIONAL#1/Scenic_low_table#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-a4c4a2914f6a",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Scenic_depth_PROVISIONAL#1/Scenic_low_table#2",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-c615cccee5b8",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/CDS_entrance_night_photo_detail#1/Observed_blue_vertical_display#1/Display_blue_field#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-cb866993c248",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Revolving_door#1/Door_axis#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-e15e7bf32904",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Observed_foyer_black_mat#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-ed7972433334",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Revolving_door#1/Door_base#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-f7fb2b81d8e9",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Observed_warm_portal_header#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-f9ceaa0cdf60",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/CDS_entrance_night_photo_detail#1/Observed_blue_vertical_display#1/Display_cool_lower_band#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-1c1e1a0cd704",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Recess_ceiling_strip#2",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-1cf0d974d362",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_low_table#1",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-1f1e1ec568c7",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Recess_ceiling_strip#1",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-59628be31dcd",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#4/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Recess_ceiling_strip#1",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-790c379f3fdd",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_seat#2",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-7a0c3932c5c9",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_seat#1",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-89211213a540",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_structural_post#1",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-894902b7bbb6",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_shadow_panel_PROVISIONAL#1",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-89e6594d5898",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#3/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Recess_ceiling_strip#2",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-8a2113a62b2c",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_structural_post#2",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-a3cee0cfc6e5",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#7/Mullion#8",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-d3349c25f8fe",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_table_support#1",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-f64fc80451da",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_seat_back#1",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-f94fccbde39d",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_seat_back#2",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        }
+      ]
+    },
+    {
+      "source": "local pre-integration",
+      "baselineRevision": "1f3e59a68940",
+      "migrations": [
+        {
+          "oldId": "B04-G-40f59e5e5d18",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_armchair_1#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-G-9cf70f8c3fc2",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-G-d80a2bc736ab",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_armchair_2#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-014a53d70dcd",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_armchair_2#1/B4_lobby_armchair_seat#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-03c755dc923f",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_armchair_1#1/B4_lobby_armchair_seat#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-13226c66deea",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_table_pedestal",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-260a33b2a579",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_armchair_1#1/B4_lobby_armchair_back#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-2d125cc58908",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_room_structure#1/opening-b4-tier-3#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-3a056e8489f8",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_stool_stem",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-3f8849a2716c",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_room_structure#1/opening-b4-tier-2#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-4fb5352cb1fd",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_rug_border",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-5d6c7c30ab3f",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_sofa_back#5",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-5e6c7dc3312b",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_sofa_back#4",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-5f6c7f56b717",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_sofa_back#7",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-606c80e93d03",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_sofa_back#6",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-616c827cc2ee",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_sofa_back#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-636c85a2cec6",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_sofa_back#3",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-646c873554b2",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_sofa_back#2",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-6a6c90a77838",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_sofa_back#8",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-705292466b36",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_room_structure#1/opening-b4-tier-3_tread#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-75e97aa0044f",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_sofa_seat#3",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-76e97c338a3b",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_sofa_seat#2",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-77e97dc61027",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_sofa_seat#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-79e980ececa0",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_sofa_seat#7",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-7ae9827f728c",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_sofa_seat#6",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-7be98412f878",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_sofa_seat#5",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-7ce985a57e64",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_sofa_seat#4",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-7cf9c57ce455",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_stool_seat",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-80e98bf166b5",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_sofa_seat#8",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-8179a445e381",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_armchair_2#1/B4_lobby_armchair_back#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-b5a28bd50b81",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_rug",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-c6fe12a45b75",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_room_structure#1/opening-b4-tier-1_tread#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-d69cd70b717f",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_room_structure#1/opening-b4-tier-1#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-e15e7bf32904",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/05_Entrance#1/Lobby_visual_recess_PROVISIONAL#1/Observed_foyer_black_mat#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-ef62198ffe16",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_lobby_furniture#1/B4_lobby_table",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B04-P-fec30a192415",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B04/B04_room_shell/B04_room_structure#1/opening-b4-tier-2_tread#1",
+          "newId": "B04",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-1c1e1a0cd704",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Recess_ceiling_strip#2",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-1cf0d974d362",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_low_table#1",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-1f1e1ec568c7",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Recess_ceiling_strip#1",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-28ee7ab3652c",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#6",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-29ee7c46eb17",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#5",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-2aee7dd97103",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#4",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-2bee7f6cf6ef",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#3",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-2cee80ff7cdb",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#2",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-35ee8f2ad368",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#9",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-59628be31dcd",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#4/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Recess_ceiling_strip#1",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-790c379f3fdd",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_seat#2",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-7a0c3932c5c9",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_seat#1",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-80727788081c",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#34",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-8374bad85fcb",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#27",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-84727dd41fcb",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#30",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-8474bc6be5b6",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#26",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-85727f67a5b7",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#31",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-8574bdfe6ba2",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#25",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-867280fa2ba3",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#32",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-8674bf91f18e",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#24",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-8772828db18f",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#33",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-8774c124481b",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#23",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-89211213a540",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_structural_post#1",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-894902b7bbb6",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_shadow_panel_PROVISIONAL#1",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-89e6594d5898",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#3/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Recess_ceiling_strip#2",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-8a2113a62b2c",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_structural_post#2",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-8a74c5ddd9df",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#20",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-a3cee0cfc6e5",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#7/Mullion#8",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-d3349c25f8fe",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_table_support#1",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-ee77a1e0caa1",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#12",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-ef77a373508d",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#13",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-f077a506d679",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#10",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-f177a6995c65",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#11",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-f277a82ce250",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#16",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-f377a9bf683c",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#17",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-f64fc80451da",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_seat_back#1",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-f877b19e05d7",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#18",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-f94fccbde39d",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/02_Glass#1/Glazing_and_grid#6/Scenic_facade_recess#1/Scenic_depth_PROVISIONAL#1/Scenic_seat_back#2",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        },
+        {
+          "oldId": "B06-P-f977b3318bc3",
+          "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Buildings#1/B06/03_Columns#1/Auditorium_south_detail#1/East_gallery_reveal#19",
+          "newId": "B06",
+          "match": "parent building only; previous part retired or replaced"
+        }
+      ]
+    }
+  ]
+}
