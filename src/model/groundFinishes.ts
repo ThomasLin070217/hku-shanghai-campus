@@ -10,7 +10,6 @@ const repeats={
  granite:[3,3,128,128],
  asphalt:[4,4,192,192],
  south:[48,7,1536,224],
- turf:[14,14,384,384],
 } as const;
 type Finish=keyof typeof repeats;
 const pixels=new Map<Finish,Uint8Array>();
@@ -27,12 +26,7 @@ function paint(kind:Finish){
   const grit=noise(i+7,j)-.5, fleck=noise(i>>1,j>>1)-.5;
   const grain=grit*15+fleck*7+(grit>.469?13:grit<-.476?-17:0);
   let r=0,g=0,b=0;
-  if(kind==='turf'){
-   // Irregular blades over larger, continuous patches of dry and new grass.
-   const patch=9*Math.sin((i+2*j)*Math.PI/192)+6*Math.sin((3*i-j)*Math.PI/192);
-   const tufts=30*(noise(i>>2,j>>2)-.5)+45*grit+24*fleck+patch;
-   r=103+tufts;g=146+tufts*.85;b=48+tufts*.45;
-  }else if(kind==='asphalt'){
+  if(kind==='asphalt'){
    const c=70+grain*1.65+6*(noise(i>>3,j>>3)-.5);
    r=c;g=c+4;b=c+7;
   }else if(kind==='granite'){

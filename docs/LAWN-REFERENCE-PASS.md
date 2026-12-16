@@ -16,3 +16,13 @@ Tests: `npm run check:scale`, `npm run check:sign-roads`,
 `npm run check:live-guardian-browser`, `npm run build:strict`.
 Further work: independent same-angle checks on the entrance, stone sign, keyboard
 lounge and other atlas images, and better measured dimensions for the lawn entry.
+
+## Ground-level turf revision
+
+After the review of the first pass, the flat nearest-filtered green pattern was
+replaced with local color and normal textures for mown lawn. The 1.4 m repeat
+describes fine turf detail; a separate broad world-space tint breaks repetition.
+Within 7–10 m of the camera an original instanced short-blade layer fades into
+that surface. Its roots stay inside the existing terrain footprint and it adds
+no physics; distant and overview views use the flat texture only. See
+`THIRD-PARTY-NOTICES.md` for the CC0 texture origin.

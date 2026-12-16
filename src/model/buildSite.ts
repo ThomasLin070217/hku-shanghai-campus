@@ -1,5 +1,6 @@
 import {lawnGeometry,lawnKerbSeamGeometry,lawnTreadGeometry,lawnWalkGeometry} from './lawn';
 import {groundMaterial} from './groundFinishes';
+import {shortTurfMaterial} from './shortTurf';
 import {sportsDetail} from './photoDetails';
 import {finishAuditorium} from './auditorium';
 import {addHallSign} from './hallSign';
@@ -142,7 +143,7 @@ function landscape(root:T.Group,circulation:T.Group,s:SiteParameters,m:M,opening
  for(let z=-88;z<94;z+=10)for(const x of [-94,94])if(Math.abs(z-DRIVE_RECTS[2].z)>5.25)box(paths,'Lane_dash',.12,.012,3.5,x,.056,z,m.yellow);
  for(let x=-85;x<90;x+=10)box(paths,'Lane_dash',3.5,.012,.12,x,.056,98,m.yellow);
  // Lawn now occupies south central forecourt; no obsolete planned fountain is invented.
- const lawn=groundMaterial(material('South lawn turf',0x528125,1,0),'turf');lawn.userData.keepColor=true;
+ const lawn=shortTurfMaterial();
  mesh(green,'South_lawn',lawnGeometry(false),lawn);
  const kerb=material('Ivory granite kerb',0xc6c4b9,1,0);
  mesh(green,'South_lawn_kerb',lawnGeometry(true),kerb);

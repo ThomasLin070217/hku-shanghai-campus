@@ -1,21 +1,24 @@
+import {createTurfBlades} from './turfBlades';
 import {floatNormalClone} from '../model/staticBuffers';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** Render-only substitutions. Keep the authored objects and transforms intact
  * for selection, collision, scene queries, exports and close-up transparency. */
-export function createWalkDetail(scene:T.Scene){
+export function createWalkDetail(scene:T.Scene,low=false){
+ const turf=createTurfBlades(scene,low);
+ let lawn:T.Object3D|undefined;
  let campus:T.Object3D|undefined;
  const proxies=new T.Group();
  const panes:T.Mesh[]=[],hidden:T.Object3D[]=[];
  const rooms:{object:T.Object3D;bounds:T.Box3}[]=[];
  const center=new T.Vector3(),eye=new T.Vector3();
- function dispose(){
+ function clearCampus(){
   for(const mesh of proxies.children)(mesh as T.Mesh).geometry.dispose();
-  proxies.clear();panes.length=rooms.length=0;campus=undefined;
+  proxies.clear();panes.length=rooms.length=0;campus=undefined;lawn=undefined;
  }
  function prepare(root:T.Object3D){
-  campus=root;
+  campus=root;lawn=root.getObjectByName('South_lawn');
   const bands=new Map<string,T.Mesh[]>();
   root.updateWorldMatrix(true,true);
   const court=root.getObjectByName('U06_Curved_courtyard');
@@ -49,18 +52,19 @@ export function createWalkDetail(scene:T.Scene){
  }
  function begin(camera:T.Camera){
   const root=scene.children.find(o=>o.name==='HKU_Shanghai_Zhangjiang_Campus');
-  if(campus!==root){dispose();if(root)prepare(root);}
+  if(campus!==root){clearCampus();if(root)prepare(root);}
   if(!root?.visible)return;
   camera.getWorldPosition(eye);
+  if(lawn){let node:T.Object3D|null=lawn;while(node?.visible)node=node.parent;if(!node)turf.begin(eye);}
   if(panes.length&&eye.distanceToSquared(center)>32*32&&panes.every(p=>p.visible&&p.parent?.visible)){
    panes.forEach(hide);scene.add(proxies);
   }
   for(const {object,bounds} of rooms)if(bounds.distanceToPoint(eye)>52)hide(object);
  }
  function end(){
-  proxies.removeFromParent();
+  turf.end();proxies.removeFromParent();
   for(const object of hidden)object.visible=true;
   hidden.length=0;
  }
- return {begin,end,dispose};
+ return {begin,end,dispose(){clearCampus();turf.dispose();}};
 }

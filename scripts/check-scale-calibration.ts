@@ -76,7 +76,7 @@ const finishes=new Set<string>();
 asset.root.traverse(o=>{
  if(!(o instanceof T.Mesh)||Array.isArray(o.material)||!o.material.userData.groundUV)return;
  const map=o.material.map as T.DataTexture;
- assert.ok(map.generateMipmaps&&map.magFilter===T.NearestFilter);
+ assert.ok(map.generateMipmaps&&map.magFilter===(map.name==='Campus_turf'?T.LinearFilter:T.NearestFilter));
  const uv=o.geometry.getAttribute('uv');
  assert.equal(uv.count,o.geometry.getAttribute('position').count);
  assert.ok(uv.array.every(Number.isFinite));

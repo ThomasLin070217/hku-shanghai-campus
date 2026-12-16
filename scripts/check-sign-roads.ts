@@ -11,6 +11,8 @@ import {createNavigation} from '../src/exploration/navigation';
 import {CharacterPhysics} from '../src/exploration/physics';
 import {EXPLORATION as C} from '../src/exploration/config';
 import {prepareModelTextures,deferredTexture} from '../src/model/deferredTextures';
+import {turfPoint} from '../src/viewer/turfBlades';
+import {shortTurfMaterial} from '../src/model/shortTurf';
 
 const area=(r:GroundRect)=>r.width*r.depth;
 const overlap=(a:GroundRect,b:GroundRect)=>Math.max(0,Math.min(a.x+a.width/2,b.x+b.width/2)-Math.max(a.x-a.width/2,b.x-b.width/2))*Math.max(0,Math.min(a.z+a.depth/2,b.z+b.depth/2)-Math.max(a.z-a.depth/2,b.z-b.depth/2));
@@ -65,6 +67,18 @@ assert.ok(polePart&&Math.hypot(polePart.center[0]-pole.x,polePart.center[2]-pole
 assert.ok(world.contacts(pole.x,pole.z,.14).some(o=>o.name==='CDS-monument-lamp-pole'));
 console.log('PASS raycast/render/support agreement; continuous crossings; monument and lamp pole remain solid');
 
+const closeEdge=lawnEdgeAt(1,entranceZ);
+assert.ok(turfPoint(closeEdge-.3,entranceZ)&&!turfPoint(closeEdge-.02,entranceZ));
+assert.ok(!turfPoint(closeEdge+.1,entranceZ)&&!turfPoint(closeEdge+1,entranceZ));
+assert.ok(!turfPoint(0,SOUTH_LAWN.south+.3));
+const turfMaterial=shortTurfMaterial(),turfMesh=new T.Mesh(new T.PlaneGeometry(),turfMaterial);
+await prepareModelTextures(turfMesh);
+assert.equal((turfMaterial.map!.image as {width:number}).width,768);
+assert.equal((turfMaterial.normalMap!.image as {width:number}).width,512);
+assert.equal(turfMaterial.map!.magFilter,T.LinearFilter);
+assert.equal(turfMaterial.normalMap!.colorSpace,T.NoColorSpace);
+disposeAsset(turfMesh);
+console.log('PASS local turf image pair decodes; blades respect the real lawn and stop at treads and stone');
 let releases=0,loads=0;const tex=deferredTexture(async()=>{loads++;return{width:4,height:2,data:new Uint8Array(32)};});tex.addEventListener('dispose',()=>releases++);
 const tmp=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:tex}));await prepareModelTextures(tmp);assert.equal(releases,1);assert.equal(tex.image.width,4);await prepareModelTextures(tmp);assert.equal(loads,1);disposeAsset(tmp);assert.equal(releases,2);
 console.log('PASS deferred image reallocates GPU storage once; subsequent loads do not cancel or repeat it');

@@ -53,7 +53,7 @@ export function createSiteViewer(host:HTMLElement, renderWhen:()=>boolean=()=>tr
  if(v==='selected'&&selected){const b=new T.Box3().setFromObject(selected),size=b.getSize(new T.Vector3());b.getCenter(target);offset.set(130,100,140);frameSpan=Math.max(size.x,size.y,size.z)*1.65;}
  controls.target.copy(target);camera.position.copy(target).add(offset);camera.lookAt(target);controls.update();controls.enableDamping=damping;resize();}
  const ro=new ResizeObserver(resize);ro.observe(host);view();let raf=0;const callbacks=new Set<()=>void>();let previous=performance.now();let previousRendered=false;
- const detail=createWalkDetail(scene);
+ const detail=createWalkDetail(scene,quality==='low'||maxRatio<MAX_PIXEL_RATIO);
  function draw(full=false){
   const walking=activeCamera instanceof T.PerspectiveCamera;
   const shadows=renderer.shadowMap,auto=shadows.autoUpdate;
