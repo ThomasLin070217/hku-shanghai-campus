@@ -764,7 +764,7 @@ while (Date.now() - b2Start < 8000) {
 // Same rule as B.1, on the lift's own clock: exactly one dwell, measured on the clock that
 // decides the close. A late start caused by the grace is caught by
 // `grace:dwell-starts-on-leaving`, which reads the first query after the passenger leaves.
-check(b2ClosedAt >= 0 && b2PeakOpen >= L.dwellSeconds * .9 && b2PeakOpen <= L.dwellSeconds + 1 / 240,
+check(b2ClosedAt >= 0 && b2PeakOpen >= L.dispatchSeconds * .9 && b2PeakOpen <= L.dispatchSeconds + 1 / 240,
  'grace:empty-car-departs-on-dwell',
  `an empty car with a pending call must close after exactly one dwell, peak ${b2PeakOpen.toFixed(3)} s in ${b2ClosedAt} ms wall`);
 

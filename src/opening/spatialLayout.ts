@@ -128,8 +128,10 @@ export const B4_LIFT={
  /** Accel–cruise–decel travel and the door timing. */
  travelSeconds:5.0,
  doorSeconds:.8,
- /** How long the doors wait for a passenger before the car leaves. */
- dwellSeconds:1.4,
+ /** Give the rider a brief confirmation before the doors close. */
+ dwellSeconds:.85,
+ /** An unattended car does not need the passenger confirmation beat. */
+ dispatchSeconds:.25,
  /** 5F: the landing is the car footprint plus a 3.0 m lobby, then a 6.0 m corridor. */
  lobbyDepth:3.0,corridorLength:6.0,corridorWidth:2.4,
  /** The principal's office door closes the corridor. Task E builds what is behind it. */

@@ -8,7 +8,7 @@ import {createNavigation} from '../src/exploration/navigation';
 import {B4_LIFT as L, OPENING as O, B6_HALL, OPENING_WORLD_REVISION} from '../src/opening/spatialLayout';
 import {
  LIFT, CABIN_KEYS, LIFT_LANDING, LIFT_TRAVEL_DISTANCE, callLift, createLift, liftLandingBoxes, liftObstacleBoxes, liftObstacles,
- liftSupport, resetLift, stepLift, syncLiftObstacles,
+ liftSupport, resetLift, selectLiftFloor, selectedLiftFloor, stepLift, syncLiftObstacles, liftRemainingSeconds,
 } from '../src/opening/lift';
 /** Only the ground call point and the guards' install hook: the gate must wire the office
  *  the way `opening/navigation.ts` does, or the ground guard stays at its built-solid pose. */
@@ -393,7 +393,7 @@ function assertWorld(report: ReturnType<typeof worldReport>) {
  check(report.call.y === L.ground && report.call.doors === 1 && report.call.phase === 'arrived', 'world:descent-arrived',
   `the called car must stand at the ground with its doors open, read ${JSON.stringify(report.call)}`);
  check(report.call.callAfterArrival === null, 'world:call-cleared', `arrival must clear the landing call, read ${JSON.stringify(report.call.callAfterArrival)}`);
- check(report.call.waitSeconds >= L.dwellSeconds + L.doorSeconds + L.travelSeconds, 'world:wait-is-real',
+ check(report.call.waitSeconds >= L.dispatchSeconds + L.doorSeconds + L.travelSeconds, 'world:wait-is-real',
   `the call-to-open-doors wait must include the dwell, the close, the ride and the open, read ${report.call.waitSeconds} s`);
  check(!b('entrance').blocked, 'world:entrance', `the hall's south doors must stay open`);
  check(!b('shaftMid').blocked, 'world:shaft', 'the shaft must stay hollow above the hall ceiling');
@@ -615,9 +615,9 @@ async function browserWalk(baseUrl: string, chromePath: string) {
   check(wait.ok, 'browser:call-answered', `the called car never reached the ground with its doors open: ${JSON.stringify(wait)}`);
   // The wait is checked in fixed steps, not wall-clock: the burst's step count times 1/120 is
   // exactly the game time the lift consumed, while its ms depend on how fast the machine steps.
-  const minSteps = Math.round((L.dwellSeconds + 2 * L.doorSeconds + L.travelSeconds) * 120 * .9);
+  const minSteps = Math.round((L.dispatchSeconds + 2 * L.doorSeconds + L.travelSeconds) * 120 * .9);
   check(wait.steps >= minSteps, 'browser:call-wait',
-   `the descent was answered in ${wait.steps} steps; the ${L.dwellSeconds} s dwell + 2 × ${L.doorSeconds} s doors + ${L.travelSeconds} s ride needs at least ${minSteps}`);
+   `the descent was answered in ${wait.steps} steps; the ${L.dispatchSeconds} s dispatch + 2 × ${L.doorSeconds} s doors + ${L.travelSeconds} s ride needs at least ${minSteps}`);
 
   await doorsAt(L.ground);
   const aboard = await walk('car', (L.x0 + L.x1) / 2, CZ_);
@@ -687,6 +687,24 @@ async function main() {
  assertMachine(machine);
  const world = worldReport();
  assertWorld(world);
+ // A real trip will report a finite and decreasing ETA, and a rider who
+ // changes their mind during closing does not lose the car.
+ resetLift();
+ callLift('ground');
+ const cooling=liftRemainingSeconds();
+ check(cooling>5&&cooling<7.7,'feel:pickup-eta','the hall call needs a finite, shortened ETA');
+ for(let i=0;i<250;i++)stepLift(LIFT,1/120,false);
+ check(liftRemainingSeconds()<cooling,'feel:pickup-progress','the ETA must count down once the car moves');
+ resetLift();
+ for(let i=0;i<110;i++)stepLift(LIFT,1/120,false);
+ const x=(L.x0+L.x1)/2,z=(L.z0+L.z1)/2;
+ check(selectLiftFloor('ground',x,z,L.landing),'feel:explicit-floor','the passenger selects 1F in the parked car');
+ for(let i=0;i<108;i++)stepLift(LIFT,1/120,true);
+ check(LIFT.phase==='doors-closing','feel:closing','explicit cabin selection closes only after its confirmation beat');
+ stepLift(LIFT,1/120,false,false);
+ check(LIFT.phase==='doors-opening'&&selectedLiftFloor()===null&&LIFT.y===L.landing,
+  'feel:step-back-out','the car should reopen and remain docked if the passenger steps out during closing');
+ resetLift();
 
  console.log('== check-lift: B06 core lift and the 5F landing ==');
  console.log('constants:', JSON.stringify(constants, null, 1));

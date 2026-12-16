@@ -6,7 +6,7 @@ import type {CampusAudio} from './audio';
 
 type Music='safe'|'unease'|'tension'|'chase'|'hope';
 export interface AudioRobot {id:string;state:string;position:Point}
-export interface StoryAudioFrame {dropout?:boolean;stage:string;dark:boolean;chasing:boolean;robots:AudioRobot[];player:Point;dt:number;/** Explicit cue id, e.g. `mus_dinner`. Falls back to the stage mapping. */music?:string}
+export interface StoryAudioFrame {dropout?:boolean;stage:string;dark:boolean;chasing:boolean;robots:AudioRobot[];player:Point;dt:number;liftMotor?:{position:Point;aboard:boolean};/** Explicit cue id, e.g. `mus_dinner`. Falls back to the stage mapping. */music?:string}
 type Loop={source:AudioBufferSourceNode;gain:GainNode;panner?:PannerNode;level:number;retireAt?:number};
 interface Cue {id:string;bus:string;loop:boolean;spatial:boolean;gain:number;duck?:{music:number;ambient:number;durationMs:number;recoverMs:number}}
 const cues=new Map<string,Cue>(delivery.cues.map(c=>[c.id,c]));
@@ -203,6 +203,9 @@ export class StoryAudio {
    }
   }
   for(const key of this.loops.keys())if(key.startsWith('ambient:')&&!wantedBeds.has(key))this.retire(key,.55);
+  const motor=frame.liftMotor;
+  if(motor)this.loop('lift:motor','cc0_mechanical_motor_hum','sfx',motor.aboard?.19:.10,.27,motor.position);
+  else this.retire('lift:motor',.24);
   const near=frame.robots.map(robot=>({robot,distance:Math.hypot(robot.position.x-frame.player.x,robot.position.z-frame.player.z)})).filter(r=>r.distance<24).sort((a,b)=>a.distance-b.distance).slice(0,2);
   const wanted=new Set<string>();
   for(const {robot,distance} of near){

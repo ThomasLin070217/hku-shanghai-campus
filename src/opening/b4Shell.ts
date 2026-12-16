@@ -330,6 +330,17 @@ function buildLobbyDevices(m:OfficeMats){
   return lamp;
  }
  const lampGround=callPanel(g,true),lamp5f=callPanel(f,false);
+ // A landing signal changes from amber (requested) to mint (boarding).
+ // These thin, fixed strips are not part of door or shaft collision.
+ const signals=[L.ground,L.landing].map((y,index)=>{
+  const signal=std('B6 lift landing signal '+index,0x233b35,0x68edc0,.08);
+  const z=(L.door.z0+L.door.z1)/2;
+  const casing=box(root,'B6_lift_signal_frame',.042,.106,.709,L.x1+L.wall+.036,y+L.door.height+.072,z,m.callPlate);
+  casing.castShadow=false;
+  const lens=box(root,'B6_lift_signal',.017,.048,.62,L.x1+L.wall+.066,y+L.door.height+.072,z,signal);
+  lens.castShadow=false;
+  return signal;
+ });
  // Label the landing the player is standing on, not the destination upstairs.
  const glyphs=new TextGeometry('1F',{font:campusFont,size:.105,depth:.004,curveSegments:1});
  glyphs.computeBoundingBox();
@@ -341,6 +352,7 @@ function buildLobbyDevices(m:OfficeMats){
  box(root,'B4_lift_sign_plate',.02,.19,.28,g.x+.006,g.y+.345,g.z,m.officePlate);
  attachOfficeVisual({
   screen:feed?{canvas:feed.canvas,texture:feed.texture}:undefined,
+  landingSignals:[signals[0],signals[1]],
   callGround:{material:lampGround.material as T.MeshStandardMaterial},
   call5f:{material:lamp5f.material as T.MeshStandardMaterial},
  });
