@@ -1,17 +1,109 @@
-<!doctype html><html lang="en"><head><link rel="icon" href="data:,"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#eff0e9"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Barrier 2030"><link rel="apple-touch-icon" href="./apple-touch-icon.png"><link rel="manifest" href="./manifest.webmanifest"><title>HKU: Barrier 2030</title>  <style>
-    #campus-boot { position: fixed; inset: 0; z-index: 99999; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; background: #08120f; color: #e8f4ee; text-align: center; font: 15px/1.5 system-ui, sans-serif }
-    #campus-boot:not([role="alert"]) { pointer-events:none }
-    #campus-boot strong { font: 600 12px/1.3 ui-monospace, monospace; letter-spacing: .22em; color: #74e6b4 }
-    #campus-boot span { font: 400 clamp(32px,5vw,54px)/1.15 Georgia, serif }
-    #campus-boot progress { width: 180px; height: 4px; accent-color: #74e6b4 }
-    #campus-boot a { color: #74e6b4; text-decoration: underline; text-underline-offset: 4px }
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1115">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Barrier 2030">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" href="data:,">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <title>HKU: Barrier 2030</title>
+  <!-- Critical first paint lives here so it renders before the Three.js download. -->
+  <style>
+    html:has(#campus-boot),body:has(> #campus-boot){margin:0;min-height:100vh;background:#0a1115;overflow:hidden;overscroll-behavior:none}
+    #campus-boot,#campus-boot *{box-sizing:border-box}
+    #campus-boot{--boot-gold:#f7bd71;--boot-paper:#fff4dc;--boot-muted:#bec5bc;
+      position:fixed;inset:0;min-height:100vh;min-height:100dvh;z-index:2147483647;isolation:isolate;
+      display:grid;grid-template-rows:auto minmax(min-content,1fr) auto;align-items:center;gap:1rem;
+      overflow:auto;background:#0a1115;color:var(--boot-paper);font:16px/1.45 system-ui,sans-serif;
+      padding:max(24px,env(safe-area-inset-top)) max(clamp(22px,6vw,92px),env(safe-area-inset-right))
+        max(24px,env(safe-area-inset-bottom)) max(clamp(22px,6vw,92px),env(safe-area-inset-left))}
+    .boot-art,.boot-shade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+    .boot-art{object-fit:cover;object-position:65% 52%;opacity:.88;z-index:-3}
+    .boot-shade{z-index:-2;background:linear-gradient(90deg,#0a1115fa 0%,#0a1115e8 28%,#0a111571 58%,#0a111519 100%),
+      linear-gradient(0deg,#0a1115 0%,#0a11150d 30%,transparent 62%,#0a1115b8 100%)}
+    .boot-top,.boot-foot{display:flex;justify-content:space-between;align-items:center;gap:1rem}
+    .boot-top{border-bottom:1px solid #e8dcca42;padding-bottom:15px}
+    .boot-foot{border-top:1px solid #e8dcca42;padding-top:14px;color:#d0cec1}
+    .boot-mono{font:650 11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.15em;text-transform:uppercase}
+    .boot-wordmark{display:flex;align-items:center;gap:10px}
+    .boot-wordmark i{display:block;width:9px;height:9px;background:var(--boot-gold);transform:rotate(45deg);box-shadow:0 0 16px #f7bd7170}
+    .boot-top span:last-child{color:#f1d4ab;text-align:right}
+    .boot-story{margin-block:clamp(15px,4vh,55px);width:min(100%,680px);color:var(--boot-paper)}
+    .boot-kicker{margin:0 0 14px;color:var(--boot-gold)}
+    #campus-boot-title{font:900 clamp(53px,9.2vw,148px)/.79 "Arial Narrow",Arial,sans-serif;
+      letter-spacing:-.075em;margin:0;color:var(--boot-paper);text-shadow:0 4px 35px #07111190}
+    #campus-boot-title em{display:block;margin-top:.1em;color:var(--boot-gold);font-style:normal;letter-spacing:-.045em}
+    .boot-hook{margin:clamp(16px,3.5vh,36px) 0 0;max-width:23ch;color:#f5e7cb;font:italic clamp(19px,2.5vw,35px)/1.13 Georgia,"Times New Roman",serif}
+    .boot-loader{width:min(100%,420px);margin-top:clamp(23px,5vh,55px)}
+    .boot-meter{height:3px;overflow:hidden;background:#e7d9bd45}
+    .boot-meter::after{content:"";display:block;width:34%;height:100%;background:linear-gradient(90deg,#f7bd7144,var(--boot-gold));animation:campus-scan 1.5s ease-in-out infinite alternate}
+    @keyframes campus-scan{from{transform:translateX(0)}to{transform:translateX(194%)}}
+    .boot-status{display:flex;gap:10px;align-items:baseline;margin:12px 0 0;color:var(--boot-muted);font-size:13px}
+    .boot-status::before{content:"";width:6px;height:6px;flex:0 0 6px;border-radius:50%;align-self:center;background:var(--boot-gold)}
+    .boot-recovery{width:min(100%,430px);margin-top:18px}
+    .boot-recovery[hidden]{display:none}
+    .boot-recovery a{display:inline-flex;align-items:center;min-height:42px;padding:6px 13px;margin:7px 6px 0 0;
+      border:1px solid #f7bd7180;color:var(--boot-paper);font-size:13px;text-decoration:none}
+    .boot-recovery a:first-of-type{background:var(--boot-gold);color:#141517}
+    .boot-recovery a:focus-visible{outline:2px solid #fff;outline-offset:3px}
+    #campus-boot[data-state="error"] .boot-meter{display:none}
+    #campus-boot[data-state="error"] .boot-status{color:var(--boot-paper)}
+    .boot-index{color:var(--boot-gold);text-align:right}
+    @media(max-width:600px){
+      #campus-boot{gap:.5rem;padding-top:max(20px,env(safe-area-inset-top));padding-bottom:max(18px,env(safe-area-inset-bottom))}
+      .boot-top,.boot-foot{gap:.55rem}
+      .boot-top .boot-mono,.boot-foot .boot-mono{font-size:9px}
+      .boot-art{object-position:65% 50%}
+      .boot-shade{background:linear-gradient(0deg,#0a1115 0%,#0a1115e8 27%,#0a111566 56%,#0a111540 75%,#0a1115bf 100%),
+        linear-gradient(90deg,#0a111559,transparent 90%)}
+      .boot-story{align-self:end;margin-bottom:clamp(12px,5svh,42px)}
+      #campus-boot-title{font-size:clamp(46px,14.4vw,80px)}
+      .boot-hook{font-size:clamp(18px,5.4vw,25px);max-width:22ch}
+      .boot-loader{margin-top:24px}
+    }
+    @media(max-height:460px) and (min-width:601px){
+      #campus-boot{padding-top:13px;padding-bottom:13px;gap:.25rem}
+      .boot-top,.boot-foot{padding-block:7px}
+      .boot-story{margin-block:5px}
+      #campus-boot-title{font-size:clamp(44px,13dvh,74px)}
+      #campus-boot-title em{display:inline;margin-left:.08em}
+      .boot-kicker{margin-bottom:8px}.boot-hook{margin-top:12px}.boot-loader{margin-top:15px}
+    }
+    @media(prefers-reduced-motion:reduce){.boot-meter::after{animation:none}}
   </style>
-</head><body>
-  <div id="campus-boot" role="status">
-    <strong>HKU SHANGHAI</strong>
-    <span>BARRIER 2030</span>
-    <progress aria-label="Loading"></progress>
-    Loading campus…
-    <noscript>Enable JavaScript to explore the campus.</noscript>
-  </div>
-<div id="app"></div><script type="module" src="/src/entry.ts"></script></body></html>
+</head>
+<body>
+  <section id="campus-boot" aria-labelledby="campus-boot-title">
+    <img class="boot-art" src="./campus-boot-cover.webp" alt="" aria-hidden="true" fetchpriority="high" width="1280" height="850">
+    <div class="boot-shade" aria-hidden="true"></div>
+    <header class="boot-top">
+      <span class="boot-wordmark boot-mono"><i aria-hidden="true"></i> HKU Shanghai</span>
+      <span class="boot-mono">Zhangjiang · 17:56</span>
+    </header>
+    <div class="boot-story">
+      <p class="boot-kicker boot-mono">Chapter 01 / High Table Dinner</p>
+      <h1 id="campus-boot-title">BARRIER <em>2030</em></h1>
+      <p class="boot-hook">Four minutes until dinner.<br>Then the campus locks down.</p>
+      <div class="boot-loader">
+        <div class="boot-meter" role="progressbar" aria-label="Loading game"></div>
+        <p class="boot-status" role="status" data-boot-status>Opening the campus…</p>
+      </div>
+      <div class="boot-recovery" data-boot-recovery hidden>
+        <a href="">Try again</a><a href="?experience=levels">Open chapters</a>
+      </div>
+      <noscript><p>Enable JavaScript, then reload to explore the campus.</p></noscript>
+    </div>
+    <footer class="boot-foot">
+      <span class="boot-mono">An HKU Shanghai campus adventure</span>
+      <span class="boot-index boot-mono">The Barrier Protocol</span>
+    </footer>
+  </section>
+  <div id="app"></div>
+  <script type="module" src="/src/entry.ts"></script>
+</body>
+</html>
