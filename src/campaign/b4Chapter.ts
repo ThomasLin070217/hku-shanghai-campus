@@ -104,7 +104,7 @@ export function createB4Chapter():Chapter{
   // Keyboard Wall square-on to the entrance: the observed panel and its timber backing, facing
   // +z into the room. add(), not attach(): the builder-local offsets place each part relative
   // to the layout origin.
-  const kb=buildObservedFeatureRoom('keyboard'),kbRoot=new T.Group();tag(kbRoot,'B4_keyboard_wall');
+  const kb=buildObservedFeatureRoom('keyboard',{keyboardParts:['panel']}),kbRoot=new T.Group();tag(kbRoot,'B4_keyboard_wall');
   kbRoot.position.fromArray(B4_LAYOUT.keyboardOrigin);kbRoot.rotation.y=B4_LAYOUT.keyboardYaw;g.add(kbRoot);
   // The builder's keycap pedestals extend ~0.5 m behind the panel; the presentation room hid
   // them against its own back wall, but here the wall backs onto the service aisle, so the
