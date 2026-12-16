@@ -611,9 +611,11 @@ def focus_checks(page):
           len(enter_zero) == 1 and enter_zero[0]['emissive'] != 0xffb648, enter_zero)
     shot(page, 'check-b4-focus.png')
     page.evaluate("() => { try { window.__CAMPUS.campaign.debug.b4.type('i'); } catch (e) {} }")
-    typed = [c for c in (page.evaluate(read_caps) or []) if c['emissive'] == 0x74e6b4]
-    check('b4 focus: a typed cap reads distinct from the gold targets',
-          len(typed) == 1, typed)
+    # A correct letter does not change colour. Only a wrong socket turns the whole chair red.
+    seated = [c for c in (page.evaluate(read_caps) or []) if c.get('phrase') and c.get('label') == 'I']
+    check('b4 focus: a correctly seated letter keeps its gold colour',
+          len(seated) == 1 and seated[0]['emissive'] == 0xffb648 and seated[0]['intensity'] >= 0.8,
+          seated)
     # The 8th cap makes the wall ready; the hint switches to "Press Enter to
     # boot", so Enter must glow the same gold as the targets.
     page.evaluate("() => { try { window.__CAMPUS.campaign.debug.b4.type('lovecds'); } catch (e) {} }")
@@ -630,20 +632,14 @@ def focus_checks(page):
     check('b4 focus: minimap returns after stepping back', visible(page, '.opening-mapcard'), style(page, '.opening-mapcard'))
 
 
-def sudoku_answer():
-    """The four blank digits, derived from the puzzle rows (row-major blanks)."""
+def lock_content():
+    """The content file owns the Sudoku solution and the separate 4-digit password."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     try:
         with open(os.path.join(root, 'content', 'puzzles', 'sports-hall-lock.json'), encoding='utf-8') as f:
-            rows = json.load(f)['rows']
-        digits = ''
-        for row in rows:
-            for ch in row:
-                if ch == '*':
-                    digits += next(d for d in '123456789' if d not in row)
-        return digits
+            return json.load(f)
     except Exception:
-        return ''
+        return {}
 
 
 def sports_lock_checks(page):
@@ -674,11 +670,15 @@ def sports_lock_checks(page):
     check('sports: lock panel eyebrow is the opening green', bool(eyebrow) and eyebrow['color'] == GREEN,
           eyebrow and eyebrow['color'])
     shot(page, 'check-sports-lock.png')
-    # Solve the real lock (sudoku answers come from the puzzle content), then read
-    # the rescue banner. The chapter's debug `open()` bypasses the DOM runtime's
-    # showRescue, so it cannot prove the banner's look.
-    answer = sudoku_answer()
-    check('sports: the puzzle answers are readable from the content file', len(answer) == 4, answer)
+    # Solve the real lock (the content file owns both checks), then read the rescue
+    # banner. The chapter's debug `open()` bypasses the DOM runtime's showRescue, so
+    # it cannot prove the banner's look.
+    content = lock_content()
+    answer = content.get('answer', '')
+    password = content.get('password', {}).get('answer', '')
+    blanks = sum(row.count('*') for row in content.get('rows', []))
+    check('sports: the Sudoku blanks and the separate 4-digit password are readable from the content file',
+          len(answer) == blanks and len(answer) >= 20 and len(password) == 4, {'answer': len(answer), 'blanks': blanks, 'password': password})
     inputs = page.locator('#door-lock-grid input')
     for i, digit in enumerate(answer):
         inputs.nth(i).fill(digit)
@@ -686,7 +686,7 @@ def sports_lock_checks(page):
     page.wait_for_function(
         "() => { const s = document.getElementById('door-lock-password-step'); return !!s && !s.hidden; }",
         timeout=15000)
-    for digit in answer:
+    for digit in password:
         page.click('#door-lock-keypad [data-key="%s"]' % digit)
     page.click('#door-lock-keypad [data-key="ok"]')
     page.wait_for_function(

@@ -1,6 +1,7 @@
 import {nextWaypoint} from '../src/campaign/route';
 import {rotate,traceCircuit} from '../src/campaign/guardianLink';
 import type {Action} from '../src/agent/protocol';
+import {sudokuBlankDigits} from './sudoku-solver';
 
 export type Move=Omit<Action,'controlEpoch'|'commandId'>;
 export interface Mission{
@@ -73,12 +74,7 @@ export function decide(m:Mission,position:number[]):Move|null{
   const puzzle=k.puzzle;
   if(!puzzle)return distance(target)>.55?walk(target):look(k.door);
   if(puzzle.rows){
-   const digits=puzzle.rows.filter(r=>r.includes('*')).map(r=>{
-    const missing=[...'123456789'].filter(n=>!r.includes(n));
-    if(missing.length!==1)throw Error('needs_sudoku_reasoning');
-    return missing[0];
-   });
-   return press(puzzle.prefix+digits.join(''));
+   return press(puzzle.prefix+sudokuBlankDigits(puzzle.rows));
   }
   if(puzzle.hint==='When HKU was founded')return press(puzzle.prefix+'1911');
   throw Error('needs_password_reasoning');

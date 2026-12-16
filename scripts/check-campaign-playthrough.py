@@ -5,8 +5,8 @@ Needs a dev or review server (window.__CAMPUS hooks) and Python Playwright:
 
 Chapter 1 is driven through window.__CAMPUS.openingDebug (as the handoff e2e does),
 then the campaign through each chapter's debug hooks, with at least one real input
-per chapter: Enter on the invitation, real F at the B4 stations plus typing the
-Keyboard Wall phrase, real Q on the lawn, real F at the sports door plus a digit
+per chapter: Enter on the invitation, real F at the B4 stations plus picking up and
+fitting the Keyboard Wall letters, real Q on the lawn, real F at the sports door plus a digit
 typed into the lock panel. At every chapter boundary: the chapter card appeared,
 location.href is unchanged, window.__doc===1 (same document), the stage advanced
 and the view is first person. At the end: relay online for the device, core power
@@ -191,14 +191,69 @@ def main_run(browser):
     check('B4: walking in through the door emits enter_b4', until(page, "() => window.__CAMPUS.campaign.state().stage === 'b4_keyboard'", 60), snap(page))
     B4 = 'window.__CAMPUS.campaign.debug.b4'
     stand = page.evaluate(f'() => {B4}.stations()')
-    page.evaluate(f"() => window.__t6.place({stand['keyboard']['stand'][0]}, {stand['keyboard']['stand'][2]}, .7)")
+    wall_z = stand['keyboard']['stand'][2] - 0.9
+    def kb_state():
+        return page.evaluate(f'() => {B4}.keyboard()')
+    def place(x, z):
+        page.evaluate(f"() => window.__t6.place({x}, {z}, .7)")
+    def settle():
+        return until(page, f"() => !{B4}.state().flying", 30)
+    # The wall is walkable now: real F picks a loose letter up, then real F fits it to
+    # an empty socket. A wrong socket turns the whole chair red and F takes it out again.
+    first = kb_state()
+    letter = first['loose'][0]['label']
+    wrong_socket = next(socket for socket in first['sockets'] if socket['label'] != letter)
+    drop = next(row for row in first['loose'] if row['label'] == letter)
+    place(drop['point'][0], drop['point'][2])
     until(page, f"() => {B4}.state().near === 'keyboard'", 30)
     page.keyboard.press('f')
-    focused = until(page, f"() => {B4}.state().focus === 'keyboard'", 30)
-    check('B4: real F at the Keyboard Wall enters the focus view', focused, page.evaluate(f'() => {B4}.state()'))
-    page.keyboard.type('ILOVECDS', delay=60)
-    page.keyboard.press('Enter')
-    check('B4: typing I LOVE CDS + Enter boots CPU 01 (real input)', until(page, "() => window.__CAMPUS.campaign.state().stage === 'b4_flip'", 30), page.evaluate(f'() => {B4}.state()'))
+    check('B4: real F picks up a loose letter without a modal',
+          until(page, f"() => {B4}.keyboard().held === {json.dumps(letter)} && {B4}.state().focus === null", 30),
+          page.evaluate(f'() => {B4}.state()'))
+    place(wrong_socket['point'][0], wall_z)
+    page.keyboard.press('f')
+    wrong_ok = until(page, f"() => {B4}.keyboard().wrong.includes({wrong_socket['index']})", 30)
+    wrong_tint = page.evaluate(f"() => {B4}.tint({json.dumps(letter)})")
+    top = next((cap for cap in page.evaluate(f'() => {B4}.caps()') if cap.get('phrase') and cap.get('label') == letter), None)
+    check('B4: a wrong socket turns the whole letter chair red and leaves progress alone',
+          wrong_ok and page.evaluate(f"() => {B4}.state().typed") == ''
+          and page.evaluate(f"() => {B4}.state().focus") is None
+          and top is not None and top['emissive'] == 0xff2a1a
+          and wrong_tint['parts'] >= 3 and all(e == 0xff2a1a for e in wrong_tint['emissive']),
+          {'state': page.evaluate(f'() => {B4}.state()'), 'tint': wrong_tint, 'top': top})
+    settle()
+    place(wrong_socket['point'][0], wall_z)
+    page.keyboard.press('f')
+    check('B4: F takes the wrong letter out and restores it',
+          until(page, f"() => {B4}.keyboard().wrong.length === 0 && {B4}.keyboard().loose.some(row => row.label === {json.dumps(letter)})", 30)
+          and page.evaluate(f"() => {B4}.tint({json.dumps(letter)}).emissive.every(e => e !== 0xff2a1a)"),
+          {'state': page.evaluate(f'() => {B4}.state()')})
+    settle()
+    for ch in 'ILOVECDS':
+        state = kb_state()
+        loose = next((row for row in state['loose'] if row['label'] == ch), None)
+        if loose is None:
+            check(f'B4: {ch} is loose for pickup', False, state)
+            break
+        place(loose['point'][0], loose['point'][2])
+        page.keyboard.press('f')
+        if not until(page, f"() => {B4}.keyboard().held === {json.dumps(ch)}", 30):
+            check(f'B4: real F picks {ch}', False, page.evaluate(f'() => {B4}.state()'))
+            break
+        socket = next(socket for socket in state['sockets'] if socket['label'] == ch)
+        place(socket['point'][0], wall_z)
+        page.keyboard.press('f')
+        if not until(page, f"() => {B4}.keyboard().held === null", 30):
+            check(f'B4: real F fits {ch} into its socket', False, page.evaluate(f'() => {B4}.state()'))
+            break
+        settle()
+    check('B4: picking up and fitting I LOVE CDS with real F leaves every letter in the right socket',
+          page.evaluate(f"() => {B4}.state().typed") == 'ILOVECDS', page.evaluate(f'() => {B4}.state()'))
+    settle()
+    place(stand['keyboard']['stand'][0], wall_z)
+    page.keyboard.press('f')
+    check('B4: real F at the full wall boots CPU 01',
+          until(page, "() => window.__CAMPUS.campaign.state().stage === 'b4_flip'", 30), page.evaluate(f'() => {B4}.state()'))
     resume(page)
     # b4_flip is the automatic service-wall beat: bounded wait, no input, no unbounded sleep.
     check('B4: the service wall lifts by itself (b4_breaker)', until(page, "() => window.__CAMPUS.campaign.state().stage === 'b4_breaker'", 60), snap(page))

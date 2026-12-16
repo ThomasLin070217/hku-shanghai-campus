@@ -23,6 +23,9 @@ const STEP_STATION:Record<'keyboard'|'breaker'|'connect',B4StationId>={keyboard:
 /** The game's interact key (F; E is the backpack). The host routes it to `interact()`. */
 const USE=KEYS.interact.replace(/^Key/,'');
 const GOLD=0xffb648;
+const BAD=0xc4261c,BAD_GLOW=0xff2a1a;
+/** How close the player must be to a loose letter on the plinth to pick it up. */
+const PICK_REACH=1.75;
 /** How long the service wall takes to lift before `flip_solved` fires. */
 const SERVICE_BEAT=1.2;
 const FOCUS_HINT={keyboard:`Recover the loose gold keys · Enter boots CPU 01 · Arrows look · ${USE} / Esc step back`};
@@ -40,8 +43,10 @@ type World={obstacles:Parameters<typeof setB4FlipPanel>[0]['obstacles'];meshes:T
  * room lights and highlights. Rules come from `b4Puzzle.ts`, placement and collision
  * from `b4Layout.ts`. Restoring the missing caps boots CPU 01; the service wall then lifts by
  * itself (`b4_flip` is a 1.2 s automatic beat, not a puzzle) and the breaker and the
- * MacBook port become reachable. The interact key (F) at the Keyboard Wall enters a
- * first-person focus view (movement paused, keys go to the caps; Esc or F steps back).
+ * MacBook port become reachable. The player stays on their feet: F picks up a loose
+ * gold letter, F at the wall seats the held letter in the nearest empty socket, a
+ * wrong socket turns the whole chair red, and F takes it out again. The old framed
+ * keyboard view remains only as a debug/test path (`debug.focus`).
  * Importable headless: DOM, audio and asset URLs are touched only at runtime and
  * behind guards.
  */
@@ -55,7 +60,7 @@ export function createB4Chapter():Chapter{
  let caps:T.Group[]=[],phraseCaps:T.Group[]=[],enterCap:T.Group|null=null;
  let shutter:T.Mesh|null=null,lever:T.Mesh|null=null;
  const emergency:T.PointLight[]=[];let work:T.PointLight|null=null,rackLight:T.PointLight|null=null;
- const rackMaterials:T.MeshStandardMaterial[]=[],rackBodies:T.MeshStandardMaterial[]=[],ceilingPanels:T.MeshStandardMaterial[]=[],capGlow=new Map<T.Group,T.MeshStandardMaterial>(),owned:T.Material[]=[];
+ const rackMaterials:T.MeshStandardMaterial[]=[],rackBodies:T.MeshStandardMaterial[]=[],ceilingPanels:T.MeshStandardMaterial[]=[],capGlow=new Map<T.Group,T.MeshStandardMaterial>(),capWhole=new Map<T.Group,{m:T.MeshStandardMaterial;color:number;emissive:number;intensity:number}[]>(),capBase=new Map<T.Group,number>(),owned:T.Material[]=[];
  const outlines=new Map<B4StationId,T.LineSegments>();
  let leaves:T.Object3D[]=[];
  let lightLevel=0,shutterLift=0,leverPull=0,doorOpen=0,flash=0,beat=0,beatArmed=false,seenStage:CampaignStage|null=null,humWanted=false;
@@ -82,7 +87,7 @@ export function createB4Chapter():Chapter{
   controls?.chairs(chairs,seat,keyboard.typed);
  }
  let controls:ReturnType<typeof createKeyboardPanel>|undefined;
- let useWall:HTMLButtonElement|undefined;
+ let selectionRing:T.Mesh|null=null;
  let framedAspect=0,framedFov=0;
  /** Flip tiles the chapter's own builder call allocated (D5: expected 0 — the closet part only). */
  let flipTilesBuilt=0;
@@ -123,7 +128,32 @@ export function createB4Chapter():Chapter{
   caps=keyboardKeycaps(kbRoot);if(caps.length!==52)throw new Error(`Keyboard Wall has ${caps.length} caps, expected 52`);
   for(const cap of caps){
    if(cap.userData.phrase)phraseCaps.push(cap);if(cap.userData.enter)enterCap=cap;
-   cap.traverse(o=>{if(o instanceof T.Mesh&&o.name.startsWith('Key_')&&!capGlow.has(cap)){const m=own((o.material as T.MeshStandardMaterial).clone());o.material=m;capGlow.set(cap,m);}});
+   cap.traverse(o=>{
+    if(!(o instanceof T.Mesh)||!o.name.startsWith('Key_')||capGlow.has(cap))return;
+    const m=own((o.material as T.MeshStandardMaterial).clone());o.material=m;capGlow.set(cap,m);capBase.set(cap,m.color.getHex());
+   });
+  }
+  // The sockets are the phrase caps in left-to-right row order. The loose keys use the
+  // floor order; only the socket order may decide whether a letter is in the right place.
+  phraseCaps.sort((a,b)=>a.position.x-b.position.x);
+  if(phraseCaps.map(cap=>String(cap.userData.label)).join('')!==B4_PHRASE)throw new Error('Keyboard Wall phrase row does not spell '+B4_PHRASE);
+  // The whole letter chair must be able to turn red. Clone every non-legend part of a
+  // phrase cap so one wrong socket cannot tint the other chairs through a shared material.
+  for(const cap of phraseCaps){
+   const parts:{m:T.MeshStandardMaterial;color:number;emissive:number;intensity:number}[]=[];
+   cap.traverse(o=>{
+    if(!(o instanceof T.Mesh)||o.name.startsWith('Legend_')||o.name.startsWith('Key_'))return;
+    const materials=Array.isArray(o.material)?o.material:[o.material];
+    const replacements=materials.map(material=>{
+     if(!(material instanceof T.MeshStandardMaterial))return material;
+     const m=own(material.clone());
+     parts.push({m,color:m.color.getHex(),emissive:m.emissive.getHex(),intensity:m.emissiveIntensity});
+     return m;
+    });
+    if(Array.isArray(o.material))o.material=replacements;
+    else if(replacements[0]!==o.material)o.material=replacements[0];
+   });
+   if(parts.length)capWhole.set(cap,parts);
   }
   // Aux power closet against the north wall. The HKU flip wall stands in the Building 5 lobby
   // (`b6FlipWall.ts`), so B4 asks the observed-room builder for the closet part only: building
@@ -201,18 +231,36 @@ export function createB4Chapter():Chapter{
   humWanted=reached('b4_connect');
  }
  function paintCaps(){
+  const wrong=new Set(recovery?.wrongLabels()??[]),solved=keyboard.solved;
   for(const [cap,m] of capGlow){
-   if(keyboard.solved){m.emissive.setHex(cap.userData.enter?0x4aa3ff:cap.userData.phrase?0xffb648:0x6dffb0);m.emissiveIntensity=.9;}
-   else if(cap.userData.phrase&&keyboard.typed.includes(cap.userData.label)){m.emissive.setHex(0x74e6b4);m.emissiveIntensity=1.15;}
+   const base=capBase.get(cap)??m.color.getHex();
+   const bad=!!cap.userData.phrase&&wrong.has(String(cap.userData.label));
+   if(solved){
+    // The solved wall keeps its original amber caps; only the boot wave reads them.
+    m.color.setHex(base);
+    m.emissive.setHex(cap.userData.enter?0x4aa3ff:cap.userData.phrase?0xffb648:0x6dffb0);m.emissiveIntensity=.9;continue;
+   }
+   if(bad){m.color.setHex(BAD);m.emissive.setHex(BAD_GLOW);m.emissiveIntensity=1.25;continue;}
+   m.color.setHex(base);
+   // A correct letter keeps the same gold colour it had on the platform. Only a wrong
+   // socket turns the whole chair red; taking it out restores this state.
+   if(cap.userData.phrase){m.emissive.setHex(0xffb648);m.emissiveIntensity=1.1;}
    else if(cap===enterCap&&keyboard.typed===B4_PHRASE){m.emissive.setHex(0xffb648);m.emissiveIntensity=1.1;}
-   // The hint says "click the gold caps": the targets must read gold under the
-   // red emergency light, before any key is typed. Typed caps above are mint.
-   else if(cap.userData.phrase){m.emissive.setHex(0xffb648);m.emissiveIntensity=1.1;}
    else{m.emissive.setHex(0x000000);m.emissiveIntensity=0;}
+  }
+  for(const [cap,parts] of capWhole){
+   const bad=!solved&&wrong.has(String(cap.userData.label));
+   for(const part of parts){
+    part.m.color.setHex(bad?BAD:part.color);
+    part.m.emissive.setHex(bad?BAD_GLOW:part.emissive);
+    part.m.emissiveIntensity=bad?1.25:part.intensity;
+   }
   }
  }
 
  /* ---------------- puzzle actions (focus view and debug share them) ---------------- */
+ /** Headless tests and reduced-motion players skip the keycap flights. */
+ const instant=()=>!raf||typeof window==='undefined'||window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  function press(key:string){
   if(chairs||step()!=='keyboard')return 'ignored';
   controls?.dismiss();
@@ -226,7 +274,7 @@ export function createB4Chapter():Chapter{
   if(r.result==='missing')return r.result;
   const id=ctx?.deviceId();
   if(r.result==='accepted'||r.result==='ready'){
-   recovery?.collect(key.toUpperCase(),!raf||typeof window==='undefined'||window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+   recovery?.collect(key.toUpperCase(),instant());
    if(recovery?.flying)controls?.moving();
    if(id)saveKeyboardProgress(id,[...keyboard.typed],false);
   }
@@ -264,10 +312,63 @@ export function createB4Chapter():Chapter{
   ctx.sound?.('power_surge',B4_STATIONS.port.point);
   ctx.notify('MacBook paired with the B4 supercomputer.');ctx.emit(r.event!);return true;
  }
+ /* ---------------- keyboard wall: walk, pick up, fit ---------------- */
+ type KeyAction=
+  |{kind:'pick';letter:string}
+  |{kind:'insert';letter:string;socket:number}
+  |{kind:'remove';letter:string;socket:number}
+  |{kind:'boot'}
+  |{kind:'none'};
+ function nearestLoose(p:T.Vector3){
+  if(!recovery)return null;
+  let best:{label:string;distance:number}|null=null;
+  for(const drop of recovery.drops){
+   if(!recovery.loose(drop.label))continue;
+   const distance=Math.hypot(p.x-drop.point.x,p.z-drop.point.z);
+   if(distance<=PICK_REACH&&(!best||distance<best.distance))best={label:drop.label,distance};
+  }
+  return best;
+ }
+ function nearestSocket(sockets:readonly number[],p:T.Vector3){
+  if(!recovery)return -1;
+  let best=-1,bestD=Infinity;
+  for(const index of sockets){const socket=recovery.sockets[index];if(!socket)continue;
+   const distance=Math.hypot(p.x-socket.point.x,p.z-socket.point.z);
+   if(distance<bestD){bestD=distance;best=index;}}
+  return best;
+ }
+ function keyboardAction():KeyAction{
+  if(!recovery||step()!=='keyboard')return {kind:'none'};
+  const p=body();if(!p)return {kind:'none'};
+  const wall=stationDistance(B4_STATIONS.keyboard,p.x,p.z)<=B4_REACH;
+  // Once every letter is right, the wall can boot even while the last one seats.
+  if(keyboard.typed===B4_PHRASE&&wall&&!recovery.heldLabel)return {kind:'boot'};
+  if(recovery.flying)return {kind:'none'};
+  const held=recovery.heldLabel;
+  if(held){
+   if(!wall)return {kind:'none'};
+   const empty=recovery.emptySockets();if(!empty.length)return {kind:'none'};
+   const socket=nearestSocket(empty,p);if(socket<0)return {kind:'none'};
+   return {kind:'insert',letter:held,socket};
+  }
+  const loose=nearestLoose(p);
+  const wrong=wall?recovery.wrongSockets():[];
+  const wrongSocket=wrong.length?nearestSocket(wrong,p):-1;
+  const wrongDistance=wrongSocket>=0?Math.hypot(p.x-recovery.sockets[wrongSocket].point.x,p.z-recovery.sockets[wrongSocket].point.z):Infinity;
+  if(wrongSocket>=0&&wrongDistance<(loose?.distance??Infinity)){
+   const letter=recovery.socketLabel(wrongSocket);if(letter)return {kind:'remove',letter,socket:wrongSocket};
+  }
+  if(loose)return {kind:'pick',letter:loose.label};
+  return {kind:'none'};
+ }
  /* ---------------- first-person focus ---------------- */
  function nearest(stage=ctx?.stage()):B4StationId|null{
   const s=step(stage),p=body();if(!ctx||!p||!s||s==='done'||s==='flip')return null;
-  if(s==='keyboard'&&recovery?.drops.some(({point,label})=>!keyboard.typed.includes(label)&&Math.hypot(point.x-p.x,point.z-p.z)<1.92))return 'keyboard';
+  if(s==='keyboard'&&recovery){
+   if(stationDistance(B4_STATIONS.keyboard,p.x,p.z)<=B4_REACH)return 'keyboard';
+   if(nearestLoose(p))return 'keyboard';
+   return null;
+  }
   const id=STEP_STATION[s];return stationDistance(B4_STATIONS[id],p.x,p.z)<=B4_REACH?id:null;
  }
  function aim(point:readonly number[]){
@@ -283,7 +384,6 @@ export function createB4Chapter():Chapter{
  function enterFocus(id:'keyboard'){
   if(!ctx||focus||step()!=='keyboard')return;
   focus=id;aim(B4_STATIONS[id].point);
-  if(useWall)useWall.hidden=true;
   // Square-on to the panel's centre, far enough back that the whole panel fits the view.
   framedAspect=0;
   // The wall owns the frame: the HUD collapses to one line, the minimap hides
@@ -388,7 +488,16 @@ export function createB4Chapter():Chapter{
   switch(s){
    case 'keyboard':{const n=keyboard.typed.length;
     if(focus==='keyboard')return{text:n===B4_PHRASE.length?'Press Enter to boot CPU 01':`Recover the gold keys (${n}/${B4_PHRASE.length})`,target};
-    return{text:nearest(stage)==='keyboard'?'Press '+USE+' to inspect the glowing stools':'Follow the glowing stools to the Keyboard Wall',target};}
+    const action=keyboardAction();
+    if(action.kind==='pick')return{text:`Press ${USE} to pick up ${action.letter}`,target};
+    if(action.kind==='insert')return{text:`Press ${USE} to insert ${action.letter} into the empty socket`,target};
+    if(action.kind==='remove')return{text:`Press ${USE} to take out the wrong letter`,target};
+    if(action.kind==='boot')return{text:`Press ${USE} to boot CPU 01`,target};
+    if(recovery?.flying)return{text:'Let the letter seat…',target};
+    if(recovery?.heldLabel)return{text:`Carry ${recovery.heldLabel} to an empty socket in the Keyboard Wall`,target};
+    if(recovery?.wrongSockets().length)return{text:`Walk up to a red letter and press ${USE} to take it out`,target};
+    if(n===B4_PHRASE.length)return{text:`Walk to the Keyboard Wall and press ${USE} to boot CPU 01`,target};
+    return{text:`Walk to a gold letter on the platform and press ${USE} to pick it up`,target};}
    case 'breaker':return{text:go('open closet')+' to pull the red breaker lever',target};
    case 'connect':return{text:go('supercomputer port')+' to plug in the MacBook',target};
   }
@@ -396,6 +505,7 @@ export function createB4Chapter():Chapter{
 
  function animate(dt:number){
   if(!ctx||!group)return;
+  followHeld(dt);refreshActionRing();
   const k=Math.min(1,dt*6),now=typeof performance!=='undefined'?performance.now():0;pulse=.5+.5*Math.sin(now*.006);
   // The service wall lifts once CPU 01 is online; the beat emits flip_solved when it lands.
   const wantShutter=reached('b4_flip')?B4_LAYOUT.shutterLift:0;
@@ -411,7 +521,7 @@ export function createB4Chapter():Chapter{
    if(chargeAge>=3.1){charge.remove();charge=undefined;}
   }
   for(const {halo,material,label} of pools){
-   halo.visible=step()==='keyboard'&&!keyboard.typed.includes(label);
+   halo.visible=step()==='keyboard'&&!!recovery?.loose(label);
    if(halo.visible)material.opacity=.27+.16*pulse;
   }
   const online=reached('b4_flip');
@@ -446,6 +556,34 @@ export function createB4Chapter():Chapter{
   if(focus){const g=ctx.explorer.game;g.yaw+=(baseYaw-g.yaw)*k;g.pitch+=(basePitch-g.pitch)*k;applyFocus();}
   updatePresence();
  }
+ /** A picked-up letter stays in front of the view. The cap keeps its parent (the
+  * wall row), so its local position is computed from the camera every frame. */
+ function followHeld(dt:number){
+  if(!recovery||!ctx||focus)return;
+  const g=recovery.heldGroup;if(!g)return;
+  const cam=ctx.explorer.camera,position=new T.Vector3(),rotation=new T.Quaternion();
+  cam.getWorldPosition(position);cam.getWorldQuaternion(rotation);
+  const forward=new T.Vector3(0,0,-1).applyQuaternion(rotation);
+  const right=new T.Vector3(1,0,0).applyQuaternion(rotation);
+  const up=new T.Vector3(0,1,0).applyQuaternion(rotation);
+  const world=position.addScaledVector(forward,.62).addScaledVector(right,.30).addScaledVector(up,-.24);
+  const local=recovery.row.worldToLocal(world),k=Math.min(1,Math.max(0,dt*12));
+  g.position.lerp(local,k);
+  const parent=new T.Quaternion();recovery.row.getWorldQuaternion(parent).invert();
+  g.quaternion.slerp(parent.multiply(rotation),k);
+  g.updateWorldMatrix(false,true);
+ }
+ /** The gold (or red, for a wrong letter) ring marks which wall socket F will use. */
+ function refreshActionRing(){
+  if(!selectionRing)return;
+  if(!recovery||focus||step()!=='keyboard'||!ctx){selectionRing.visible=false;return;}
+  const action=keyboardAction();
+  if(action.kind!=='insert'&&action.kind!=='remove'){selectionRing.visible=false;return;}
+  const point=recovery.sockets[action.socket]?.point;if(!point){selectionRing.visible=false;return;}
+  selectionRing.visible=true;
+  selectionRing.position.set(point.x,point.y,point.z+.10);
+  (selectionRing.material as T.MeshBasicMaterial).color.setHex(action.kind==='insert'?GOLD:BAD_GLOW);
+ }
  /** Gold highlight on the in-reach station, and the held MacBook hidden inside B4 and in focus. */
  /** The room's puzzle run owns `mus_puzzle`; before the lobby it hands the bed back. */
  function score(name:string|null){
@@ -466,7 +604,6 @@ export function createB4Chapter():Chapter{
  function detach(){
   leaveFocus();liveMixer()?.live?.stopLoopCue(HUM_LOOP,.1);
   charge?.remove();charge=undefined;chargeAge=Infinity;thoughtSeen=false;thought=0;pools.length=0;wash.length=0;
-  useWall?.remove();useWall=undefined;
   if(bed)ctx?.stopMusic?.();
   bed='';
   if(typeof window!=='undefined'){window.removeEventListener('keydown',onKey,true);window.removeEventListener('pointerdown',onDown);window.removeEventListener('pointerup',onUp);}
@@ -474,7 +611,7 @@ export function createB4Chapter():Chapter{
   setB4DoorLeaves(leaves,0);leaves=[];hideViewModel(false);
   removeLights();powered?.removeFromParent();powered=null;group?.removeFromParent();group?.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.LineSegments)o.geometry.dispose();});
   for(const m of owned)m.dispose();owned.length=0;
-  group=null;ctx=null;recovery=undefined;bootQueued=false;caps=[];phraseCaps=[];enterCap=null;capGlow.clear();rackMaterials.length=0;
+  group=null;ctx=null;recovery=undefined;selectionRing=null;bootQueued=false;caps=[];phraseCaps=[];enterCap=null;capGlow.clear();capWhole.clear();capBase.clear();rackMaterials.length=0;
   // The shell's materials are shared with the opening world: only drop the glow, never the colour,
   // so a second chapter instance detaching cannot blank a room the first one still owns.
   for(const m of [...rackBodies,...ceilingPanels])m.emissiveIntensity=0;rackBodies.length=0;ceilingPanels.length=0;lightLevel=0;outlines.clear();seenStage=null;beat=0;beatArmed=false;shutter=null;lever=null;doorOpen=0;shutterLift=0;humWanted=false;flipTilesBuilt=0;keyboard=createKeyboardState();
@@ -482,9 +619,11 @@ export function createB4Chapter():Chapter{
  // Exposed only through window.__CAMPUS.campaign, which main.ts creates in DEV/review builds.
  const debug={
   complete(){for(const e of EVENTS)ctx?.emit(e);return ctx?.stage();},
-  state(){return{stage:ctx?.stage(),typed:keyboard.typed,solved:keyboard.solved,focus,near:nearest(),light:+lightLevel.toFixed(2),door:+doorOpen.toFixed(2),shutter:+shutterLift.toFixed(2),hum:humWanted};},
+  state(){return{stage:ctx?.stage(),typed:keyboard.typed,solved:keyboard.solved,focus,near:nearest(),light:+lightLevel.toFixed(2),door:+doorOpen.toFixed(2),shutter:+shutterLift.toFixed(2),hum:humWanted,held:recovery?.heldLabel??null,wrong:recovery?.wrongSockets()??[],flying:recovery?.flying??false};},
   /** Read-only view of the keyboard wall glow, for the style check. */
   caps(){return [...capGlow].map(([cap,m])=>({label:cap.userData.label as string,phrase:!!cap.userData.phrase,enter:!!cap.userData.enter,emissive:m.emissive.getHex(),intensity:m.emissiveIntensity}));},
+  keyboard(){return{held:recovery?.heldLabel??null,loose:recovery?.drops.filter(drop=>recovery!.loose(drop.label)).map(drop=>({label:drop.label,point:drop.point.toArray()}))??[],sockets:recovery?.sockets.map((socket,index)=>({index,label:socket.label,point:socket.point.toArray()}))??[],empty:recovery?.emptySockets()??[],wrong:recovery?.wrongSockets()??[]};},
+  tint(label:string){const cap=phraseCaps.find(cap=>cap.userData.label===label);const parts=cap?capWhole.get(cap):undefined;return{parts:parts?.length??0,emissive:(parts??[]).map(part=>part.m.emissive.getHex()),color:(parts??[]).map(part=>part.m.color.getHex())};},
   /** D5: flip tiles the chapter's own build constructed. 0 = it asked for the closet part only. */
   flipTilesBuilt(){return flipTilesBuilt;},
   /** Same paths as the focus view: type keys, pull, connect. */
@@ -511,14 +650,10 @@ export function createB4Chapter():Chapter{
     halo.name='B4_stool_beacon_'+label;halo.position.set(point.x,B4_TIERS[0].top+.011,point.z);
     halo.rotation.x=-Math.PI/2;halo.visible=false;group!.add(halo);pools.push({label,halo,material});
    }
-   // Give a paused player in reach an explicit mouse/touch path to the
-   // same puzzle. Recheck reach on activation, including after a reset.
-   if(typeof document!=='undefined'&&document.getElementById('enter-game')){
-    useWall=document.createElement('button');useWall.id='use-keyboard-wall';
-    useWall.textContent='Use Keyboard Wall';useWall.hidden=true;
-    useWall.onclick=()=>{if(!focus&&nearest()==='keyboard')enterFocus('keyboard');};
-    document.getElementById('enter-game')!.before(useWall);
-   }
+   // The ring marks the socket the held letter will enter (or the wrong one F will pull out).
+   const ringMaterial=own(new T.MeshBasicMaterial({color:GOLD,transparent:true,opacity:.9,depthWrite:false,side:T.DoubleSide}));
+   selectionRing=new T.Mesh(new T.RingGeometry(.18,.21,28),ringMaterial);
+   selectionRing.name='B4_keyboard_target';selectionRing.visible=false;group!.add(selectionRing);
    // The entrance doors unlock when the campaign reaches B4 (the leaves slide in animate()).
    world()?.setDoorOpen(B4_DOOR_OBSTACLE,true);
    if(typeof window!=='undefined'){window.addEventListener('keydown',onKey,true);window.addEventListener('pointerdown',onDown);window.addEventListener('pointerup',onUp);}
@@ -528,10 +663,6 @@ export function createB4Chapter():Chapter{
   update(dt){
    if(!ctx||!group)return;applyStage(ctx.stage());
    score(campaignChapterOf(ctx.stage())==='b4'&&ctx.stage()!=='b4_enter'?'mus_puzzle':null);
-   if(useWall){
-    const hide=!!focus||nearest()!=='keyboard';
-    if(useWall.hidden!==hide)useWall.hidden=hide;
-   }
    if(lights&&campaignChapterOf(ctx.stage())!=='b4'&&!playerInRoom()){removeLights();syncPowered();}
    if(!raf)animate(dt);
    applyFocus();
@@ -544,7 +675,7 @@ export function createB4Chapter():Chapter{
    const loose=[...LOOSE_KEYS].filter(k=>!keyboard.typed.includes(k));
    const interactions=station==='keyboard'?(loose.length?loose.map(k=>'key_'+k):['key_Enter'])
     :station==='breaker'?['pull_breaker']:station==='port'?['pair_mac']:[];
-   return {interactions,mechanic:{station,stand,reach:B4_REACH,loose,recovered:keyboard.typed.length}};
+   return {interactions,mechanic:{station,stand,reach:B4_REACH,loose,recovered:keyboard.typed.length,held:recovery?.heldLabel??null,wrong:recovery?.wrongSockets()??[]}};
   },
   playAction(id){
    if(focus)return false;
@@ -559,9 +690,32 @@ export function createB4Chapter():Chapter{
   interact(){
    if(!ctx||focus)return false;
    if(step()==='flip'){ctx.notify('The service wall is lifting.');return true;}
+   if(step()==='keyboard'&&recovery){
+    const action=keyboardAction();
+    if(action.kind==='pick'){
+     if(!recovery.pick(action.letter))return false;
+     paintCaps();ctx.sound?.('ui_confirm',B4_STATIONS.keyboard.point);return true;
+    }
+    if(action.kind==='insert'){
+     // The same keycap logic as the keypad: the letter is already in hand, only the socket is new.
+     if(action.letter===B4_PHRASE[action.socket])return ['accepted','ready','solved','queued'].includes(press(action.letter));
+     if(!recovery.insertWrong(action.letter,action.socket,instant()))return false;
+     paintCaps();ctx.sound?.('ui_error',B4_STATIONS.keyboard.point);
+     ctx.notify('Wrong socket · the whole letter chair turns red. Press '+USE+' to take it out.');return true;
+    }
+    if(action.kind==='remove'){
+     if(!recovery.remove(action.letter,instant()))return false;
+     paintCaps();ctx.sound?.('ui_cancel',B4_STATIONS.keyboard.point);
+     ctx.notify('Letter taken out · colour restored.');return true;
+    }
+    if(action.kind==='boot')return ['solved','queued'].includes(press('Enter'));
+    if(recovery.flying){ctx.notify('Let the letter seat first.');return true;}
+    if(recovery.heldLabel){ctx.notify('Carry '+recovery.heldLabel+' to an empty socket in the Keyboard Wall.');return true;}
+    if(recovery.wrongSockets().length){ctx.notify('Walk up to the red letter and press '+USE+' to take it out.');return true;}
+    ctx.notify('Pick up a gold letter from the platform, then fit it to an empty socket.');return true;
+   }
    const id=nearest();
    if(!id){const s=step();if(s&&s!=='done'&&s!=='flip'){ctx.notify('Walk up to the '+B4_STATIONS[STEP_STATION[s]].label+' and press '+USE+'.');return true;}return false;}
-   if(id==='keyboard'){enterFocus(id);return true;}
    return id==='breaker'?pull():connect();
   },
   objective,

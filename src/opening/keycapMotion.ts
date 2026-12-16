@@ -15,8 +15,9 @@ export function returnKeycap(group:Group,from:Vector3,rest:Vector3,yaw:number,el
 }
 export function seatKeycap(group:Group,rest:Vector3,elapsed:number){
  const t=Math.min(1,elapsed/SEAT_MS);
+ // No z push-in: the socket's USB connector sits only ~1 mm behind the cap face,
+ // so sinking the cap during this beat puts the connector in front of its letter.
  group.position.copy(rest);
- group.position.z-=.012*(1-(1-t)**3);
  group.rotation.set(0,0,0);
  group.scale.setScalar(1-.035*Math.sin(t*Math.PI));
  return t;

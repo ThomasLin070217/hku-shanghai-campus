@@ -17,6 +17,7 @@ import {buildSite} from '../src/model/buildSite';
 import {disposeAsset} from '../src/model/buildCampus';
 import {firstPersonVisible} from '../src/exploration/viewmodel';
 import {CAMPUS_SUN_POSITION} from '../src/viewer/siteViewer';
+import {seatKeycap} from '../src/opening/keycapMotion';
 
 // (a) Pure puzzle rules.
 {
@@ -54,6 +55,12 @@ import {CAMPUS_SUN_POSITION} from '../src/viewer/siteViewer';
  assert.equal(connectMacBook('breaker','mac-1',write).ok,false,'breaker before connect');assert.deepEqual(written,[]);
  assert.equal(connectMacBook('connect','',write).ok,false,'no MacBook, no pairing');assert.deepEqual(written,[]);
  const c=connectMacBook('connect','mac-1',write);assert.equal(c.event,'macbook_connected');assert.deepEqual(written,['mac-1'],'the relay writer gets the device id');
+}
+// The socket's USB connector is only ~1 mm behind the cap face. Seating must not sink the
+// cap behind it, or the connector covers the letter for the whole 450 ms beat.
+{
+ const cap=new T.Group(),rest=new T.Vector3(1,2,.073);
+ for(const elapsed of [0,225,450]){seatKeycap(cap,rest,elapsed);assert.ok(Math.abs(cap.position.z-rest.z)<1e-9,`seat t=${elapsed}: cap z ${cap.position.z} vs rest ${rest.z}`);}
 }
 console.log('PASS b4 puzzle rules');
 
@@ -455,6 +462,42 @@ function poweredState(when:string){
  const text=b4.objective('b4_keyboard')!.text;assert.match(text,/Press F/);assert.doesNotMatch(text,/\bE\b/);
  g2.body.position.set(...O.handoff);step(1);assert.equal(viewHidden,false,'outside B04 B4 releases its hide flag');assert.equal(socket.visible,true);
  g2.body.position.set(...B4_STATIONS.keyboard.stand);step(1);
+ // Physical keyboard mechanic: walk, press F to pick up, press F to fit a socket. A wrong
+ // socket turns the whole letter chair red, leaves the phrase progress unchanged, and its
+ // removal returns the chair to the plinth with its colour restored. No modal focus opens.
+ {
+  const kb=()=>dbg.keyboard();
+  const start=kb();
+  assert.equal(start.held,null);assert.deepEqual(start.wrong,[]);
+  const drop=start.loose.find((row:{label:string})=>row.label==='V');assert.ok(drop,'V lies loose on the plinth');
+  const wrongSocket=start.sockets.find((socket:{label:string})=>socket.label!=='V');
+  g2.body.position.set(drop.point[0],O.b4.floor,drop.point[2]);step(1);
+  assert.equal(dbg.state().focus,null,'walking to a loose letter does not enter the old focus view');
+  assert.equal(b4.interact(),true);assert.equal(kb().held,'V','F picks up the loose letter');
+  g2.body.position.set(wrongSocket.point[0],O.b4.floor,-6.2);step(1);
+  assert.equal(b4.interact(),true);assert.equal(kb().held,null);
+  assert.ok((kb().wrong as number[]).includes(wrongSocket.index),'the letter is in the wrong socket');
+  assert.equal(dbg.state().typed,'','a wrong letter does not count as progress');
+  assert.equal(dbg.state().focus,null,'fitting a letter does not enter a modal');
+  const top=dbg.caps().find((cap:{label:string})=>cap.label==='V');
+  assert.ok(((top.emissive>>16)&255)>((top.emissive>>8)&255),'the wrong cap glows red');
+  const vCap=keyboardKeycaps(site.root.getObjectByName('Keyboard_wall')!).find(cap=>cap.userData.label==='V'&&cap.userData.phrase)!;
+  let redParts=0;vCap.traverse(o=>{if(o instanceof T.Mesh&&!o.name.startsWith('Legend_'))for(const m of [o.material].flat())if(m instanceof T.MeshStandardMaterial&&m.emissive.getHex()===0xff2a1a)redParts++;});
+  assert.ok(redParts>=3,`the whole letter chair turns red (${redParts} red parts), not only its top`);
+  g2.body.position.set(wrongSocket.point[0],O.b4.floor,-6.2);step(1);
+  assert.equal(b4.interact(),true);assert.equal(kb().held,null);assert.deepEqual(kb().wrong,[]);
+  assert.ok((kb().loose as {label:string}[]).some(row=>row.label==='V'),'taking it out puts the letter back on the plinth');
+  assert.notEqual(dbg.caps().find((cap:{label:string})=>cap.label==='V').emissive,0xff2a1a,'the red colour is restored');
+  assert.ok((dbg.tint('V').emissive as number[]).every(e=>e!==0xff2a1a),'the whole chair restores, not only its top');
+  const again=(kb().loose as {label:string;point:number[]}[]).find(row=>row.label==='V')!;
+  g2.body.position.set(again.point[0],O.b4.floor,again.point[2]);step(1);
+  assert.equal(b4.interact(),true);assert.equal(kb().held,'V');
+  const vSocket=start.sockets.find((socket:{label:string})=>socket.label==='V')!;
+  g2.body.position.set(vSocket.point[0],O.b4.floor,-6.2);step(1);
+  assert.equal(b4.interact(),true);assert.equal(dbg.state().typed,'V','a correct socket counts the letter');
+  assert.equal(kb().held,null);assert.deepEqual(kb().wrong,[]);
+  assert.equal(dbg.caps().find((cap:{label:string})=>cap.label==='V').emissive,0xffb648,'a correct letter keeps its gold colour');
+ }
  dbg.focus('keyboard');assert.equal(viewHidden,true,'entering focus hides the view model at once');step(1);assert.equal(viewHidden,true,'focus view keeps the view model hidden');assert.equal(arms.visible,true,'B4 never writes the arms itself (one owner)');
  framed('keyboard');
  const keys=keyboardKeycaps(site.root.getObjectByName('Keyboard_wall')!).filter(c=>c.userData.phrase);

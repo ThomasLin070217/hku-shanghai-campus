@@ -19,8 +19,8 @@ export const BEATS:Record<CampaignStage,Beat>={
  },
  b4_keyboard:{
   chapter:0,log:'Entered the emergency control room.',
-  detail:'Press F at the Keyboard Wall. Recover the missing gold keys to start CPU 01.',
-  hintZh:'靠近键盘墙按 F，找回散落的金色键帽，启动一号处理器。',
+  detail:'Pick up a gold letter on the plinth and fit it into the Keyboard Wall. A wrong socket turns that letter chair red; take it out again and the colour returns.',
+  hintZh:'从台面拾起金色字母，按 F 放进键盘墙的空槽；放错整把字母椅会变红，按 F 取出即可复原。',
  },
  b4_flip:{
   chapter:0,log:'CPU 01 online. Service wall unlocked.',

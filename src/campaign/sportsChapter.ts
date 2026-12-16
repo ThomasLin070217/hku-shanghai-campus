@@ -146,7 +146,7 @@ export function createSportsChapter():Chapter{
    if(!ctx||!doorRuntime)return false;
    if(ctx.stage()==='roll_call'&&id==='send_clearance')return this.interact();
    if(ctx.stage()!=='sports'||isOpen()||!nearSportsLock(ctx.explorer.game))return false;
-   if(/^sudoku_[1-9]{1,9}$/.test(id))return doorRuntime.submitSudoku([...id.slice(7)]);
+   if(/^sudoku_[1-9]{1,73}$/.test(id))return doorRuntime.submitSudoku([...id.slice(7)]);
    return /^password_[0-9]{1,32}$/.test(id)&&doorRuntime.submitPassword(id.slice(9));
   },
   interact(){

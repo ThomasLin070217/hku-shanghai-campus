@@ -7,21 +7,21 @@
   "title": "Door lock sudoku",
   "size": 9,
   "rows": [
-    "*95463782",
-    "782195463",
-    "4637821*5",
-    "376218549",
-    "549376218",
-    "218549376",
-    "627851934",
-    "85*934627",
-    "93462785*"
+    "1*5*6*78*",
+    "782*95*63",
+    "4*378*195",
+    "3*6*1*549",
+    "5*93*6*18",
+    "*1854*37*",
+    "627*51934",
+    "*519*4*2*",
+    "934*27*5*"
   ],
   "blankOrder": "row-major",
-  "answer": "1911",
-  "lead": "The lock needs the four blanks filled in. Read those four digits top to bottom, left to right, and that is the four-digit password.",
-  "hint": "Each blank has only one digit missing from its row, its column and its 3×3 box.",
-  "failure": "Wrong code. The four blanks stay as they are, so you can try again.",
+  "answer": "9432146272847229688367681",
+  "lead": "Complete the 9×9 Sudoku. Every row, column and 3×3 box uses 1–9 once; the four-digit door password is the next stage.",
+  "hint": "Every row, column and 3×3 box uses 1–9 once.",
+  "failure": "Wrong digits. The grid stays as it is, so you can try again.",
   "success": "Sudoku passed. The lock moves on to the password.",
   "password": {
     "length": 4,
@@ -30,5 +30,6 @@
     "hint": "When HKU was founded",
     "failure": "Wrong password. Try again.",
     "success": "Password correct. The door lock is released."
-  }
+  },
+  "difficulty": "normal"
 }

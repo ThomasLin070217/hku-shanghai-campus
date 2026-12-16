@@ -10,6 +10,7 @@ import {disposeAsset} from '../src/model/buildCampus';
 import {CROWD,createStudentCrowd,crowdPlacements,crowdVariants} from '../src/gameplay/studentCrowd';
 import {createCharacter} from '../src/characters/character';
 import {STUDENT} from '../src/characters/config';
+import {countSudokuSolutions} from './sudoku-solver';
 
 const asset=buildSite(),registry=sceneRegistry(asset.root),nav=createNavigation(BUILDINGS,SITE),centre=sportsDoorWorld(SITE.sportsZ);
 
@@ -43,23 +44,29 @@ assert.equal(nav.support(centre.x-3,centre.z,0),SPORTS_HALL.floorTop,'inside flo
 nav.setDoorOpen(SPORTS_DOOR.id,false);
 assert.equal(nav.blocked(centre.x,centre.z,0),true,'the lock can close again');
 
-// The sudoku is a legal grid with exactly four blanks, and its row-major read is the door code.
+// The Sudoku is the requested half-blank variant (49 → 25 blanks): every blank is
+// filled by the content's answer, the solution is unique, and the 4-digit password
+// is a separate stage rather than the Sudoku's row-major read.
 const puzzle=SPORTS_HALL_PUZZLE,rows=solvedRows(puzzle);
-assert.equal(puzzle.blanks.length,4,'exactly four blanks');
-assert.deepEqual(puzzle.blanks.map(b=>[b.row,b.col]),[[0,0],[2,7],[7,2],[8,8]],'blank positions');
+assert.equal(puzzle.difficulty,'normal','the lock keeps the normal mode label');
+assert.equal(puzzle.blanks.length,25,'the requested half-blank puzzle (49 → 25)');
+assert.equal(puzzle.blanks.length,puzzle.answer.length,'the answer fills every blank');
+assert.equal(countSudokuSolutions(puzzle.rows,2),1,'the normal puzzle has exactly one solution');
 assert.equal(rows.map(row=>[...row].filter(d=>'123456789'.includes(d)).sort().join('')).every(r=>r==='123456789'),true,'rows are 1–9');
 for(let c=0;c<9;c++)assert.equal(rows.map(r=>r[c]).sort().join(''),'123456789',`column ${c+1}`);
 for(let b=0;b<9;b++){const values=[];for(let i=0;i<3;i++)for(let j=0;j<3;j++)values.push(rows[(b/3|0)*3+i][(b%3)*3+j]);assert.equal(values.sort().join(''),'123456789',`box ${b+1}`);}
-assert.equal(puzzle.answer,'1911','door code');
-assert.equal(checkCode(puzzle,['1','9','1','1']),true,'correct code unlocks');
-for(const wrong of [['1','9','1','2'],['1','1','9','1'],['1','9','1',''],['','','',''],['0','9','1','1']])assert.equal(checkCode(puzzle,wrong),false,`reject ${wrong.join('')}`);
+const sudokuAnswer=[...puzzle.answer];
+assert.equal(checkCode(puzzle,sudokuAnswer),true,'correct Sudoku unlocks');
+assert.equal(checkCode(puzzle,sudokuAnswer.slice(0,-1)),false,'a short Sudoku answer is rejected');
+const wrongSudoku=[...sudokuAnswer];wrongSudoku[0]=wrongSudoku[0]==='1'?'2':'1';assert.equal(checkCode(puzzle,wrongSudoku),false,'a wrong digit is rejected');
+assert.equal(checkCode(puzzle,sudokuAnswer.map((d,i)=>i===0?'0':d)),false,'0 is rejected');
 const pw=puzzle.password;assert.equal(pw.length,4,'password length');assert.equal(pw.answer,'1911','password answer');
 assert.equal(checkPassword(puzzle,'1911'),true,'correct password unlocks');
 assert.equal(checkPassword(puzzle,['1','9','1','1']),true,'digit slots match the code');
 for(const wrongPassword of ['1912','191','19110','','0000'])assert.equal(checkPassword(puzzle,wrongPassword),false,`reject password ${wrongPassword||'(empty)'}`);
-const base={id:'t',doorId:SPORTS_DOOR.id,type:'sudoku',title:'t',size:9,rows:puzzle.rows,answer:'1911',lead:'l',hint:'h',failure:'f',success:'s',password:pw};
-assert.throws(()=>parseSudoku({...base,answer:'1912'}),/重复/,'an answer that breaks the grid is rejected');
-assert.throws(()=>parseSudoku({...base,rows:['*','*','*','*','*','*','*','*','*'],answer:'1911'}),/空格数量|行/, 'malformed rows are rejected');
+const base={id:'t',doorId:SPORTS_DOOR.id,type:'sudoku',title:'t',size:9,rows:puzzle.rows,difficulty:'normal',answer:puzzle.answer,lead:'l',hint:'h',failure:'f',success:'s',password:pw};
+assert.throws(()=>parseSudoku({...base,answer:'1'.repeat(puzzle.answer.length)}),/重复/,'an answer that breaks the grid is rejected');
+assert.throws(()=>parseSudoku({...base,rows:['*','*','*','*','*','*','*','*','*'],answer:puzzle.answer}),/空格数量|行/, 'malformed rows are rejected');
 assert.throws(()=>parseSudoku({...base,size:8}),/size/,'wrong size is rejected');
 assert.throws(()=>parseSudoku({...base,password:{...pw,answer:'191'}}),/password.answer/,'short password is rejected');
 assert.throws(()=>parseSudoku({...base,password:{...pw,length:5}}),/password.answer/,'password length must match');
@@ -130,5 +137,5 @@ assert.ok(Math.abs(first[13]-SPORTS_HALL.floorTop)<1e-4,'students stand on the h
 const matrix=new T.Matrix4();crowd.meshes[0].getMatrixAt(0,matrix);const euler=new T.Euler().setFromRotationMatrix(matrix);
 assert.ok(Math.abs(euler.y-CROWD.yaw)<.9,'instances keep the authored facing');
 crowd.dispose();
-console.log('PASS east door geometry/碰撞门洞一致, 可开关; sudoku 4 blanks → 1911; 第二道 4 位密码 1911, 错误/残缺密码被拒绝; 馆内 100 名学生就位', {centre,sudoku:puzzle.answer,password:pw.answer,students:crowd.count,drawCalls,crowdTriangles,entities:registry.entities.length});
+console.log(`PASS east door geometry/碰撞门洞一致, 可开关; sudoku ${puzzle.difficulty} ${puzzle.blanks.length} blanks one solution; 第二道 4 位密码 1911, 错误/残缺密码被拒绝; 馆内 100 名学生就位`, {centre,sudoku:{difficulty:puzzle.difficulty,blanks:puzzle.blanks.length},password:pw.answer,students:crowd.count,drawCalls,crowdTriangles,entities:registry.entities.length});
 nav.dispose();disposeAsset(asset.root);
