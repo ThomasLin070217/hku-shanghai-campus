@@ -103,6 +103,8 @@ export class CampusGame {
   record.operation=result;this.event('boss',result.message,{commandId:record.commandId,action:action.type,code:result.code});
   this.finish(result.ok?'completed':'blocked',result.code);
  }
+ // A physical reaction overrides both a human and an agent for this fixed step.
+ reactionIntent:((dt:number)=>Intent)|null=null;
  step(dt:number,now=Date.now()){
   if(this.paused)return;let intent=this.human,jump=this.humanJump;this.humanJump=false;
   if(this.owner){intent=idle();jump=false;if(this.active){
@@ -119,6 +121,7 @@ export class CampusGame {
     }
    }
   }}
+  if(this.reactionIntent){intent=this.reactionIntent(dt);jump=false;}
   this.body.step(dt,intent,this.yaw,jump);this.frame++;this.timeMs+=dt*1000;if(this.scenario)this.scenario.tick(dt);else this.survey.tick(dt);
   if(this.body.landed)this.event('landed','Landed',{});
   if(this.active)for(const c of this.body.contacts)if(c.type!=='landed'&&!this.active.record.collisionIds.includes(c.id)){this.active.record.collisionIds.push(c.id);this.event('collision','Collision',{id:c.id,type:c.type});}

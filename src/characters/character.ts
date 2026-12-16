@@ -73,8 +73,20 @@ export function createCharacter(input:Appearance=STUDENT){
   left.rotation.z=T.MathUtils.lerp(left.rotation.z,-.40,hold);right.rotation.z=T.MathUtils.lerp(right.rotation.z,.40,hold);
   sockets.rightHand.quaternion.copy(right.quaternion).invert();sockets.leftHand.quaternion.copy(left.quaternion).invert();
  }
+ function poseKnockdown(drop:number,brace:number,plant:number,side:number){
+  // World position stays on the collision cylinder; all collapse is rig-local.
+  visual.rotation.set(-.23*drop,Math.PI,side*1.42*drop,'YXZ');
+  visual.position.y=.18*drop-.33*plant;
+  torso.rotation.x=-.14*drop+.37*plant;
+  head.rotation.x=.24*drop-.19*plant;
+  left.rotation.set(-.52*drop-1.08*brace-1.12*plant,0,-.41*drop-.36*brace);
+  right.rotation.set(-.28*drop-1.36*brace-.73*plant,0,.25*drop+.43*brace);
+  legL.rotation.x=.58*drop-.61*plant;
+  legR.rotation.x=-.26*drop+.43*plant;
+ }
+ function clearKnockdown(){visual.rotation.set(0,Math.PI,0,'XYZ');visual.position.y=0;}
  function dispose(){mixer.stopAllAction();mixer.uncacheRoot(nodes[0]);disposeOwned(root,true);}
- return{root,head,visual,config,nodes,mixer,sockets,gait,animate,equip,dispose,get motion(){return gait.motion;},get equippedId(){return equippedId;},get held(){return held;}};
+ return{root,head,visual,config,nodes,mixer,sockets,gait,animate,poseKnockdown,clearKnockdown,equip,dispose,get motion(){return gait.motion;},get equippedId(){return equippedId;},get held(){return held;}};
 }
 function disposeOwned(root:T.Object3D,shared=false){const mats=new Set<T.Material>(),textures=new Set<T.Texture>();root.traverse(o=>{if(o instanceof T.Mesh){if(!shared||!geometries.includes(o.geometry))o.geometry.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material]){mats.add(m);if('map'in m&&m.map)textures.add(m.map as T.Texture);}}});mats.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());}
 export function createFirstPersonArms(a:Appearance=STUDENT){

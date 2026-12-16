@@ -1,5 +1,6 @@
 import './opening.css';
 import './field.css';
+import type {GrabInput} from './grabTiming';
 import {createStoryPresentation} from '../campaign/presentation';
 import {OPENING_UI as T} from '../../content/opening/en';
 import type {OpeningModal, OpeningUIActions, OpeningView} from './contracts';
@@ -29,7 +30,7 @@ const SLIDERS = [
 ] as const;
 type SliderKey = (typeof SLIDERS)[number][0];
 type DialogKind = Exclude<OpeningModal, null>;
-type GrabHUD={phase:'reaching'|'held'|'dog';remaining:number};
+type GrabHUD={phase:'reaching'|'dog'}|{phase:'held';progress:number;start:number;end:number;holding:boolean};
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
@@ -51,7 +52,7 @@ function formatSetting(key: SliderKey, value: number): string {
 export function createOpeningUI(
   stage: HTMLElement,
   actions: OpeningUIActions,
-  device: {pushRobot?:()=>void; guardian?:()=>import('../campaign/guardianLink').GuardianLink|null; instanceId:()=>string|undefined; units:()=>{id:string;name:string;status:string}[]},
+  device: {grabInput?:(action:'down'|'up'|'cancel',source:GrabInput)=>void; guardian?:()=>import('../campaign/guardianLink').GuardianLink|null; instanceId:()=>string|undefined; units:()=>{id:string;name:string;status:string}[]},
   voice?: {onAlert?:()=>void},
 ): {update(view: OpeningView,dt:number,grab?:GrabHUD|null): void; dispose(): void} {
   const events = new AbortController();
@@ -108,14 +109,47 @@ export function createOpeningUI(
   grabStatus.setAttribute('role','status');
   const grabButton=node('button','opening-robot-grab-button');
   grabButton.type='button';
-  grabButton.append(node('kbd','opening-robot-grab-key','F'),node('span','','Push away'));
-  const grabTimer=node('i','opening-robot-grab-timer');
+  const grabLabel=node('span','','Hold to brace');
+  grabButton.append(node('kbd','opening-robot-grab-key','F'),grabLabel);
+  const grabTimer=node('div','opening-robot-grab-timer');
   grabTimer.setAttribute('aria-hidden','true');
-  const grabFill=node('b','');
-  grabTimer.append(grabFill);
-  grabButton.addEventListener('pointerdown',e=>e.preventDefault());
-  grabButton.addEventListener('click',e=>{e.stopPropagation();device.pushRobot?.();});
-  robotGrab.append(grabStatus,grabButton,grabTimer);
+  const grabRange=node('i','opening-robot-grab-range'),grabMarker=node('b','opening-robot-grab-marker');
+  grabTimer.append(grabRange,grabMarker);
+  const grabHint=node('span','opening-robot-grab-hint','Release inside the striped zone');
+  grabHint.id='opening-grab-instructions';
+  grabButton.setAttribute('aria-describedby',grabHint.id);
+  let grabPointer:number|null=null,grabButtonKey:string|null=null;
+  const clearGrabGesture=()=>{
+    if(grabPointer!==null){
+      const id=grabPointer;grabPointer=null;device.grabInput?.('cancel','pointer');
+      if(grabButton.hasPointerCapture(id))grabButton.releasePointerCapture(id);
+    }
+    if(grabButtonKey){grabButtonKey=null;device.grabInput?.('cancel','button-key');}
+  };
+  grabButton.addEventListener('pointerdown',e=>{
+    if(e.button!==0||!e.isPrimary||!e.isTrusted||grabPointer!==null)return;
+    e.preventDefault();e.stopPropagation();grabPointer=e.pointerId;
+    grabButton.setPointerCapture?.(e.pointerId);device.grabInput?.('down','pointer');
+  });
+  const endPointer=(e:PointerEvent,action:'up'|'cancel')=>{
+    if(e.pointerId!==grabPointer)return;
+    grabPointer=null;e.preventDefault();e.stopPropagation();device.grabInput?.(action,'pointer');
+  };
+  grabButton.addEventListener('pointerup',e=>endPointer(e,'up'));
+  grabButton.addEventListener('pointercancel',e=>endPointer(e,'cancel'));
+  grabButton.addEventListener('lostpointercapture',e=>endPointer(e,'cancel'));
+  grabButton.addEventListener('keydown',e=>{
+    if(!e.isTrusted||(e.code!=='Space'&&e.code!=='Enter'))return;
+    e.preventDefault();e.stopPropagation();
+    if(!e.repeat&&!grabButtonKey){grabButtonKey=e.code;device.grabInput?.('down','button-key');}
+  });
+  grabButton.addEventListener('keyup',e=>{
+    if(e.code!==grabButtonKey)return;
+    grabButtonKey=null;e.preventDefault();e.stopPropagation();device.grabInput?.('up','button-key');
+  });
+  grabButton.addEventListener('blur',clearGrabGesture);
+  grabButton.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();});
+  robotGrab.append(grabStatus,grabTimer,grabHint,grabButton);
   stage.append(robotGrab);
   const warningEl = node('div', 'opening-warning');
   warningEl.hidden = true;
@@ -860,13 +894,22 @@ export function createOpeningUI(
   }
   function update(view: OpeningView,dt:number,grab?:GrabHUD|null): void {
     setHidden(robotGrab,!grab);
+    const held=grab?.phase==='held';
+    if(!held)clearGrabGesture();
     if(grab){
-      const held=grab.phase==='held';
       robotGrab.dataset.phase=grab.phase;
-      setText(grabStatus,held?'Robot is holding you':grab.phase==='dog'?'Security dog ready to bite · Move away':'Robot reaching · Move away');
       setHidden(grabButton,!held);
       setHidden(grabTimer,!held);
-      grabFill.style.transform=`scaleX(${Math.max(0,Math.min(1,grab.remaining))})`;
+      setHidden(grabHint,!held);
+      if(grab.phase==='held'){
+        const inRange=grab.progress>=grab.start&&grab.progress<=grab.end;
+        robotGrab.dataset.zone=inRange?'inside':grab.progress>grab.end?'passed':'before';
+        robotGrab.dataset.holding=String(grab.holding);
+        setText(grabStatus,grab.progress>grab.end?'Window missed':inRange&&grab.holding?'Release now':'Robot is holding you');
+        setText(grabLabel,grab.holding?'Bracing…':'Hold to brace');
+        grabRange.style.left=`${grab.start*100}%`;grabRange.style.width=`${(grab.end-grab.start)*100}%`;
+        grabMarker.style.left=`${clamp(grab.progress,0,1)*100}%`;
+      }else setText(grabStatus,grab.phase==='dog'?'Security dog ready to bite · Move away':'Robot reaching · Move away');
     }
     presentation.update(view,dt);
     currentView=view;

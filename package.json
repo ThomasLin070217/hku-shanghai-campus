@@ -83,7 +83,7 @@
     "check:video-followup": "tsx scripts/check-video-followup.ts",
     "scene:opening": "tsx scripts/scene-catalog.ts --opening",
     "check:robot-dogs": "tsx scripts/check-robot-dogs.ts",
-    "check:opening": "tsx scripts/check-opening-state.ts && tsx scripts/check-world-threat.ts && tsx scripts/check-opening-robot.ts && npm run -s check:robot-dogs && tsx scripts/check-opening-fleet.ts && tsx scripts/check-opening-runtime.ts && tsx scripts/check-opening-atmosphere.ts && tsx scripts/check-opening-world.ts && tsx scripts/check-opening-integration.ts && tsx scripts/check-opening-reference.ts && tsx scripts/check-opening-npcs.ts && tsx scripts/check-opening-crowd-gate.ts && tsx scripts/check-social-walk.ts && tsx scripts/check-opening-crowd-arrivals.ts && tsx scripts/check-opening-crowd-pure.ts && npm run -s check:flip-walls",
+    "check:opening": "tsx scripts/check-opening-state.ts && tsx scripts/check-world-threat.ts && tsx scripts/check-opening-robot.ts && npm run -s check:grab-timing && npm run -s check:robot-dogs && tsx scripts/check-opening-fleet.ts && tsx scripts/check-opening-runtime.ts && tsx scripts/check-opening-atmosphere.ts && tsx scripts/check-opening-world.ts && tsx scripts/check-opening-integration.ts && tsx scripts/check-opening-reference.ts && tsx scripts/check-opening-npcs.ts && tsx scripts/check-opening-crowd-gate.ts && tsx scripts/check-social-walk.ts && tsx scripts/check-opening-crowd-arrivals.ts && tsx scripts/check-opening-crowd-pure.ts && npm run -s check:flip-walls",
     "check:lift": "tsx scripts/check-lift.ts",
     "check:b4-office": "tsx scripts/check-b4-office.ts",
     "check:b4-errand": "${PYTHON:-python3} scripts/check-b4-errand.py",
@@ -96,7 +96,8 @@
     "voice:takes": "node scripts/generate-voice-takes.mjs --main-first",
     "check:opening-phone": "${PYTHON:-python3} scripts/check-opening-phone.py",
     "check:fullscreen": "${PYTHON:-python3} scripts/check-fullscreen.py",
-    "check:flip-walls": "tsx scripts/check-flip-walls.ts"
+    "check:flip-walls": "tsx scripts/check-flip-walls.ts",
+    "check:grab-timing": "tsx scripts/check-grab-timing.ts"
   },
   "dependencies": {
     "@sparkjsdev/spark": "2.4.0",

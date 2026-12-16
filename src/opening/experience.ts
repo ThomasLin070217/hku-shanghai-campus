@@ -25,7 +25,8 @@ import {createCrowdDirector} from './crowdDirector';
 import {createHallRouter,crowdArrivals,dinnerTables,crowdWorld} from './crowdArrivals';
 import {getGraphicsQuality} from '../viewer/graphicsQuality';
 import {createOpeningFleet} from './robots';
-import {OPENING_ROBOT_GRAB} from './robot';
+import {GRAB_ATTEMPT_SECONDS,gradeGrabRelease,grabWindow,type GrabInput} from './grabTiming';
+import {KNOCKDOWN_SECONDS,TERMINAL_FALL_SECONDS} from '../exploration/knockdown';
 import {createOpeningRobotDogs} from './robotDogs';
 import {createOpeningNPCs,OPENING_CAST} from './npcs';
 import {STUDENT_BODY,type ActorBodyGroup} from '../exploration/actorBodies';
@@ -82,7 +83,8 @@ export function createOpeningExperience(
  let warmedStage:string|undefined;
  let pendingCampaignPose=false;
  let incidentClock=0,disturbancePlayed=false,incidentQueued=false,heartbeatClock=0,chaseCueClock=0,respawnGrace=0,hitGrace=0,compatBeforePanel=false;
- let grabbed:{id:string;remaining:number}|null=null,reachingRobot:string|null=null;
+ let grabbed:{id:string;elapsed:number;start:number;end:number;input:GrabInput|null;pressedAt:number}|null=null;
+ let reachingRobot:string|null=null,grabAttempt=0,terminalFall=0;
  /** True when Settings was opened from the pause card: closing it must return to the card (S-03). */
  let settingsFromPause=false;
  /** Distance walked since the last spawn; the phone buzzes after a few steps. */
@@ -282,7 +284,7 @@ export function createOpeningExperience(
  }
 
  function applySettings(){explorer.setSensitivity(settings.sensitivity);explorer.setComfort(settings.fov,settings.bob);audio.apply(settings);}
- function pose(position:readonly number[],yaw=0){clearRobotHold();g.body.position.fromArray([...position]);g.body.velocity.set(0,0,0);g.body.grounded=true;g.yaw=yaw;g.pitch=0;walked=0;lastWalkX=position[0];lastWalkZ=position[2];}
+ function pose(position:readonly number[],yaw=0){clearRobotHold();terminalFall=0;explorer.clearImpact();g.body.position.fromArray([...position]);g.body.velocity.set(0,0,0);g.body.grounded=true;g.yaw=yaw;g.pitch=0;walked=0;lastWalkX=position[0];lastWalkZ=position[2];}
  function safePose(){
   if(story.stage==='crowd'||story.stage==='to_b5')pose(O.handoff,story.stage==='crowd'?2.46:0);
   // Both errand stages live at Building 6 now: its entrance landing outside the
@@ -519,15 +521,12 @@ export function createOpeningExperience(
   if(nearby&&nearby.id!=='opening-staff-repeat')interactions.push(nearby.id);
   if(story.stage==='incident'&&story.laptop_acquired)interactions.push('read_alert');
   return {stage,goal:objectiveFor(),target:goal?.target??point,route:goal?.route??openingRoutes[story.stage],hearts:runtime.hearts,
-   waiting:failed?'caught':modal??(stage==='to_b5'&&staffTalkStarted&&!staffTalkDone?'dialogue':null),
-   interactions,...host?.playOptions(),...(grabbed?{interactions:['opening-robot-push-off']}:null)};
+   waiting:(failed||terminalFall>0)?'caught':modal??(stage==='to_b5'&&staffTalkStarted&&!staffTalkDone?'dialogue':null),
+   interactions,...host?.playOptions(),...(grabbed||explorer.knockedDown?{interactions:[]}:null)};
  }
  function interact(id?:string):Outcome{
   if(g.paused||g.panel||g.inventoryOpen)return outcome(false,'paused','Continue exploring first.');
-  if(grabbed&&(!id||id==='opening-robot-push-off'))return pushRobotAway()
-   ?outcome(true,'robot_pushed','You pushed the robot away.')
-   :outcome(false,'no_grab','Nothing is holding you.');
-  if(grabbed)return outcome(false,'robot_holding','Push the robot away first.');
+  if(grabbed||explorer.knockedDown)return outcome(false,'robot_holding','Hold and release in the marked zone to break free.');
   if(g.owner&&id){
    if(failed||modal)return outcome(false,'panel_open','Resume the game first.');
    if(id==='read_invitation'&&invitationReady()){
@@ -587,7 +586,7 @@ export function createOpeningExperience(
   transition('take_laptop');officeExitArmed=true;incidentQueued=true;incidentClock=0;disturbancePlayed=false;notify('MacBook Air collected · C to open · E for backpack');audio.play('collect');persist(true);return outcome(true,'laptop_acquired','MacBook Air collected.');
  }
  function computer(page:'map'|'tasks'|'clues'|'submit'|'agent'='tasks'):Outcome{
-  if(grabbed)return outcome(false,'robot_holding','Push the robot away first.');
+  if(grabbed||explorer.knockedDown)return outcome(false,'robot_holding','Break free and get up first.');
   if(failed)return outcome(false,'caught','Recover at the checkpoint first.');
   if(!story.laptop_acquired)return outcome(false,'laptop_required',"Collect the presentation MacBook from the 5F principal's office first.");
   if(!g.inventory.equipItem('macbook-air-13-silver'))return outcome(false,'laptop_missing','Required laptop is missing. Reload a valid checkpoint.');
@@ -608,6 +607,49 @@ export function createOpeningExperience(
  function clearRobotHold(){
   if(grabbed){fleet.releaseGrab(grabbed.id,false);grabbed=null;explorer.clearImpact();}
   reachingRobot=null;
+ }
+ function grabAvailable(){return !!grabbed&&!g.paused&&!g.panel&&!g.inventoryOpen&&!failed&&!document.hidden;}
+ function cancelGrabInput(source?:GrabInput){
+  if(grabbed?.input&&(!source||grabbed.input===source)){
+   grabbed.input=null;grabbed.elapsed=0;grabbed.pressedAt=0;
+  }
+ }
+ function grabInput(action:'down'|'up'|'cancel',source:GrabInput){
+  if(action==='cancel'){cancelGrabInput(source);return;}
+  if(!grabAvailable()||!grabbed)return;
+  if(action==='down'){
+   if(!grabbed.input){
+    if(g.owner||g.armed)g.takeover('human_grab_escape');
+    grabbed.input=source;grabbed.pressedAt=grabbed.elapsed;
+   }
+   return;
+  }
+  if(grabbed.input!==source)return;
+  const grade=gradeGrabRelease(grabbed.elapsed,grabbed.pressedAt,grabbed.start,grabbed.end);
+  if(grade==='success')pushRobotAway();else failGrab(grade);
+ }
+ function failGrab(reason:'early'|'late'|'timeout'){
+  if(!grabbed)return;
+  const robot=fleet.units.find((_,i)=>'opening-robot-'+i===grabbed?.id);
+  const away=robot?g.body.position.clone().sub(robot.position):new T.Vector3(0,0,0);
+  away.y=0;
+  if(away.lengthSq()<.0001)away.set(Math.sin(g.yaw),0,Math.cos(g.yaw));
+  away.normalize();
+  clearRobotHold();
+  const damage=damageOpeningHearts(runtime,2);runtime=damage.runtime;
+  const terminal=runtime.hearts===0;
+  hitGrace=KNOCKDOWN_SECONDS+.75;
+  explorer.knockDown(away.x,away.z,terminal);
+  audio.story?.cue('cc0_impact_metal_hit',g.body.position,true);
+  audio.openingCue('heartbeat');
+  if(terminal)terminalFall=TERMINAL_FALL_SECONDS;
+  persist(true);
+  notify(`${reason==='early'?'Released too early':reason==='late'?'Released too late':'No release'} · Knocked down · −${damage.lost} ${damage.lost===1?'heart':'hearts'}`);
+ }
+ function finishLethalFall(){
+  terminalFall=0;failed=true;
+  explorer.pause('robot_caught');open('caught');
+  persist(true);
  }
  function pushRobotAway(){
   if(!grabbed||g.paused||g.panel||g.inventoryOpen||failed||!fleet.releaseGrab(grabbed.id,true))return false;
@@ -720,7 +762,7 @@ export function createOpeningExperience(
   else if(action==='preview_music')void audio.preview('music');
  }
  const ui=createOpeningUI(stage,{action,close,setting(key,value){if(key==='muted'||key==='bob')settings[key]=Boolean(value);else settings[key]=Number(value);applySettings();persist(true);},drawMap:(canvas,large)=>drawOpeningMap(canvas,g,story,large,campaign()?.objective()),startCampaign,sound:(kind)=>audio.story?.ui(kind)},{
-  pushRobot:()=>{pushRobotAway();},
+  grabInput,
   guardian:()=>campaign()?.guardian()??null,
   instanceId:()=>g.inventory.slots.find(slot=>slot?.itemId==='macbook-air-13-silver')?.instanceId,
   units:()=>fleet.units.map((unit,index)=>({
@@ -739,6 +781,7 @@ export function createOpeningExperience(
   return 'mus_prologue';
  }
  function tick(dt:number){
+  if(terminalFall>0){terminalFall-=dt;if(terminalFall<=0)finishLethalFall();return;}
   hitGrace=Math.max(0,hitGrace-dt);
   story.elapsedSeconds+=dt;
   // Task E (E-F3): the abduction is armed by the errand, never by walking in. `accept_errand`
@@ -791,20 +834,18 @@ export function createOpeningExperience(
     audio.story?.cue('robot_lockon',result.grab.position,true);
    }else if(!result.grab)reachingRobot=null;
    if(grabbed){
-    grabbed.remaining=Math.max(0,grabbed.remaining-dt);
+    grabbed.elapsed+=dt;
     g.human={forward:0,right:0,sprint:false};g.humanJump=false;
-    if(grabbed.remaining<=0){
-     clearRobotHold();
-     catchPlayer();
-    }
+    if(grabbed.elapsed>=GRAB_ATTEMPT_SECONDS)failGrab('timeout');
    }else if(result.grab?.phase==='held'&&!failed&&respawnGrace<=0&&hitGrace<=0){
-    grabbed={id:result.grab.id,remaining:OPENING_ROBOT_GRAB.hold};
+    grabbed={id:result.grab.id,elapsed:0,input:null,pressedAt:0,...grabWindow(grabAttempt++)};
     g.human={forward:0,right:0,sprint:false};g.humanJump=false;
-    explorer.applyImpact(OPENING_ROBOT_GRAB.hold,1,.45);
+    explorer.holdForGrab();
     audio.story?.cue('robot_capture',undefined,true);
    }else if(result.caught&&!result.grab&&!failed&&respawnGrace<=0)catchPlayer();
    if(runtime.hearts>0&&runtime.hearts<=4){heartbeatClock+=dt;if(heartbeatClock>1.15){heartbeatClock=0;audio.openingCue('heartbeat');}}
   }else if(grabbed||reachingRobot){clearRobotHold();}
+  if(terminalFall>0)return;
   const dogsShown=(story.stage!=='complete'||!!campaign())&&!document.body.classList.contains('prologue-active');
   const bites=dogs.update(dt,g.body.position,dogsShown,active,respawnGrace<=0&&!grabbed&&hitGrace<=0&&!failed);
   if(dogBodies)dogs.syncBodies(dogBodies.bodies,dogsShown);
@@ -814,14 +855,14 @@ export function createOpeningExperience(
    audio.story?.cue('cc0_impact_metal_hit',dogs.position,true);
    catchPlayer(1,'dog');
   }
-  if(!failed&&!grabbed&&story.stage==='to_b4'&&g.body.position.distanceTo(new T.Vector3(...O.handoff))<2.2){
+  if(!failed&&!grabbed&&!explorer.knockedDown&&story.stage==='to_b4'&&g.body.position.distanceTo(new T.Vector3(...O.handoff))<2.2){
    transition('reach_b4');runtime={...runtime,agent_chat_unlocked:true};handOff();
    audio.story?.ending();
    window.dispatchEvent(new CustomEvent('campus-opening-handoff',{detail:{event:'opening.building4_reached',flags:{invitation_read:story.invitation_read,laptop_acquired:story.laptop_acquired,campus_alert_triggered:story.campus_alert_triggered},laptopInstanceId:g.inventory.slots.find(s=>s?.itemId==='macbook-air-13-silver')?.instanceId,anchor:'opening-building4-entrance'}}));
    persist(true);
   }
  }
- g.scenario={interact,computer,tick,snapshot:()=>({story:structuredClone(story),runtime:structuredClone(runtime),worldThreat:cloneWorldThreat(worldThreat),modal,playtest:playtest(),busReady:true,respawnGraceSeconds:respawnGrace,hitGraceSeconds:hitGrace,robotState,warning:robotWarning,robotGrab:grabbed?{...grabbed}:reachingRobot?{id:reachingRobot,phase:'reaching'}:null,goal:objectiveFor(),handoff:story.stage==='complete'?'opening.building4_reached':null,target:target()?.id??null}),spawn:()=>{safePose();fleet.reset();dogs.reset();dogWarning=false;}};
+ g.scenario={interact,computer,tick,snapshot:()=>({story:structuredClone(story),runtime:structuredClone(runtime),worldThreat:cloneWorldThreat(worldThreat),modal,playtest:playtest(),busReady:true,respawnGraceSeconds:respawnGrace,hitGraceSeconds:hitGrace,robotState,warning:robotWarning,robotGrab:grabbed?{...grabbed,phase:'held',remaining:Math.max(0,GRAB_ATTEMPT_SECONDS-grabbed.elapsed)}:reachingRobot?{id:reachingRobot,phase:'reaching'}:null,goal:objectiveFor(),handoff:story.stage==='complete'?'opening.building4_reached':null,target:target()?.id??null}),spawn:()=>{safePose();fleet.reset();dogs.reset();dogWarning=false;}};
  const params=new URLSearchParams(location.search);
  // "Start" on a chapter menu asks to start that chapter, not to resume whatever save
  // this tab holds. A fresh boot backs the old run up and writes a new Chapter 1 through
@@ -853,7 +894,21 @@ export function createOpeningExperience(
  if(requestedCheckpoint)applyCheckpointThreat(requestedCheckpoint);
  applySettings();worldThreat=loadWorldThreat();if(requestedCheckpoint){if(runtime.curtain_deployed){atmo()?.startIncident();audio.openingAmbience('dark');}}else if(worldThreat.phase==='sealed'){runtime={...runtime,curtain_deployed:true};atmo()?.restoreSealed();audio.openingAmbience('dark');}else if(worldThreat.phase==='purged'){runtime={...runtime,curtain_deployed:false};audio.openingAmbience('day');}
  // F: the campaign chapter first, then Chapter 1's targets, otherwise the notice (one handler, one owner).
- const humanInteract=()=>{if(grabbed){g.interact();return;}if(invitationReady()){open('invitation');return;}routeInteract({campaign,reopenHandoff:()=>{if(story.stage!=='complete'||failed||modal||!getCampaign?.())return false;open('complete');return true;},opening:()=>g.interact(),notify});},humanComputer=()=>{if(campaign()?.toggleLiveGuardian())return;const r=g.computer('tasks');if(!r.ok)notify(r.message);};explorer.interactions.add(humanInteract);explorer.computers.add(humanComputer);
+ const humanInteract=()=>{if(grabbed||explorer.knockedDown)return;if(invitationReady()){open('invitation');return;}routeInteract({campaign,reopenHandoff:()=>{if(story.stage!=='complete'||failed||modal||!getCampaign?.())return false;open('complete');return true;},opening:()=>g.interact(),notify});},humanComputer=()=>{if(campaign()?.toggleLiveGuardian())return;const r=g.computer('tasks');if(!r.ok)notify(r.message);};explorer.interactions.add(humanInteract);explorer.computers.add(humanComputer);
+ // Only an actual fresh F transition or the dedicated hold button can own the
+ // timed input. The generic interaction, synthetic mobile tap and AI API cannot.
+ document.addEventListener('keydown',e=>{
+  if(e.code!=='KeyF'||!grabAvailable()||!e.isTrusted)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(!e.repeat&&!e.isComposing&&!e.altKey&&!e.ctrlKey&&!e.metaKey)grabInput('down','key');
+ },{capture:true,signal:events.signal});
+ document.addEventListener('keyup',e=>{
+  if(e.code!=='KeyF'||!e.isTrusted||grabbed?.input!=='key')return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(!grabAvailable())cancelGrabInput('key');else grabInput('up','key');
+ },{capture:true,signal:events.signal});
+ window.addEventListener('blur',()=>cancelGrabInput(),{signal:events.signal});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelGrabInput();},{signal:events.signal});
  // A click on the crosshair's lift control also works in mouse-look mode.
  // Do not steal generic clicks, drag-to-look, or the first click used to enter.
  document.addEventListener('click',e=>{
@@ -886,6 +941,7 @@ export function createOpeningExperience(
  let lastLiftPhase=LIFT.phase;
  function update(dt:number){
   if(disposed)return;
+  if(g.paused||g.panel||g.inventoryOpen)cancelGrabInput();
   if(pendingCampaignPose){
    pendingCampaignPose=false;
    if(!requestedCheckpoint&&campaign())safePose();
@@ -1025,8 +1081,8 @@ export function createOpeningExperience(
   const route=campaignGoal?.route??openingRoutes[story.stage];
   if(route)view.guide=projectGuide(route,g.body.position,explorer.camera);
   ui.update(view,dt,active&&!g.paused&&!modal&&!g.inventoryOpen?(grabbed?
-   {phase:'held',remaining:grabbed.remaining/OPENING_ROBOT_GRAB.hold}:reachingRobot?
-   {phase:'reaching',remaining:1}:dogWarning?{phase:'dog',remaining:1}:null):null);
+   {phase:'held',progress:grabbed.elapsed/GRAB_ATTEMPT_SECONDS,start:grabbed.start,end:grabbed.end,holding:!!grabbed.input}:reachingRobot?
+   {phase:'reaching'}:dogWarning?{phase:'dog'}:null):null);
   const next=[story.stage,story.events.length,story.invitation_read,g.inventory.revision,g.view,runtime.curtain_deployed,runtime.robot_chase_started,runtime.agent_chat_unlocked,runtime.hearts].join(':');
   // Stamp saves (hotbar, hearts, Chapter 1 steps) and the 5 s autosave are quiet.
   if(stamp!==next){stamp=next;persist(true);}else if(!g.paused)persist();
@@ -1036,5 +1092,5 @@ export function createOpeningExperience(
  return{update,hearts,announceSave,respawnAtCheckpoint,relocate(){escort.reset(runtime.office_escort_seen||story.campus_alert_triggered);fleet.dispose();dogs.dispose();fleet=createOpeningFleet(explorer.world);dogs=createOpeningRobotDogs(explorer.world);dogWarning=false;scene.add(fleet.root,dogs.root);updateCrowd(0);safePose();},openComputer(page:ComputerPage='tasks'){const r=computer(page);if(!r.ok)notify(r.message);},openSettings(){open('settings');},
   // The pause card's inline settings (owner, 2026-11-25) write through the same
   // path as the settings dialog, so the card and the dialog can never disagree.
-  setSetting(key:keyof Settings,value:number|boolean){if(key==='muted'||key==='bob')settings[key]=Boolean(value);else settings[key]=Number(value);applySettings();persist(true);},persist,audio,debug:{office(){return{...officeDebug(),escort:escort.snapshot()};},dog(){return {mode:dogs.state(),position:dogs.position.toArray(),warning:dogWarning};},crowd(){return{places:crowdPlaces,students:crowdDirector.students.map(s=>({x:s.x,y:s.y,z:s.z,done:s.done,scale:s.scale}))};},openInvitation(){open('invitation');},readInvitation(){if(story.stage==='crowd'&&!story.invitation_read){transition('read_invitation');transition('exit_bus');if(modal==='invitation')close();}},openStaff(){open('staff');},acceptErrand(){if(story.stage==='to_b5'){if(transition('accept_errand')){if(modal==='staff')close();playAcceptanceVoices();}}},takeLaptop(){return collectLaptop();},setBusReady(){/* the shuttle is scenery: no door state to set */},exitBus(){if(story.stage==='crowd'&&story.invitation_read)transition('exit_bus');},triggerIncident(){beginIncident();},reachB5(){if(story.stage==='return_b5'){transition('return_b5');runtime={...runtime,curtain_deployed:true};atmo()?.startIncident();audio.openingAmbience('dark');}},readAlert(){action('read_alert');},openComputer(page:ComputerPage='tasks'){return computer(page);},arriveB4(){if(story.stage==='to_b4'){transition('reach_b4');handOff();}},catchNow(){catchPlayer();},recover(){recoverFromCatch(true);},setHearts(n:number){runtime={...runtime,hearts:Math.max(0,Math.min(OPENING_MAX_HEARTS,Math.round(n)))};},state(){return{story:structuredClone(story),runtime:structuredClone(runtime),worldThreat:cloneWorldThreat(worldThreat),modal,staffTalkStarted,staffTalkDone,staffTalkLine,staffVoiceStarted,acceptVoicePlayed,repeatVoiceBusy};},worldThreat(){return cloneWorldThreat(worldThreat);},sealWorld(){return beginIncident();},markLionDefeated(){worldThreat=markLionDefeated();return cloneWorldThreat(worldThreat);},markPowerCut(){worldThreat=markPowerCut();return cloneWorldThreat(worldThreat);},markLocalModelCleared(){worldThreat=markLocalModelCleared();return cloneWorldThreat(worldThreat);},purgeWorld(){const result=tryPurgeWorld();worldThreat=result.threat;if(result.purged){runtime={...runtime,curtain_deployed:false};atmo()?.release();audio.openingAmbience('day');}return result.purged;},resetWorld(){worldThreat=resetWorldThreat();runtime={...runtime,curtain_deployed:false};atmo()?.reset();return cloneWorldThreat(worldThreat);},tickAtmosphere(seconds:number){const sealed=worldThreat.phase==='sealed';for(let i=0;i<Math.max(0,Math.round(seconds*60));i++)atmo()?.update(1/60,{incident:sealed,curtain:sealed,paused:false});}},get settings(){return settings;},get saveStatus(){return{message:saveMessage,storageOkay,ownsSave};},get story(){return story;},get runtime(){return runtime;},dispose(){persist(true);disposed=true;events.abort();explorer.interactions.delete(humanInteract);explorer.computers.delete(humanComputer);g.scenario=null;invitation?.dispose();removeActorBodies();escort.dispose();fleet.dispose();dogs.dispose();npcs.dispose();crowd.dispose();flipWall.dispose();ui.dispose();voice.dispose();audio.dispose();}};
+  setSetting(key:keyof Settings,value:number|boolean){if(key==='muted'||key==='bob')settings[key]=Boolean(value);else settings[key]=Number(value);applySettings();persist(true);},persist,audio,debug:{office(){return{...officeDebug(),escort:escort.snapshot()};},dog(){return {mode:dogs.state(),position:dogs.position.toArray(),warning:dogWarning};},crowd(){return{places:crowdPlaces,students:crowdDirector.students.map(s=>({x:s.x,y:s.y,z:s.z,done:s.done,scale:s.scale}))};},openInvitation(){open('invitation');},readInvitation(){if(story.stage==='crowd'&&!story.invitation_read){transition('read_invitation');transition('exit_bus');if(modal==='invitation')close();}},openStaff(){open('staff');},acceptErrand(){if(story.stage==='to_b5'){if(transition('accept_errand')){if(modal==='staff')close();playAcceptanceVoices();}}},takeLaptop(){return collectLaptop();},setBusReady(){/* the shuttle is scenery: no door state to set */},exitBus(){if(story.stage==='crowd'&&story.invitation_read)transition('exit_bus');},triggerIncident(){beginIncident();},reachB5(){if(story.stage==='return_b5'){transition('return_b5');runtime={...runtime,curtain_deployed:true};atmo()?.startIncident();audio.openingAmbience('dark');}},readAlert(){action('read_alert');},openComputer(page:ComputerPage='tasks'){return computer(page);},arriveB4(){if(story.stage==='to_b4'){transition('reach_b4');handOff();}},catchNow(){catchPlayer();},recover(){recoverFromCatch(true);},setHearts(n:number){runtime={...runtime,hearts:Math.max(0,Math.min(OPENING_MAX_HEARTS,Math.round(n)))};},state(){return{story:structuredClone(story),runtime:structuredClone(runtime),worldThreat:cloneWorldThreat(worldThreat),modal,staffTalkStarted,staffTalkDone,staffTalkLine,staffVoiceStarted,acceptVoicePlayed,repeatVoiceBusy};},worldThreat(){return cloneWorldThreat(worldThreat);},sealWorld(){return beginIncident();},markLionDefeated(){worldThreat=markLionDefeated();return cloneWorldThreat(worldThreat);},markPowerCut(){worldThreat=markPowerCut();return cloneWorldThreat(worldThreat);},markLocalModelCleared(){worldThreat=markLocalModelCleared();return cloneWorldThreat(worldThreat);},purgeWorld(){const result=tryPurgeWorld();worldThreat=result.threat;if(result.purged){runtime={...runtime,curtain_deployed:false};atmo()?.release();audio.openingAmbience('day');}return result.purged;},resetWorld(){worldThreat=resetWorldThreat();runtime={...runtime,curtain_deployed:false};atmo()?.reset();return cloneWorldThreat(worldThreat);},tickAtmosphere(seconds:number){const sealed=worldThreat.phase==='sealed';for(let i=0;i<Math.max(0,Math.round(seconds*60));i++)atmo()?.update(1/60,{incident:sealed,curtain:sealed,paused:false});}},get settings(){return settings;},get saveStatus(){return{message:saveMessage,storageOkay,ownsSave};},get story(){return story;},get runtime(){return runtime;},dispose(){persist(true);disposed=true;events.abort();clearRobotHold();explorer.clearImpact();explorer.interactions.delete(humanInteract);explorer.computers.delete(humanComputer);g.scenario=null;invitation?.dispose();removeActorBodies();escort.dispose();fleet.dispose();dogs.dispose();npcs.dispose();crowd.dispose();flipWall.dispose();ui.dispose();voice.dispose();audio.dispose();}};
 }

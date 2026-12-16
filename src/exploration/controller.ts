@@ -1,3 +1,4 @@
+import {knockdownPose,KNOCKDOWN_SECONDS} from './knockdown';
 import {createHeldDecoderScreen,type HeldDecoderFrame} from './heldDecoderScreen';
 import * as T from 'three';
 import {disposeAsset} from '../model/buildCampus';
@@ -35,6 +36,9 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
  /** Milliseconds left in which a queued jump may still fire on landing. */
  let jumpBuffer=0,storyCamera=false;
  let skipStoryCamera:(()=>void)|undefined;
+ let down:{time:number;side:number;x:number;z:number;terminal:boolean}|null=null;
+ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+ const clearReaction=()=>{down=null;impactLeft=0;game.reactionIntent=null;student.clearKnockdown();};
  let impactLeft=0,impactTotal=0,impactSide=1,impactStrength=0;
  /** Analog stick intent from the touch layer, in [-1, 1]; zero on the keyboard path. */
  let touchForward=0,touchRight=0,touchSprint=false;
@@ -145,7 +149,18 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
    // If fully backed into a corner, hide the avatar rather than put its face across the lens.
    student.root.visible=actualDistance>.65;
   }
-  if(impactLeft>0&&!scripted&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(down&&!scripted&&!reducedMotion.matches){
+   const {drop,brace,plant}=knockdownPose(down.time,down.terminal);
+   if(game.view==='first'){
+    const ground=world.floorAt(camera.position.x,camera.position.z,camera.position.y)??p.y;
+    camera.position.y=Math.max(ground+.23,camera.position.y-1.38*drop-.28*plant-.09*brace);
+    camera.rotateX(.23*drop-.18*brace+.10*plant);
+    camera.rotateZ(down.side*(.28*drop+.045*brace));
+   }else{
+    // Lower the aim point with the body, keeping the collision-safe camera orbit.
+    camera.lookAt(p.x,p.y+C.targetHeight-.78*drop-.24*plant,p.z);
+   }
+  }else if(impactLeft>0&&!scripted&&!reducedMotion.matches){
    const t=1-impactLeft/impactTotal,fade=(1-t)**2*impactStrength;
    camera.rotateZ(impactSide*(.052+Math.sin(t*20)*.027)*fade);
    camera.rotateX((-.031+Math.sin(t*25)*.016)*fade);
@@ -158,7 +173,7 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
   firstPerson.equip(decoderFrame&&game.view==='first'?'macbook-air-13-silver':held);
   dt=Math.min(dt,.1);decoderClock+=dt;const before=game.body.position.clone();
   if(!game.paused)impactLeft=Math.max(0,impactLeft-dt);
-  const shocked=impactLeft>0;
+  const shocked=impactLeft>0||!!down;
   game.human=shocked?{forward:0,right:0,sprint:false}:{forward:Number(keys.has(KEYS.forward))-Number(keys.has(KEYS.back))+touchForward,right:Number(keys.has(KEYS.right))-Number(keys.has(KEYS.left))+touchRight,sprint:keys.has(KEYS.sprint)||keys.has('ShiftRight')||touchSprint};
   if(!game.paused){
    // A jump pressed a moment before landing is re-armed on the first grounded step.
@@ -170,8 +185,8 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
    accumulator+=dt;while(accumulator>=C.fixedStep){game.step(C.fixedStep);accumulator-=C.fixedStep;}
   }
   const d=game.body.position.clone().sub(before),travel=Math.hypot(d.x,d.z);
-  if(travel>.00001){const desired=Math.atan2(-d.x,-d.z);turn+=Math.atan2(Math.sin(desired-turn),Math.cos(desired-turn))*(1-Math.exp(-C.turnSharpness*dt));}
-  student.root.position.copy(game.body.position);student.root.rotation.y=turn;student.animate(game.paused?0:dt,travel,game.body.grounded,game.body.velocity.y,Math.hypot(game.body.velocity.x,game.body.velocity.z));updateCamera(dt);
+  if(!down&&travel>.00001){const desired=Math.atan2(-d.x,-d.z);turn+=Math.atan2(Math.sin(desired-turn),Math.cos(desired-turn))*(1-Math.exp(-C.turnSharpness*dt));}
+  student.root.position.copy(game.body.position);student.root.rotation.y=turn;student.animate(game.paused?0:dt,travel,game.body.grounded,game.body.velocity.y,Math.hypot(game.body.velocity.x,game.body.velocity.z));if(down){const p=knockdownPose(down.time,down.terminal);student.poseKnockdown(p.drop,p.brace,p.plant,down.side);}updateCamera(dt);
   const first=game.view==='first';
   deviceView.update(dt,first,first?firstPerson.held:student.held);
   const physical=!!decoderFrame&&first&&arms.visible&&!game.paused&&!game.panel&&heldDecoder.update(firstPerson.held,decoderFrame,decoderClock);
@@ -188,14 +203,31 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
   }
   if(physical!==mountedDecoder){document.body.toggleAttribute('data-held-guardian',physical);mountedDecoder=physical;}
  }
- function reset(){impactLeft=0;pause('reset');game.spawn();student.gait.reset();student.animate(.02,0,true,0);turn=game.yaw;actualDistance=distance;updateCamera(1);}
+ function reset(){clearReaction();pause('reset');game.spawn();student.gait.reset();student.animate(.02,0,true,0);turn=game.yaw;actualDistance=distance;updateCamera(1);}
  reset();student.root.visible=false;
  return{camera,student,interactions,computers,enter,enterCompat,touchMove,touchRun,touchPreferred,update,reset,pause,openInventory,closeInventory,firstPerson,openPanel(panel:'computer'|'settings'|'door',physicalScreen=false){deviceOpen=physicalScreen&&panel==='computer';deviceView.show(deviceOpen);clear();compat=false;game.openPanel(panel);showViewModel();if(locked())document.exitPointerLock();},closePanel(){deviceOpen=false;deviceView.show(false);clear();game.closePanel();showViewModel();},
   showHeldDecoder(frame:HeldDecoderFrame|null){decoderFrame=frame;},
   /** Lock motion for a chapter briefing. Only its explicit skip may use F. */
   setStoryCamera(active:boolean,onSkip?:()=>void){skipStoryCamera=active?onSkip:undefined;if(storyCamera===active)return;storyCamera=active;clear();if(!active)updateCamera(0);},
   applyImpact(seconds:number,side:number,strength:number){impactLeft=impactTotal=seconds;impactSide=side<0?-1:1;impactStrength=strength;game.humanJump=false;jumpBuffer=0;},
-  clearImpact(){impactLeft=0;},
+  holdForGrab(){game.reactionIntent=()=>({forward:0,right:0,sprint:false});},
+  knockDown(x:number,z:number,terminal:boolean){
+   clearReaction();
+   const cross=x*Math.cos(game.yaw)-z*Math.sin(game.yaw);
+   down={time:0,side:cross<0?-1:1,x,z,terminal};
+   turn=game.yaw;
+   game.humanJump=false;jumpBuffer=0;
+   game.reactionIntent=(dt)=>{
+    if(!down)return {forward:0,right:0,sprint:false};
+    down.time+=dt;
+    if(!down.terminal&&down.time>=KNOCKDOWN_SECONDS){clearReaction();return {forward:0,right:0,sprint:false};}
+    const force=.68*knockdownPose(down.time,down.terminal).slide;
+    return {forward:-(Math.sin(game.yaw)*down.x+Math.cos(game.yaw)*down.z)*force,
+     right:(Math.cos(game.yaw)*down.x-Math.sin(game.yaw)*down.z)*force,sprint:false};
+   };
+  },
+  get knockedDown(){return !!down;},
+  clearImpact(){clearReaction();},
   /** A chapter's request to hide the arms and held item. */
   setFirstPersonHidden(hidden:boolean){firstPersonHidden=hidden;showViewModel();},setComfort(fov:number,shake:boolean){camera.fov=T.MathUtils.clamp(fov,60,90);camera.updateProjectionMatrix();bob=shake;}, get game(){return game;},get position(){return game.body.position;},get world(){return world;},get enabled(){return enabled;},get state(){return{...game.observe(),yaw:game.yaw,pitch:game.pitch,distance,actualDistance,locked:locked(),compat,touchSprint,keys:[...keys]};},
   setSensitivity(v:number){sensitivity=T.MathUtils.clamp(v,.0004,.006);},
