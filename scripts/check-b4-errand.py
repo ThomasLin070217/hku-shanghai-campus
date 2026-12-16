@@ -904,8 +904,26 @@ def main():
         # ---------------------------------------------------------------- return, riding down
         ret = clock()
         page.evaluate('() => { window.__track = []; }')
-        ret['walk'] = leg(page, ret, 'walking', 'desk → car',
-                          G + '([[12.92, -55.30], [10.95, -56.90], [9.85, -56.90], [3.60, -56.90], [0.30, -56.90]])')
+        before_escort = page.evaluate(f'() => {D}.office().escort')
+        check('picking up the MacBook does not start the escort inside the office',
+              before_escort['phase'] < 0 and not before_escort['done'], before_escort)
+        ret['threshold'] = leg(page, ret, 'walking', 'desk → office exit',
+                               G + '([[12.92, -55.30], [10.95, -56.90], [9.96, -56.90]])')
+        at_exit = page.evaluate(f'() => {D}.office().escort')
+        check('stepping back through the office threshold starts the escort',
+              0 <= at_exit['phase'] < 2.1 and at_exit['visible'], at_exit)
+        ret['watchEscort'] = leg(page, ret, 'interaction', 'security guard orders students away',
+                                  G + '([], {hold: 2.25, maxSim: 4})')
+        the_escort = page.evaluate(f'() => {D}.office().escort')
+        check('two students and two robots move under the open bay door',
+              the_escort['door'] > .92 and the_escort['visible']
+              and len(the_escort['students']) == 2 and len(the_escort['guards']) == 2
+              and the_escort['guards'] != at_exit['guards'], the_escort)
+        page.evaluate('() => window.__errand.look(7.9, 22.2, -56.20)')
+        settle(page)
+        page.screenshot(path=os.path.join(SHOTS, 'office-escort-visible.png'), timeout=60000)
+        ret['walk'] = leg(page, ret, 'walking', 'office exit → car',
+                          G + '([[3.60, -56.90], [0.30, -56.90]])')
         ret['aimFloor'] = leg(page, ret, 'interaction', 'aim at the 1F cabin button',
                               'window.__errand.aim(-0.622, 22.19, -57.42)')
         check('the 1F button is offered after collecting the MacBook',
@@ -926,6 +944,10 @@ def main():
         check('the player walked out into the hall',
               ret['out']['arrived'] == ret['out']['legs'] and abs(ret['out']['pos'][1] - 5.10) <= 0.05,
               {'out': ret['out'], 'lift': ret['out']['office']['lift']})
+        after_escort = page.evaluate(f'() => {D}.office().escort')
+        check('the security door fully closes before the figures are dismissed',
+              after_escort['done'] and not after_escort['visible'] and after_escort['door'] == 0,
+              after_escort)
         lift_out = page.evaluate(f'() => {D}.office().lift')
         check('the ground doorway is open with the car there',
               abs(ret['out']['pos'][1] - lift_out['ground']) <= .05
