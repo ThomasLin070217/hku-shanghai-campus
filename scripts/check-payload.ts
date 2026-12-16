@@ -85,7 +85,12 @@ for(const file of assets.filter(file=>extname(file).toLowerCase()==='.wav')){
 }
 const audioAssets=assets.filter(file=>audioExtensions.has(extname(file).toLowerCase()));
 const undecodable:string[]=[];
-const ffprobe=process.env.FFPROBE_PATH??'/opt/homebrew/bin/ffprobe';
+const ffprobe=(await (async()=>{
+ for(const candidate of [process.env.FFPROBE_PATH,'ffprobe','/opt/homebrew/bin/ffprobe','/usr/bin/ffprobe'].filter((v):v is string=>Boolean(v))){
+  try{await run(candidate,['-version']);return candidate;}catch{}
+ }
+ return process.env.FFPROBE_PATH??'ffprobe';
+})());
 for(const file of audioAssets){
  try{
   const {stdout}=await run(ffprobe,['-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',file]);

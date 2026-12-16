@@ -125,9 +125,15 @@ export class StoryAudio {
   if(!this.owner.context||!this.owner.buffers.has(id))return;
   this.owner.play(id,'ui',undefined,gain,rate);
  }
+ private endingTimers=new Set<ReturnType<typeof setTimeout>>();
+ private clearEndingTimers(){for(const id of this.endingTimers)clearTimeout(id);this.endingTimers.clear();}
  /** The handoff chord: bright, final, and audible while the completion modal owns the input. */
  ending(){
-  const layer=(id:string,gain:number,delay:number)=>{if(delay<=0){this.owner.play(id,'sfx',undefined,gain,1);return;}setTimeout(()=>{if(this.owner.context&&this.owner.buffers.has(id))this.owner.play(id,'sfx',undefined,gain,1);},delay);};
+  const layer=(id:string,gain:number,delay:number)=>{
+   if(delay<=0){this.owner.play(id,'sfx',undefined,gain,1);return;}
+   const tid=setTimeout(()=>{this.endingTimers.delete(tid);if(this.owner.context&&this.owner.buffers.has(id))this.owner.play(id,'sfx',undefined,gain,1);},delay);
+   this.endingTimers.add(tid);
+  };
   if(!this.owner.context||!this.owner.buffers.has('decrypt_success'))return;
   layer('decrypt_success',.46,0);layer('sfx_safe_restore',.22,420);layer('agent_status',.3,900);
  }
@@ -178,6 +184,7 @@ export class StoryAudio {
   if(changed&&!this.owner.buffers.has(music))void this.owner.loadAudioNames([music]);
   const fade=music==='mus_chase'?delivery.crossfadeMs.toChase/1000:previous==='mus_chase'?delivery.crossfadeMs.fromChase/1000:delivery.crossfadeMs.normal/1000;
   if(changed)for(const key of this.loops.keys())if(key.startsWith('music:')&&key!=='music:'+music)this.retire(key,fade);
+  if(this.owner.hasStandaloneScore)this.owner.stopMusic(.25);
   this.loop('music:'+music,music,'music',.5,fade);
   const bed=frame.dropout?.025:1;
   const room=roomAt(frame.player),outdoors=room==='outside';
@@ -225,7 +232,7 @@ export class StoryAudio {
   for(const id of this.robotStates.keys())if(!near.some(n=>n.robot.id===id)){this.robotStates.delete(id);this.robotMotion.delete(id);}
   for(const [key,l]of this.loops)if(l.retireAt!==undefined&&l.retireAt<=this.owner.context.currentTime)this.drop(key);
  }
- pause(){if(this.paused&&!this.loops.size)return;this.paused=true;for(const key of [...this.loops.keys()])this.drop(key);for(const node of Object.values(this.ducks)){node.gain.cancelScheduledValues(this.owner.context!.currentTime);node.gain.value=1;}this.duckUntil=0;}
- reset(){this.pause();this.timeline=null;this.birdDelay=0;this.music=null;this.epoch=null;this.robotStates.clear();this.robotMotion.clear();}
+ pause(){this.clearEndingTimers();if(this.paused&&!this.loops.size)return;this.paused=true;for(const key of [...this.loops.keys()])this.drop(key);for(const node of Object.values(this.ducks)){node.gain.cancelScheduledValues(this.owner.context!.currentTime);node.gain.value=1;}this.duckUntil=0;}
+ reset(){this.pause();this.timeline=null;this.birdDelay=0;this.music=null;this.score=null;this.epoch=null;this.robotStates.clear();this.robotMotion.clear();}
  dispose(){this.reset();for(const node of Object.values(this.ducks))node.disconnect();this.ducks={};}
 }

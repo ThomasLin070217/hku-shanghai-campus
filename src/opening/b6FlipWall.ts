@@ -164,19 +164,23 @@ export function createB6FlipWall(){
   lightTiles.instanceMatrix.needsUpdate=true;
  }
 
+ let openSettled=false;
  function update(dt:number,player:Readonly<T.Vector3>){
   if(dt>0&&cooldown>0)cooldown=Math.max(0,cooldown-dt);
   if(phase==='idle'){
    if(cooldown>0)return;
    const near=Math.hypot(player.x-B6_FLIP_WALL_ORIGIN[0],player.z-B6_FLIP_WALL_ORIGIN[2])<=B6_FLIP_TRIGGER;
    if(!near)return;
-   phase='open';clock=0;cooldown=B6_FLIP_COOLDOWN;
+   phase='open';clock=0;openSettled=false;cooldown=B6_FLIP_COOLDOWN;
   }
   if(dt<=0)return;
   clock+=dt;
   if(phase==='open'){
-   paint(delay=>(clock-delay)/B6_FLIP_TURN);
-   if(clock>=B6_FLIP_HOLD){phase='close';clock=0;}
+   if(!openSettled){
+    paint(delay=>(clock-delay)/B6_FLIP_TURN);
+    if(clock>=B6_FLIP_STAGGER+B6_FLIP_TURN)openSettled=true;
+   }
+   if(clock>=B6_FLIP_HOLD){phase='close';clock=0;openSettled=false;}
    return;
   }
   paint(delay=>1-(clock-delay)/B6_FLIP_TURN);
@@ -192,6 +196,7 @@ export function createB6FlipWall(){
    geometries.add(o.geometry);
    for(const m of [o.material].flat())materials.add(m);
   });
+  darkTiles.dispose();lightTiles.dispose();
   for(const g of geometries)g.dispose();
   for(const m of materials)m.dispose();
  }

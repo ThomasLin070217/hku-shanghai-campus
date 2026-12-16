@@ -6,14 +6,24 @@ import {SPORTS_DOOR,sportsDoorWorld} from '../model/sportsDoor';
 import {SPORTS_HALL_PUZZLE} from './sudokuPuzzle';
 import {nearSportsLock,createSportsDoorCore,rescueBannerMarkup} from './sportsDoorCore';
 import {CampusAudio} from './audio';
-import {DEFAULT_SETTINGS} from './save';
+import {DEFAULT_SETTINGS,SAVE_KEY,parseSave} from './save';
+import {OPENING_SAVE_KEY,parseOpeningSave} from '../opening/persistence';
 import {hasCorePowerCut} from '../lionBoss/mission';
 import './sportsDoor.css';
 
 /** A short, replayable rescue. Each visit begins at the east door and has no save writer. */
 export function createSportsRescueExperience(explorer:ReturnType<typeof createExplorer>,interact:()=>boolean){
  const {game}=explorer;
- const audio=new CampusAudio({...DEFAULT_SETTINGS}),events=new AbortController();
+ const savedSettings=(()=>{
+  try{
+   const op=parseOpeningSave(JSON.parse(localStorage.getItem(OPENING_SAVE_KEY)??'null'));
+   if(op?.settings)return {...DEFAULT_SETTINGS,...op.settings};
+   const sv=parseSave(JSON.parse(localStorage.getItem(SAVE_KEY)??'null'));
+   if(sv?.settings)return {...DEFAULT_SETTINGS,...sv.settings};
+  }catch{}
+  return {...DEFAULT_SETTINGS};
+ })();
+ const audio=new CampusAudio(savedSettings),events=new AbortController();
  const pause=document.querySelector<HTMLElement>('.pause-card')!;
  const start=pause.querySelector<HTMLButtonElement>('#enter-game')!;
  const next=document.createElement('a');
@@ -31,7 +41,7 @@ export function createSportsRescueExperience(explorer:ReturnType<typeof createEx
  replay.addEventListener('click',()=>location.reload(),{signal:events.signal});
  function relocate(){
   const door=sportsDoorWorld(game.site.sportsZ),x=door.x+2.6;
-  const y=game.body.world.support(x,door.z,0)??0;
+  const y=game.body.world.floorAt(x,door.z,0)??0;
   game.body.position.set(x,y,door.z);game.body.velocity.set(0,0,0);
   game.body.grounded=true;game.yaw=Math.PI/2;game.pitch=0;
   explorer.pause('sports_east_door');
@@ -163,13 +173,23 @@ export function createSportsDoor(options:{root:()=>T.Object3D;game:()=>CampusGam
  panel.querySelector('#door-lock-confirm')!.addEventListener('click',tryConfirm);
  panel.querySelector('#door-lock-hint')!.addEventListener('click',()=>setStatus(statusLine,puzzle.hint,''));
  panel.querySelector('#door-lock-close')!.addEventListener('click',()=>closeLock());
- panel.addEventListener('keydown',event=>{
+ const onDocKey=(event:KeyboardEvent)=>{
+  if(!opened)return;
   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeLock();return;}
+  if(event.key==='Tab'){
+   const items=Array.from(panel.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled])')).filter(n=>n.offsetParent!==null);
+   if(!items.length)return;
+   const first=items[0]!,last=items[items.length-1]!,active=document.activeElement;
+   if(event.shiftKey&&(!panel.contains(active)||active===first)){event.preventDefault();last.focus();}
+   else if(!event.shiftKey&&(!panel.contains(active)||active===last)){event.preventDefault();first.focus();}
+   return;
+  }
   if(stage!=='password')return;
   if(/^[0-9]$/.test(event.key)){event.preventDefault();pressKey(event.key);}
   else if(event.key==='Backspace'){event.preventDefault();pressKey('back');}
   else if(event.key==='Enter'){event.preventDefault();submitPassword();}
- });
+ };
+ document.addEventListener('keydown',onDocKey,true);
  function ensure(){
   const root=options.root();if(root===rootRef&&left)return;rootRef=root;
   const door=root.getObjectByName(SPORTS_DOOR.name);
@@ -199,6 +219,6 @@ export function createSportsDoor(options:{root:()=>T.Object3D;game:()=>CampusGam
   if(show)prompt.textContent=`${keyLabel(KEYS.interact)}  Inspect the lock · Glass door locked`;
   if(opened&&!g.panel)closeLock();
  }
- function dispose(){clearTimeout(bannerTimer);banner.remove();panel.remove();prompt.remove();}
+ function dispose(){document.removeEventListener('keydown',onDocKey,true);clearTimeout(bannerTimer);banner.remove();panel.remove();prompt.remove();}
  return{update,interact,unlock,lock,dispose,submitSudoku(digits:string[]){sudokuSolved=core.submitSudoku(digits);return sudokuSolved;},submitPassword:core.submitPassword,core,get open(){return isOpen();},get swing(){return swing;},get state(){return{id:SPORTS_DOOR.id,open:isOpen(),swing:Number(swing.toFixed(3)),panel:opened,stage,sudokuSolved};}};
 }

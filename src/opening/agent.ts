@@ -100,9 +100,9 @@ function builtinReply(text:string,ctx:AgentContext):string{
  }
  if(/(超算|技能|编译|supercomput|vibe|skill|compil)/i.test(t)){
   if(ctx.computeStatus==='connected'||ctx.computeStatus==='exercise'){
-   return zh?'打开 Vibe Console，在工作区描述目标，检查生成的规则和测试结果，再将已确认的技能安装到槽位。':'Open Vibe Console, describe the goal, inspect and test the rule, then install the confirmed skill in a slot.';
+   return zh?'已连接备用超算。在草坪战按 C 打开 MacBook 实时解码器，趁 L001 硬直按 R 校准，满 100% 后按 Q 冻结它，再进亮环长按 F 断电。':'Connected to the backup supercomputer. On the lawn, press C to open the MacBook defense decoder, press R during L001 recovery to calibrate, then press Q at 100% to freeze it and hold F in the lit ring.';
   }
-  return zh?'Vibe Console 需要备用超算的连接授权。任务记录里可以查看当前目标，System Monitor 显示实际连接状态。':'Vibe Console requires a connection to the backup compute node. Mission Logs has your next objective and System Monitor shows the connection state.';
+  return zh?'备用超算尚未连接。先前往 4 号楼重启键盘墙与备用中继，Mission Logs 里可查看当前目标。':'The backup supercomputer is not paired yet. Head to Building 4 to restore the keyboard wall and backup relay; Mission Logs lists your current objective.';
  }
  if(!story.campus_alert_triggered){
   if(/(heart|health|心|体力)/.test(t))return zh?'当前体力 '+runtime.hearts+' / '+runtime.maxHearts+'。':'Your current health is '+runtime.hearts+' / '+runtime.maxHearts+'.';

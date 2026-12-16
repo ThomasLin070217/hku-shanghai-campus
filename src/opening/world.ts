@@ -202,7 +202,9 @@ function buildBus(root:T.Group,materials:ReturnType<typeof busMaterials>){
  return{group,pivot,doorLeaf:pivot,invitation};
 }
 /** Mullion spacing helper kept separate so the window band stays readable. */
-function busMullionOffset(bays:number,i:number){return .035;}
+function finish(name:string,color:number,roughness:number,metalness:number){
+ return new T.MeshStandardMaterial({name,color,roughness,metalness});
+}
 
 function busMaterials(){
  return{
@@ -211,14 +213,14 @@ function busMaterials(){
   trim:std('Opening_bus_trim',0x1f3b32),
   seat:std('Opening_bus_seat',0x274f42),
   metal:std('Opening_metal_rail',0x9aa39c),
-  hub:std('Opening_bus_wheel_hub',0xb9c1bb,.4,.5),
-  tyre:std('Opening_bus_tyre',0x171c1b,.96,0),
+  hub:finish('Opening_bus_wheel_hub',0xb9c1bb,.4,.5),
+  tyre:finish('Opening_bus_tyre',0x171c1b,.96,0),
   step:std('Opening_bus_step',0x8e948c),
   lamp:std('Opening_bus_headlamp',0xfff0c2,0xffe6a8,.65),
   tail:std('Opening_bus_taillight',0x8c2c25,0xff3b2e,.55),
-  gold:std('Opening_bus_gold_lettering',0xe7c877,.5,.25),
-  paper:std('Opening_bus_invitation_paper',0xf3e7c8,.92,0),
-  accent:std('Opening_invitation_wax',0x8a2a20,.7,.1),
+  gold:finish('Opening_bus_gold_lettering',0xe7c877,.5,.25),
+  paper:finish('Opening_bus_invitation_paper',0xf3e7c8,.92,0),
+  accent:finish('Opening_invitation_wax',0x8a2a20,.7,.1),
   glass:(()=>{const m=glassMaterial('clear');m.side=T.DoubleSide;return m;})(),
  };
 }
@@ -647,12 +649,17 @@ export function createOpeningWorld(){
   if(state.incident!==incident)applyIncident(state.incident);
  }
  function dispose(){
-  const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>();
+  const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();
   root.traverse(o=>{
+   if(o instanceof T.InstancedMesh)o.dispose();
    const mesh=o as T.Mesh;
    if(mesh.geometry)geometries.add(mesh.geometry);
-   if(mesh.material)for(const m of Array.isArray(mesh.material)?mesh.material:[mesh.material])materials.add(m);
+   if(mesh.material)for(const m of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
+    materials.add(m);
+    for(const v of Object.values(m))if(v instanceof T.Texture&&!v.isRenderTargetTexture)textures.add(v);
+   }
   });
+  textures.forEach(t=>t.dispose());
   geometries.forEach(g=>g.dispose());
   materials.forEach(m=>m.dispose());
   root.removeFromParent();

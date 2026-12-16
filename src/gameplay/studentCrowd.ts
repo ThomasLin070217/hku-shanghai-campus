@@ -65,7 +65,7 @@ export function createStudentCrowd(placements=crowdPlacements(),variants=crowdVa
  const root=new T.Group();
  root.name=CROWD.name;root.userData={sourceFile:CROWD.sourceFile,source:'2026-11-21 client request: 100 green-gown students inside the sports hall, 20% international, mixed gender, random scatter',confidence:'fictional-gameplay-addition_not-observed',label:'Students inside the sports hall',count:placements.length,variants:variants.map(v=>({key:v.key,label:v.label,count:v.count}))};
  // Pass 1: build one standalone character per variant and collect every part texture into one atlas.
- type Prototype={variant:CrowdVariant;root:T.Group;textured:{mesh:T.Mesh;slot:number}[];plain:T.Mesh[]};
+ type Prototype={variant:CrowdVariant;root:T.Group;dispose:()=>void;textured:{mesh:T.Mesh;slot:number}[];plain:T.Mesh[]};
  const atlasSlots:T.DataTexture[]=[],slotOf=new Map<string,number>();
  const prototypes:Prototype[]=[];
  // The students nearest the door are the long-haired ones, so opening it shows them first;
@@ -99,7 +99,7 @@ export function createStudentCrowd(placements=crowdPlacements(),variants=crowdVa
     textured.push({mesh:node,slot});
    }else plain.push(node);
   });
-  prototypes.push({variant,root:character.root,textured,plain});
+  prototypes.push({variant,root:character.root,dispose:()=>character.dispose(),textured,plain});
  }
  const slotCount=Math.max(1,atlasSlots.length),atlasW=96,atlasH=16*slotCount;
  const atlasData=new Uint8Array(atlasW*atlasH*4);
@@ -150,6 +150,6 @@ export function createStudentCrowd(placements=crowdPlacements(),variants=crowdVa
    mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();root.add(mesh);meshes.push(mesh);
   }
  }
- for(const prototype of prototypes)prototype.root.removeFromParent();
- return{root,meshes,variants,placements,seatOf:seats,count:placements.length,triangles:Math.round(triangles),atlas:slotCount,atlasInfo:{data:atlasData,width:atlasW,height:atlasH,slots:slotOf,slotCount},dispose(){for(const mesh of meshes){mesh.geometry.dispose();mesh.removeFromParent();}meshes.length=0;skinMaterial.dispose();plainMaterial.dispose();atlas.dispose();root.removeFromParent();}};
+ for(const prototype of prototypes)prototype.dispose();
+ return{root,meshes,variants,placements,seatOf:seats,count:placements.length,triangles:Math.round(triangles),atlas:slotCount,atlasInfo:{data:atlasData,width:atlasW,height:atlasH,slots:slotOf,slotCount},dispose(){for(const mesh of meshes){mesh.geometry.dispose();mesh.dispose();mesh.removeFromParent();}meshes.length=0;skinMaterial.dispose();plainMaterial.dispose();atlas.dispose();root.removeFromParent();}};
 }

@@ -39,7 +39,7 @@ export function createWalkDetail(scene:T.Scene){
    proxies.add(new T.Mesh(geometry,group[0].material));
    panes.push(...group);
   }
-  for(const name of ['Opening_b6_macbook','Opening_b6_office_supplies','Opening_b5_horizontal_frame']){
+  for(const name of ['Opening_b6_hall','B04_principal_office','B04_5f_dressing','B04_lobby_devices','Opening_b5_horizontal_frame']){
    const object=root.getObjectByName(name);
    if(object)rooms.push({object,bounds:new T.Box3().setFromObject(object)});
   }

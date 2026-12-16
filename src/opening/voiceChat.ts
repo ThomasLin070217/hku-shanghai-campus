@@ -7,6 +7,8 @@
  * online TTS service is required for the microphone and the spoken replies.
  */
 
+import {CampusAudio} from '../gameplay/audio';
+
 export interface VoiceState {
   supported: boolean;
   listening: boolean;
@@ -119,8 +121,9 @@ export function createVoiceChat(options: VoiceChatOptions = {}) {
     next.continuous = false;
     next.interimResults = true;
     next.maxAlternatives = 1;
-    next.onstart = () => { listening = true; interim = ''; error = null; emit(); };
+    next.onstart = () => { if (recognition !== next) return; listening = true; interim = ''; error = null; emit(); };
     next.onresult = event => {
+      if (recognition !== next) return;
       let finalText = '', draft = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
@@ -133,6 +136,7 @@ export function createVoiceChat(options: VoiceChatOptions = {}) {
       emit();
     };
     next.onerror = event => {
+      if (recognition !== next) return;
       const code = event.error ?? 'error';
       error = ERROR_TEXT[code] ?? 'Voice recognition failed.';
       listening = false;
@@ -140,6 +144,7 @@ export function createVoiceChat(options: VoiceChatOptions = {}) {
       emit();
     };
     next.onend = () => {
+      if (recognition !== next) return;
       listening = false; interim = ''; recognition = null;
       emit();
     };
@@ -161,7 +166,9 @@ export function createVoiceChat(options: VoiceChatOptions = {}) {
   }
 
   function speak(text: string) {
-    if (!synth || disposed) return false;
+    if (!synth || disposed || typeof SpeechSynthesisUtterance === 'undefined') return false;
+    const liveAudio = CampusAudio.live;
+    if (liveAudio?.settings.muted) return false;
     const clean = text
       .replace(/\x60\x60\x60[\s\S]*?\x60\x60\x60/g, ' code block ')
       .replace(/[*_#>`~]/g, '')
@@ -170,16 +177,19 @@ export function createVoiceChat(options: VoiceChatOptions = {}) {
     if (!clean) return false;
     refreshVoices();
     cancelSpeech();
-    const utterance = new SpeechSynthesisUtterance(clean.slice(0, 800));
-    const voice = chooseVoice(clean);
-    if (voice) utterance.voice = voice;
-    utterance.lang = hasCJK(clean) ? 'zh-CN' : 'en-US';
-    utterance.rate = 0.98;
-    utterance.pitch = 1.02;
-    utterance.onstart = () => { speaking = true; emit(); };
-    utterance.onend = () => { speaking = false; emit(); };
-    utterance.onerror = () => { speaking = false; emit(); };
-    try { synth.speak(utterance); return true; } catch {
+    try {
+      const utterance = new SpeechSynthesisUtterance(clean.slice(0, 800));
+      const voice = chooseVoice(clean);
+      if (voice) utterance.voice = voice;
+      utterance.lang = hasCJK(clean) ? 'zh-CN' : 'en-US';
+      utterance.rate = 0.98;
+      utterance.pitch = 1.02;
+      if (liveAudio) utterance.volume = Math.max(0, Math.min(1, liveAudio.settings.ui ?? 1));
+      utterance.onstart = () => { speaking = true; emit(); };
+      utterance.onend = () => { speaking = false; emit(); };
+      utterance.onerror = () => { speaking = false; emit(); };
+      synth.speak(utterance); return true;
+    } catch {
       speaking = false; emit(); return false;
     }
   }

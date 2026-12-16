@@ -129,6 +129,7 @@ function buildKeyboardRoom() {
   const ceilingLight = new T.MeshBasicMaterial({name: 'Lounge warm ceiling light', color: 0xfffcf3, side: T.DoubleSide});
   const floorSheen = new T.MeshBasicMaterial({name: 'Lounge polished stone sheen', color: 0xfff8e8, transparent: true, opacity: .055, depthWrite: false});
   const glass = new T.MeshStandardMaterial({name: 'Lounge clear glazing', color: 0xbcd6e4, transparent: true, opacity: .10, roughness: .12, depthWrite: false});
+  glass.userData.surfaceRole = 'glass';
 
   const floorCentreZ=keyboardBackZ+roomDepth/2;
   box(shell, 'Lounge_floor', floor, wallWidth, .158, roomDepth, 0, -.081, floorCentreZ);

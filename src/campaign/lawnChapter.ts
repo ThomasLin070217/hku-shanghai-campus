@@ -111,6 +111,17 @@ export function createLawnChapter():Chapter{
    if(left<=0){
     hearts.heal();setTerminal(false);combat!.reset(0);combat!.start();placeAtShelter(ctx!.explorer.world,game());
     visuals?.syncCollision(combat!.state);ctx!.notify('Back at the shelter · decoding progress kept');
+   }else{
+    // Push the player clear of L001's moving collision box so stagger never traps them inside it.
+    const dx=p.x-l.x,dz=p.z-l.z,d=Math.hypot(dx,dz)||1,nx=dx/d,nz=dz/d,w=ctx!.explorer.world;
+    for(let i=0;i<24;i++){
+     const x=p.x+nx*.14,z=p.z+nz*.14,y=w.floorAt(x,z,p.y+.24);
+     if(y===null||Math.abs(y-p.y)>.24)break;
+     const inNow=w.contacts(p.x,p.z,p.y),inNext=w.contacts(x,z,y);
+     if(inNext.length&&!inNext.every(o=>inNow.includes(o)))break;
+     p.set(x,y,z);
+     if(i>=6&&!w.blocked(x,z,y+.003))break;
+    }
    }
    return;
   }

@@ -159,14 +159,13 @@ export function createAssistantApp(options:AssistantOptions) {
   let storageKey=getStorageKey();
   let session=readSession(storageKey);
   let autoSpeak=readAutoSpeak();
-  let speakingText='';
 
   const root=el('section','ai-app');
-  root.setAttribute('aria-label','LAN — DeepSeek Harness · local campus assistant');
+  root.setAttribute('aria-label','LAN — Harness · local campus assistant');
 
   const rail=el('aside','ai-rail');
   const brand=el('div','ai-brand');
-  brand.append(el('span','ai-brand-mark','◈'),el('b','','DeepSeek Harness'));
+  brand.append(el('span','ai-brand-mark','◈'),el('b','','Harness AI'));
   const newChat=button('','ai-new');
   newChat.append(el('span','','＋'),el('span','','New chat'));
   newChat.setAttribute('aria-label','Start a new chat');
@@ -369,6 +368,7 @@ export function createAssistantApp(options:AssistantOptions) {
     const key=getStorageKey();
     if(key!==storageKey){
       suspend();
+      suspended=false;
       storageKey=key;session=readSession(key);input.value=session.draft;contextStamp='';pendingIndex=-1;
       renderConversation();
     }
@@ -438,9 +438,12 @@ export function createAssistantApp(options:AssistantOptions) {
     void ask(userIndex);
   }
   function speakReply(text:string) {
-    speakingText=text;
     const ok=voice.speak(text.slice(0,500));
-    if(!ok)listeningText.textContent='Speech output is unavailable in this browser.';
+    if(!ok){
+      listening.hidden=false;listeningVisible=true;
+      listeningText.textContent='Speech output is unavailable or muted.';
+      window.setTimeout(()=>{if(!voice.listening&&!dead)setListening(false);},4200);
+    }
   }
   function setListening(visible:boolean) {
     listeningVisible=visible&&voice.listening;
@@ -490,10 +493,10 @@ export function createAssistantApp(options:AssistantOptions) {
     if(!voice.listeningSupported){listening.hidden=false;listeningVisible=true;listeningText.textContent='This browser has no speech recognition. Type the message instead.';return;}
     if(voice.listening)voice.stop();else voice.start();
   };
-  listeningStop.onclick=()=>voice.stop();
+  listeningStop.onclick=()=>{voice.stop();setListening(false);};
   speaker.onclick=()=>{
     if(voice.speaking){voice.cancelSpeech();return;}
-    autoSpeak=!autoSpeak;persistAutoSpeak();controlState();
+    autoSpeak=!autoSpeak;persistAutoSpeak();renderConversation();controlState();
     if(autoSpeak&&session.messages.at(-1)?.text)speakReply(session.messages.at(-1)!.text);
   };
   stop.onclick=stopReply;

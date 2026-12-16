@@ -85,15 +85,21 @@ export function batchLawnScenery(root:T.Object3D) {
   const originals:T.Mesh[]=[];
   const batches:T.Mesh[]=[];
   const keys=new Map<T.Material,string>();
-  const meta:T.JSONMeta={textures:{},images:{},geometries:{},materials:{},shapes:{},skeletons:{},animations:{},nodes:{}};
-  function materialKey(material:T.MeshStandardMaterial) {
-    let key=keys.get(material);
+  function materialKey(m:T.MeshStandardMaterial) {
+    let key=keys.get(m);
     if(key===undefined) {
-      // Buildings have independently authored instances of the same finish.
-      // Retain the complete render settings and texture IDs, across duplicate materials.
-      const {name,uuid,metadata,userData,...settings}=material.toJSON(meta);
-      key=JSON.stringify(settings);
-      keys.set(material,key);
+      // Compare render settings and texture identities directly without calling
+      // Material.toJSON(), which synchronously serializes every DataTexture/CanvasTexture pixel buffer.
+      key=JSON.stringify([
+        m.color.getHex(),m.emissive.getHex(),m.emissiveIntensity,m.roughness,m.metalness,
+        m.opacity,m.alphaTest,m.side,m.flatShading,m.vertexColors,m.fog,m.toneMapped,
+        m.depthTest,m.depthWrite,m.polygonOffset,m.polygonOffsetFactor,m.polygonOffsetUnits,
+        m.envMapIntensity,m.aoMapIntensity,m.bumpScale,m.normalScale.x,m.normalScale.y,
+        m.map?.uuid??null,m.emissiveMap?.uuid??null,m.roughnessMap?.uuid??null,
+        m.metalnessMap?.uuid??null,m.normalMap?.uuid??null,m.bumpMap?.uuid??null,
+        m.aoMap?.uuid??null,m.alphaMap?.uuid??null,m.envMap?.uuid??null,
+      ]);
+      keys.set(m,key);
     }
     return key;
   }

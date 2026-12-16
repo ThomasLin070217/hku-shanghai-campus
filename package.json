@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
-    "build:strict": "tsc --noEmit && AUDIO_COMPRESS_STRICT=1 vite build",
+    "build:strict": "tsc --noEmit && node -e \"import('node:child_process').then(m=>process.exit(m.spawnSync(process.execPath,['node_modules/vite/bin/vite.js','build'],{stdio:'inherit',env:{...process.env,AUDIO_COMPRESS_STRICT:'1'}}).status??1))\"",
     "build:playtest": "tsc --noEmit && vite build --mode playtest",
     "preview": "vite preview --host 127.0.0.1",
     "export:glb": "tsx scripts/export-model.ts",
@@ -96,8 +96,7 @@
   },
   "dependencies": {
     "@sparkjsdev/spark": "2.4.0",
-    "three": "0.181.2",
-    "ws": "^8.23.0"
+    "three": "0.181.2"
   },
   "devDependencies": {
     "@napi-rs/canvas": "^1.1.1",
@@ -109,6 +108,7 @@
     "playwright-core": "1.65.1",
     "tsx": "^4.20.6",
     "typescript": "~5.9.3",
-    "vite": "^7.2.2"
+    "vite": "^7.2.2",
+    "ws": "^8.23.0"
   }
 }

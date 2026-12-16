@@ -10,10 +10,16 @@ function invitationPaper(){
  const paper=c.createRadialGradient(500,305,35,515,360,686);
  paper.addColorStop(0,'#fff1d2');paper.addColorStop(.78,'#f1d29a');paper.addColorStop(.96,'#cf9855');paper.addColorStop(1,'#92562c');
  c.fillStyle=paper;c.fillRect(0,0,1080,760);
- // A few longer pulp fibres and the shadow of two imperfect real folds.
- for(let i=0;i<33000;i++){
-  c.fillStyle=rnd()<.5?'#693f1813':'#fffff838';
-  c.fillRect(1080*rnd(),760*rnd(),rnd()*6+.3,rnd()*1.8+.5);
+ // A few longer pulp fibres and the shadow of two imperfect real folds (tiled pattern avoids 33k main-thread draw calls).
+ const grainTile=document.createElement('canvas');grainTile.width=128;grainTile.height=128;
+ const gc=grainTile.getContext('2d');
+ if(gc){
+  for(let i=0;i<660;i++){
+   gc.fillStyle=rnd()<.5?'#693f1813':'#fffff838';
+   gc.fillRect(128*rnd(),128*rnd(),rnd()*6+.3,rnd()*1.8+.5);
+  }
+  const pat=c.createPattern(grainTile,'repeat');
+  if(pat){c.fillStyle=pat;c.fillRect(0,0,1080,760);}
  }
  for(const y of [247,516]){
   const f=c.createLinearGradient(0,y-16,0,y+18);

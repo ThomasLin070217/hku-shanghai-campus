@@ -292,12 +292,12 @@
           {
             "from": "b5-door-in",
             "to": "b5-staff",
-            "seconds": 5.47
+            "seconds": 5.05
           },
           {
             "from": "b5-staff",
             "to": "patrol",
-            "seconds": 2.03
+            "seconds": 1.55
           }
         ]
       }

@@ -108,7 +108,7 @@ export function createWindowManager(host:HTMLElement,changed:(app:MacApp)=>void)
       if(event.button!==0||w.maximized||(event.target as Element).closest('button'))return;
       const rect=w.frame.getBoundingClientRect();
       dragging={window:w,id:event.pointerId,dx:event.clientX-rect.left,dy:event.clientY-rect.top};
-      titlebar.setPointerCapture(event.pointerId);
+      try { titlebar.setPointerCapture(event.pointerId); } catch {}
       event.preventDefault();
     });
     titlebar.addEventListener('pointermove',event=>{
@@ -121,7 +121,8 @@ export function createWindowManager(host:HTMLElement,changed:(app:MacApp)=>void)
       if(event.button!==0||w.maximized)return;
       const rect=w.frame.getBoundingClientRect();
       resizing={window:w,id:event.pointerId,x:event.clientX,y:event.clientY,w:rect.width,h:rect.height};
-      resize.setPointerCapture(event.pointerId);event.preventDefault();
+      try { resize.setPointerCapture(event.pointerId); } catch {}
+      event.preventDefault();
     });
     resize.addEventListener('pointermove',event=>{
       if(resizing?.window!==w||resizing.id!==event.pointerId)return;

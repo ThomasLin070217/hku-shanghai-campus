@@ -16,7 +16,7 @@ function audioCompressionPlugin():Plugin{
    if(skipped){this.warn('Audio compression skipped (SKIP_AUDIO_COMPRESS).');return;}
    const cache=resolve('.scratch/audio-compress-cache');
    for(const [fileName,asset]of Object.entries(bundle)){
-    if(asset.type!=='asset'||!fileName.endsWith('.wav'))continue;
+    if(asset.type!=='asset'||!/\.(wav|ogg)$/i.test(fileName))continue;
     const source=resolve(cache,'input',fileName);mkdirSync(dirname(source),{recursive:true});writeFileSync(source,Buffer.from(asset.source));
     try{
      const result=await compressAudioFile(source);
@@ -62,7 +62,7 @@ export default defineConfig(({mode})=>{
   base:'./',
   define:{__BUILD_VERSION__:JSON.stringify(BUILD_VERSION),__BUILD_SHA__:JSON.stringify(BUILD_SHA)},
   server:{port:5184,strictPort:true,watch:{usePolling:true,interval:500}},
-  build:{outDir:out,assetsInlineLimit:(path)=>/\.(wav|mp3)$/i.test(path)?false:undefined,chunkSizeWarningLimit:850,rollupOptions:{
+  build:{outDir:out,assetsInlineLimit:(path)=>/\.(wav|mp3|ogg)$/i.test(path)?false:undefined,chunkSizeWarningLimit:850,rollupOptions:{
    input,
    output:{manualChunks(id){if(id.includes('/node_modules/three/'))return 'three';}}
   }},

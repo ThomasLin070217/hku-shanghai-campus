@@ -42,6 +42,7 @@ export function createStreets(){
   texels.set([value,value,value,255],i*4);
  }
  const grain=new T.DataTexture(texels,16,16);
+ grain.colorSpace=T.SRGBColorSpace;
  grain.magFilter=T.NearestFilter;grain.minFilter=T.LinearMipMapLinearFilter;
  grain.generateMipmaps=true;grain.needsUpdate=true;
  const finish=new T.MeshLambertMaterial({map:grain}),shop=shopStrip();

@@ -50,7 +50,9 @@ export function keyboardRecovery(caps:Group[],restored:string){
  const hasSocket=(socket:number)=>keys.some(key=>key.state==='socket'&&key.socket===socket);
  function place(key:Key,to:Vector3){
   key.flight=null;moving.delete(key);
-  key.group.position.copy(to);key.group.rotation.set(0,0,0);key.group.scale.setScalar(1);key.group.updateWorldMatrix(false,true);
+  if(key.state==='loose')returnKeycap(key.group,key.floor,key.rest,key.yaw,0);
+  else seatKeycap(key.group,to,SEAT_MS);
+  key.group.updateWorldMatrix(false,true);
  }
  function seat(key:Key,to:Vector3,yaw:number,instant:boolean){
   if(instant){place(key,to);return;}
@@ -108,7 +110,12 @@ export function keyboardRecovery(caps:Group[],restored:string){
    for(const key of moving){
     const flight=key.flight;if(!flight){moving.delete(key);continue;}
     flight.elapsed+=seconds*1000;
-    if(flight.elapsed<FLIGHT_MS)returnKeycap(key.group,flight.from,flight.to,flight.yaw,flight.elapsed);
+    // Reverse the arc for a return so the pedestal ends upright on the plinth.
+    if(key.state==='loose'){
+     if(flight.elapsed>=FLIGHT_MS)place(key,key.floor);
+     else returnKeycap(key.group,flight.to,flight.from,flight.yaw,FLIGHT_MS-flight.elapsed);
+    }
+    else if(flight.elapsed<FLIGHT_MS)returnKeycap(key.group,flight.from,flight.to,flight.yaw,flight.elapsed);
     else if(seatKeycap(key.group,flight.to,flight.elapsed-FLIGHT_MS)===1){key.flight=null;moving.delete(key);}
    }
   },

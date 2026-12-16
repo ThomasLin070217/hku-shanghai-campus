@@ -52,10 +52,15 @@ const viewer = createSiteViewer(view,() => performance.now() < redrawUntil,1.4);
 const buildings = cloneBuildings();
 const campus = buildSite(buildings, SITE);
 viewer.scene.add(campus.root);
+viewer.controls.enabled = false;
+const explorer = createExplorer(viewer.renderer.domElement, viewer.scene, buildings, SITE);
+explorer.student.root.traverse(object=>{ object.castShadow=false; });
+const game = explorer.game;
+viewer.setActiveCamera(explorer.camera);
 // The campus sky is world state, not a chapter flag: entering the lawn after a
 // sealed opening must keep the same dome until the campus is actually purged.
 let worldThreat:WorldThreat=loadWorldThreat();
-const atmosphere=createOpeningAtmosphere(viewer.scene,viewer.renderer,viewer.lights);
+const atmosphere=createOpeningAtmosphere(viewer.scene,viewer.renderer,viewer.lights,explorer.camera.position);
 let sealed=worldThreat.phase==='sealed';
 if(sealed)atmosphere.restoreSealed();
 viewer.renderer.shadowMap.needsUpdate=true;
@@ -74,15 +79,15 @@ const scenery = batchLawnScenery(campus.root);
 void prepareModelTextures(campus.root).then(() => { redrawUntil=Math.max(redrawUntil,performance.now()+100); }).catch(() => {});
 viewer.renderer.shadowMap.autoUpdate=false;
 viewer.renderer.shadowMap.needsUpdate=true;
+viewer.renderer.domElement.addEventListener('webglcontextlost',() => {
+  saveProgress();explorer.pause('graphics_context_lost');sound.setActive(false);sound.stopPreviews();
+  feedback('Graphics context lost. Encounter paused until recovery.');
+});
 viewer.renderer.domElement.addEventListener('webglcontextrestored',() => {
   viewer.renderer.shadowMap.needsUpdate=true;
+  atmosphere.reapply();
   redrawUntil=performance.now()+1800;
 });
-viewer.controls.enabled = false;
-const explorer = createExplorer(viewer.renderer.domElement, viewer.scene, buildings, SITE);
-explorer.student.root.traverse(object=>{ object.castShadow=false; });
-const game = explorer.game;
-viewer.setActiveCamera(explorer.camera);
 const resize = () => explorer.resize(view.clientWidth,view.clientHeight);
 const observer = new ResizeObserver(resize);
 observer.observe(view);

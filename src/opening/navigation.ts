@@ -2,8 +2,8 @@ import * as T from 'three';
 import {OPENING as O,DINNER_LAYOUT as D,DINNER_HEAD as H,B6_HALL,dinnerHallPoint,B4_LIFT as L6} from './spatialLayout';
 import type {Obstacle} from '../exploration/navigation';
 import {B4_LAYOUT,B4_OBSTACLES} from './b4Layout';
-import {LIFT,LIFT_LANDING,liftLandingBoxes,liftLandingContains,liftSupport,mountLift,tickLift} from './lift';
-import {B4_OFFICE,b4OfficeBoxes,installOffice,officeFloorContains,tickOffice} from './b4Office';
+import {LIFT,LIFT_LANDING,bindLiftMeshSync,liftLandingBoxes,liftLandingContains,liftSupport,mountLift,tickLift} from './lift';
+import {B4_OFFICE,b4OfficeBoxes,bindOfficeMeshSync,installOffice,officeFloorContains,tickOffice} from './b4Office';
 
 /** Door clearance is shared by the scenery, collision and the step transition. */
 export function openingBusDoorSpan(){
@@ -156,6 +156,11 @@ export function openingObstacles(obstacles:Obstacle[]){
  installOffice(obstacles);
 }
 
+export function openingBindMeshes(sync:(o:Obstacle)=>void){
+ bindLiftMeshSync(sync);
+ bindOfficeMeshSync(sync);
+}
+
 /**
  * The opening's floors, and nothing else. Pure: the same question always gets the same answer,
  * and asking it changes nothing. For anything that is not the player asking where the ground
@@ -173,7 +178,7 @@ export function openingFloor(x:number,z:number,y:number,base:number|null){
  // is reachable from the queried height — the car is at the 5F landing the rest of the time.
  const car=liftSupport(LIFT,x,z);
  if(car!==null){
-  if(k.floor<=y+.242)h=Math.max(h??-Infinity,k.floor);
+  if(O.b6.floor<=y+.242)h=Math.max(h??-Infinity,O.b6.floor);
   if(car<=y+.242)h=Math.max(h??-Infinity,car);
  }
  // The 5F plate is a floor like any other once the player has ridden up to it. So is the

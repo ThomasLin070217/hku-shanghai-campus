@@ -276,6 +276,12 @@ export function liftLandingBoxes():LiftBox[]{
 export const LIFT=createLift();
 
 let mounted:{obstacles:Obstacle[];boxes:Obstacle[]}|null=null;
+let syncMesh:((o:Obstacle)=>void)|null=null;
+export function bindLiftMeshSync(sync:(o:Obstacle)=>void):void{
+ syncMesh=sync;
+ if(mounted)for(const o of mounted.boxes)sync(o);
+}
+export function detachLift():void{mounted=null;visual=null;syncMesh=null;}
 /** A private ten-box scratch, rewritten by every sync, so the sync reuses the same ten boxes. */
 const SCRATCH:LiftBox[]=[];
 
@@ -291,6 +297,7 @@ export function syncLiftObstacles():void{
  for(let i=0;i<SCRATCH.length;i++){
   const b=SCRATCH[i]!,o=mounted.boxes[i]!;
   o.x=(b.x0+b.x1)/2;o.z=(b.z0+b.z1)/2;o.w=b.x1-b.x0;o.d=b.z1-b.z0;o.bottom=b.bottom;o.top=b.top;
+  syncMesh?.(o);
  }
 }
 
@@ -367,12 +374,12 @@ function advanceLift(now:number,x:number,z:number,y:number):void{
  if(inCar)lastPassenger=now;
  const called=inCar||now-lastPassenger<=PASSENGER_GRACE;
  let remaining=dt;
+ const startY=LIFT.y;
  for(let i=0;i<12&&remaining>1e-6;i++){
-  const before=LIFT.y;
   const slice=Math.min(remaining,SLICE);
   stepLift(LIFT,slice,called,inCar);
   remaining-=slice;
-  if(LIFT.phase==='rising'&&LIFT.y-before>=MAX_RISE_PER_ADVANCE)break;
+  if((LIFT.phase==='rising'||LIFT.phase==='descending')&&Math.abs(LIFT.y-startY)>=MAX_RISE_PER_ADVANCE)break;
  }
  syncLiftObstacles();
  syncLiftVisual();

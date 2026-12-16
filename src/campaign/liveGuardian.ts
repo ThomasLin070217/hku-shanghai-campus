@@ -48,8 +48,8 @@ export function liveGuardianHUD(handlers:{calibrate:()=>void;deploy:()=>void;clo
  (document.querySelector('.stage')??document.body).append(panel,feedback);
  const hit=panel.querySelector<HTMLButtonElement>('.decoder-hit')!,deploy=panel.querySelector<HTMLButtonElement>('.decoder-deploy')!,close=panel.querySelector<HTMLButtonElement>('.decoder-close')!;
  const out=panel.querySelector('output')!,status=panel.querySelector('p')!,progress=panel.querySelector<HTMLElement>('.decoder-progress i')!,timing=panel.querySelector<HTMLElement>('.decoder-timing')!,band=timing.querySelector('i')!,needle=timing.querySelector('b')!;
- // On desktop, leave canvas focus / pointer lock alone. Touch can still tap the real buttons.
- for(const button of [hit,deploy,close])button.addEventListener('pointerdown',e=>e.preventDefault());
+ // On desktop mouse, leave canvas focus / pointer lock alone; never suppress touch clicks.
+ for(const button of [hit,deploy,close])button.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')e.preventDefault();});
  hit.onclick=handlers.calibrate;deploy.onclick=handlers.deploy;close.onclick=handlers.close;
  const write=(el:HTMLElement,label:string)=>{if(el.textContent!==label)el.textContent=label;};
  return{

@@ -2272,7 +2272,7 @@ body.opening-cinema-active #control-badge {
 
 /* The invitation is part of the intro: keep a cinematic frame above the modal
    while the letter is open, so the intro visibly ends only after Accept. */
-.opening-cinema.is-letter { z-index: 70; }
+.opening-cinema.is-letter { z-index: 58; }
 .opening-cinema.is-letter .opening-cinema-bar { height: 7.2vh; }
 .opening-cinema.is-letter .opening-cinema-speech { display: none; }
 
@@ -2560,7 +2560,7 @@ body.opening-mode .opening-modal-root {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
-:is(.opening-dialog--staff, .opening-dialog--settings, .opening-dialog--computer, .opening-dialog--complete) {
+:is(.opening-dialog--staff, .opening-dialog--settings, .opening-dialog--complete) {
   background: linear-gradient(180deg, rgba(10, 22, 18, 0.98), rgba(5, 12, 10, 0.99));
   border: 1px solid var(--opening-line);
   box-shadow: 0 34px 90px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06);
@@ -2936,7 +2936,7 @@ body.opening-mode .opening-modal-root {
 .opening-epilogue {
   position: absolute;
   inset: 0;
-  z-index: 74;
+  z-index: 60;
   display: grid;
   place-items: center;
   overflow: hidden;

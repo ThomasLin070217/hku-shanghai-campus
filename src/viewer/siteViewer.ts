@@ -22,11 +22,12 @@ export function createSiteViewer(host:HTMLElement, renderWhen:()=>boolean=()=>tr
  // game; `releaseSunShadow` restores the campus-wide box for the overview.
  const sunHome={left:-200,right:200,top:210,bottom:-210,far:650,normalBias:.12,bias:-.00012};
  let sunFollowing=false,sunFollowSize=32;
+ const sunOffset=new T.Vector3();
  function followSunShadow(point:{x:number;y:number;z:number}){
   const cam=sun.shadow.camera as T.OrthographicCamera;
-  const dir=sun.position.clone().sub(sun.target.position);
+  sunOffset.subVectors(sun.position,sun.target.position);
   sun.target.position.set(point.x,point.y+1,point.z);
-  sun.position.copy(sun.target.position).add(dir);
+  sun.position.copy(sun.target.position).add(sunOffset);
   sun.target.updateMatrixWorld();
   if(!sunFollowing||cam.right!==sunFollowSize){cam.left=-sunFollowSize;cam.right=sunFollowSize;cam.top=sunFollowSize;cam.bottom=-sunFollowSize;cam.near=.5;cam.updateProjectionMatrix();sunFollowing=true;}
   sun.shadow.normalBias=.03;sun.shadow.bias=-.0003;
@@ -34,10 +35,13 @@ export function createSiteViewer(host:HTMLElement, renderWhen:()=>boolean=()=>tr
  function releaseSunShadow(){
   if(!sunFollowing)return;sunFollowing=false;
   const cam=sun.shadow.camera as T.OrthographicCamera;
+  sun.target.position.set(0,0,0);
+  sun.position.set(CAMPUS_SUN_POSITION[0],CAMPUS_SUN_POSITION[1],CAMPUS_SUN_POSITION[2]);
+  sun.target.updateMatrixWorld();
   Object.assign(cam,{left:sunHome.left,right:sunHome.right,top:sunHome.top,bottom:sunHome.bottom,far:sunHome.far});cam.updateProjectionMatrix();
   sun.shadow.normalBias=sunHome.normalBias;sun.shadow.bias=sunHome.bias;
  }
- const lights=new T.Group();lights.name='Preview_Lights';scene.add(lights);const hemi=new T.HemisphereLight(0xe5f3ff,0x6c8157,1.35);lights.add(hemi);const sun=new T.DirectionalLight(0xffefd6,2.5);sun.position.set(-160,240,150);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-200,right:200,top:210,bottom:-210,far:650});sun.shadow.normalBias=.12;sun.shadow.bias=-.00012;lights.add(sun);const fill=new T.DirectionalLight(0xc1d8e0,.4);fill.position.set(160,100,-130);lights.add(fill);
+ const lights=new T.Group();lights.name='Preview_Lights';scene.add(lights);const hemi=new T.HemisphereLight(0xe5f3ff,0x6c8157,1.35);lights.add(hemi);const sun=new T.DirectionalLight(0xffefd6,2.5);sun.position.set(-160,240,150);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-200,right:200,top:210,bottom:-210,far:650});sun.shadow.normalBias=.12;sun.shadow.bias=-.00012;lights.add(sun);lights.add(sun.target);const fill=new T.DirectionalLight(0xc1d8e0,.4);fill.position.set(160,100,-130);lights.add(fill);
  const camera=new T.OrthographicCamera(-200,200,200,-200,.1,2000);camera.name='Preview_Camera';const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.08;controls.minZoom=.25;controls.maxZoom=14;controls.maxPolarAngle=Math.PI*.495;let activeCamera:T.Camera=camera; const beforeRender=new Set<(dt:number)=>void>(); let viewHeight=330;let current:CampusView='iso';let frameSpan=330;
  // Adaptive resolution: the ratio handed to the renderer is the capped device ratio times
  // the governor step. Exports below always use baseRatio, never the degraded value.

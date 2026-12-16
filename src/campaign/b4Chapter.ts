@@ -5,6 +5,7 @@ import {keyboardRecovery,LOOSE_KEYS} from './keyboardRecovery';
 import {createKeyboardPanel} from './keyboardPanel';
 import * as T from 'three';
 import {buildObservedFeatureRoom,flipWallTiles,keyboardKeycaps} from '../model/observedFeatureRooms';
+import {disposeAsset} from '../model/buildCampus';
 import {markRelayRestored} from '../opening/backupRelay';
 import {readKeyboardProgress,saveKeyboardProgress} from '../opening/keyboardProgress';
 import {OPENING} from '../opening/spatialLayout';
@@ -52,6 +53,7 @@ type World={obstacles:Parameters<typeof setB4FlipPanel>[0]['obstacles'];meshes:T
  */
 export function createB4Chapter():Chapter{
  let ctx:ChapterContext|null=null,group:T.Group|null=null,lights:T.Group|null=null,powered:T.Group|null=null;
+ let appliedWorld:World|null=null;
  let thought=0,thoughtSeen=false,chargeAge=Infinity,charge:HTMLElement|undefined;
  const pools:{label:string;halo:T.Mesh;material:T.MeshBasicMaterial}[]=[];
  const wash:T.MeshStandardMaterial[]=[];
@@ -60,7 +62,7 @@ export function createB4Chapter():Chapter{
  let caps:T.Group[]=[],phraseCaps:T.Group[]=[],enterCap:T.Group|null=null;
  let shutter:T.Mesh|null=null,lever:T.Mesh|null=null;
  const emergency:T.PointLight[]=[];let work:T.PointLight|null=null,rackLight:T.PointLight|null=null;
- const rackMaterials:T.MeshStandardMaterial[]=[],rackBodies:T.MeshStandardMaterial[]=[],ceilingPanels:T.MeshStandardMaterial[]=[],capGlow=new Map<T.Group,T.MeshStandardMaterial>(),capWhole=new Map<T.Group,{m:T.MeshStandardMaterial;color:number;emissive:number;intensity:number}[]>(),capBase=new Map<T.Group,number>(),owned:T.Material[]=[];
+ const rackMaterials:T.MeshStandardMaterial[]=[],rackBodies:T.MeshStandardMaterial[]=[],ceilingPanels:T.MeshStandardMaterial[]=[],capGlow=new Map<T.Group,T.MeshStandardMaterial>(),capWhole=new Map<T.Group,{m:T.MeshStandardMaterial;color:number;emissive:number;intensity:number}[]>(),capBase=new Map<T.Group,number>();
  const outlines=new Map<B4StationId,T.LineSegments>();
  let leaves:T.Object3D[]=[];
  let lightLevel=0,shutterLift=0,leverPull=0,doorOpen=0,flash=0,beat=0,beatArmed=false,seenStage:CampaignStage|null=null,humWanted=false;
@@ -102,7 +104,6 @@ export function createB4Chapter():Chapter{
  const step=(stage=ctx?.stage()):B4Step|null=>stage?b4StepOf(stage):null;
  const reached=(stage:CampaignStage)=>ctx!==null&&stageIndex(ctx.stage())>=stageIndex(stage);
  const playerInRoom=()=>{const p=body();return !!p&&inRoom(p.x,p.z);};
- const own=<M extends T.Material>(m:M)=>{owned.push(m);return m;};
 
  function build(c:ChapterContext){
   const g=new T.Group();tag(g,'B04_campaign_rooms');g.userData.dynamicGameplay=true;
@@ -117,12 +118,13 @@ export function createB4Chapter():Chapter{
   // surround's own material, in the builder's local frame (kbRoot is at the room origin).
   const surround=(requirePart(kb,'Keyboard_timber_wall') as T.Mesh).material as T.MeshStandardMaterial;
   for(const name of ['Keyboard_timber_wall','Keyboard_wall']){const o=requirePart(kb,name);o.removeFromParent();kbRoot.add(o);}
+  disposeAsset(kb,kbRoot);
   kbRoot.traverse(o=>{
    if(o instanceof T.Mesh&&o.material instanceof T.MeshStandardMaterial&&o.material.name==='Ivory backlit cream keyboard backing'){
-    const m=own(o.material.clone());o.material=m;wash.push(m);
+    wash.push(o.material);
    }
   });
-  const backWall=new T.Mesh(new T.BoxGeometry(8.70,3.02,.06),own(surround.clone()));
+  const backWall=new T.Mesh(new T.BoxGeometry(8.70,3.02,.06),surround);
   tag(backWall,'B4_keyboard_wall_backing');
   backWall.position.set(.48,2.23,-4.27);backWall.castShadow=backWall.receiveShadow=true;kbRoot.add(backWall);
   caps=keyboardKeycaps(kbRoot);if(caps.length!==52)throw new Error(`Keyboard Wall has ${caps.length} caps, expected 52`);
@@ -130,7 +132,8 @@ export function createB4Chapter():Chapter{
    if(cap.userData.phrase)phraseCaps.push(cap);if(cap.userData.enter)enterCap=cap;
    cap.traverse(o=>{
     if(!(o instanceof T.Mesh)||!o.name.startsWith('Key_')||capGlow.has(cap))return;
-    const m=own((o.material as T.MeshStandardMaterial).clone());o.material=m;capGlow.set(cap,m);capBase.set(cap,m.color.getHex());
+    // The room builder already gives each key face its own material.
+    const m=o.material as T.MeshStandardMaterial;capGlow.set(cap,m);capBase.set(cap,m.color.getHex());
    });
   }
   // The sockets are the phrase caps in left-to-right row order. The loose keys use the
@@ -146,7 +149,7 @@ export function createB4Chapter():Chapter{
     const materials=Array.isArray(o.material)?o.material:[o.material];
     const replacements=materials.map(material=>{
      if(!(material instanceof T.MeshStandardMaterial))return material;
-     const m=own(material.clone());
+     const m=material.clone();
      parts.push({m,color:m.color.getHex(),emissive:m.emissive.getHex(),intensity:m.emissiveIntensity});
      return m;
     });
@@ -164,10 +167,11 @@ export function createB4Chapter():Chapter{
   flipTilesBuilt=flipWallTiles(fw).length;
   fwRoot.position.fromArray(B4_LAYOUT.closetOrigin);g.add(fwRoot);
   const closet=requirePart(fw,'Aux_power_closet');closet.removeFromParent();fwRoot.add(closet);
-  lever=requirePart(fwRoot,'Aux_breaker_lever') as T.Mesh;lever.material=own((lever.material as T.MeshStandardMaterial).clone());
+  disposeAsset(fw,fwRoot);
+  lever=requirePart(fwRoot,'Aux_breaker_lever') as T.Mesh;lever.material=(lever.material as T.MeshStandardMaterial).clone();
   // The service shutter: our own slab over the closet mouth, solid until CPU 01 lifts it.
   const S=B4_LAYOUT.shutter,sw=S.x1-S.x0,sh=S.top-S.bottom,sd=S.z1-S.z0;
-  shutter=new T.Mesh(new T.BoxGeometry(sw,sh,sd),own(new T.MeshStandardMaterial({name:'B4 service shutter',color:0x8d979a,roughness:.55,metalness:.45})));
+  shutter=new T.Mesh(new T.BoxGeometry(sw,sh,sd),new T.MeshStandardMaterial({name:'B4 service shutter',color:0x8d979a,roughness:.55,metalness:.45}));
   tag(shutter,'opening-b4-service-shutter');shutter.position.set((S.x0+S.x1)/2,(S.top+S.bottom)/2,(S.z0+S.z1)/2);g.add(shutter);
   for(let k=0;k<9;k++){const rib=new T.Mesh(new T.BoxGeometry(.03,sh-.16,.04),shutter.material);rib.name='B4_service_shutter_rib';rib.position.set(-sw/2+.35+k*(sw-.7)/8,0,sd/2+.01);shutter.add(rib);}
   fwRoot.traverse(o=>{if(o instanceof T.Mesh)for(const m of [o.material].flat())if(m instanceof T.MeshStandardMaterial&&m.name==='Aux power green'&&!rackMaterials.includes(m))rackMaterials.push(m);});
@@ -178,9 +182,10 @@ export function createB4Chapter():Chapter{
   // Ruling 39: the ceiling panels glow faintly once the supercomputer is powered.
   c.root().traverse(o=>{if(o instanceof T.Mesh)for(const m of [o.material].flat())if(m instanceof T.MeshStandardMaterial&&m.name===B4_CEILING&&!ceilingPanels.includes(m)){m.emissive.setHex(0xbfd8cc);m.emissiveIntensity=0;ceilingPanels.push(m);}});
   // Gold outlines around each station's interactable, shown when it is in reach.
-  const goldLine=own(new T.LineBasicMaterial({color:GOLD,transparent:true,opacity:.9,depthTest:true}));
+  const goldLine=new T.LineBasicMaterial({color:GOLD,transparent:true,opacity:.9,depthTest:true});
   for(const s of Object.values(B4_STATIONS)){const b=s.box,pad=.04;
-   const line=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(b.x1-b.x0+pad,b.y1-b.y0+pad,b.z1-b.z0+pad)),goldLine);tag(line,'B4_highlight_'+s.id);
+   const boxGeom=new T.BoxGeometry(b.x1-b.x0+pad,b.y1-b.y0+pad,b.z1-b.z0+pad);
+   const line=new T.LineSegments(new T.EdgesGeometry(boxGeom),goldLine);boxGeom.dispose();tag(line,'B4_highlight_'+s.id);
    line.position.set((b.x0+b.x1)/2,(b.y0+b.y1)/2,(b.z0+b.z1)/2);line.visible=false;g.add(line);outlines.set(s.id,line);}
   g.updateMatrixWorld(true);c.root().add(g);
   return g;
@@ -553,7 +558,7 @@ export function createB4Chapter():Chapter{
    if(!recovery.flying)controls?.settled();
   }
   if(bootQueued&&!recovery?.flying){bootQueued=false;press('Enter');}
-  if(focus){const g=ctx.explorer.game;g.yaw+=(baseYaw-g.yaw)*k;g.pitch+=(basePitch-g.pitch)*k;applyFocus();}
+  if(focus){const g=ctx.explorer.game;const dyaw=Math.atan2(Math.sin(baseYaw-g.yaw),Math.cos(baseYaw-g.yaw));g.yaw+=dyaw*k;g.pitch+=(basePitch-g.pitch)*k;applyFocus();}
   updatePresence();
  }
  /** A picked-up letter stays in front of the view. The cap keeps its parent (the
@@ -609,8 +614,9 @@ export function createB4Chapter():Chapter{
   if(typeof window!=='undefined'){window.removeEventListener('keydown',onKey,true);window.removeEventListener('pointerdown',onDown);window.removeEventListener('pointerup',onUp);}
   const w=world();if(w){w.setDoorOpen(B4_DOOR_OBSTACLE,false);setB4FlipPanel(w,false);}
   setB4DoorLeaves(leaves,0);leaves=[];hideViewModel(false);
-  removeLights();powered?.removeFromParent();powered=null;group?.removeFromParent();group?.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.LineSegments)o.geometry.dispose();});
-  for(const m of owned)m.dispose();owned.length=0;
+  removeLights();powered?.removeFromParent();powered=null;
+  if(group){group.removeFromParent();disposeAsset(group,ctx?.root());}
+  appliedWorld=null;
   group=null;ctx=null;recovery=undefined;selectionRing=null;bootQueued=false;caps=[];phraseCaps=[];enterCap=null;capGlow.clear();capWhole.clear();capBase.clear();rackMaterials.length=0;
   // The shell's materials are shared with the opening world: only drop the glow, never the colour,
   // so a second chapter instance detaching cannot blank a room the first one still owns.
@@ -645,23 +651,30 @@ export function createB4Chapter():Chapter{
    keyboard=createKeyboardState(device?readKeyboardProgress(device).seated:[]);
    recovery=keyboardRecovery(phraseCaps,keyboard.typed);
    for(const {label,point} of recovery.drops){
-    const material=own(new T.MeshBasicMaterial({color:0xffbd55,transparent:true,opacity:.32,depthWrite:false,side:T.DoubleSide}));
+    const material=new T.MeshBasicMaterial({color:0xffbd55,transparent:true,opacity:.32,depthWrite:false,side:T.DoubleSide});
     const halo=new T.Mesh(new T.RingGeometry(.299,.339,36),material);
     halo.name='B4_stool_beacon_'+label;halo.position.set(point.x,B4_TIERS[0].top+.011,point.z);
     halo.rotation.x=-Math.PI/2;halo.visible=false;group!.add(halo);pools.push({label,halo,material});
    }
    // The ring marks the socket the held letter will enter (or the wrong one F will pull out).
-   const ringMaterial=own(new T.MeshBasicMaterial({color:GOLD,transparent:true,opacity:.9,depthWrite:false,side:T.DoubleSide}));
+   const ringMaterial=new T.MeshBasicMaterial({color:GOLD,transparent:true,opacity:.9,depthWrite:false,side:T.DoubleSide});
    selectionRing=new T.Mesh(new T.RingGeometry(.18,.21,28),ringMaterial);
    selectionRing.name='B4_keyboard_target';selectionRing.visible=false;group!.add(selectionRing);
    // The entrance doors unlock when the campaign reaches B4 (the leaves slide in animate()).
-   world()?.setDoorOpen(B4_DOOR_OBSTACLE,true);
+   const w=world();if(w){appliedWorld=w;w.setDoorOpen(B4_DOOR_OBSTACLE,true);}
    if(typeof window!=='undefined'){window.addEventListener('keydown',onKey,true);window.addEventListener('pointerdown',onDown);window.addEventListener('pointerup',onUp);}
    applyStage(c.stage());
    paintCaps();
   },
   update(dt){
-   if(!ctx||!group)return;applyStage(ctx.stage());
+   if(!ctx||!group)return;
+   if(focus&&!ctx.explorer.game.panel)leaveFocus();
+   const w=world();
+   if(w&&w!==appliedWorld){
+    appliedWorld=w;w.setDoorOpen(B4_DOOR_OBSTACLE,true);setB4FlipPanel(w,!reached('b4_breaker'));
+    leaves=findB4DoorLeaves(ctx.root());setB4DoorLeaves(leaves,doorOpen);
+   }
+   applyStage(ctx.stage());
    score(campaignChapterOf(ctx.stage())==='b4'&&ctx.stage()!=='b4_enter'?'mus_puzzle':null);
    if(lights&&campaignChapterOf(ctx.stage())!=='b4'&&!playerInRoom()){removeLights();syncPowered();}
    if(!raf)animate(dt);

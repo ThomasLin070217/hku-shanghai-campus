@@ -172,7 +172,7 @@ export function createTouchControls(explorer: TouchExplorer): TouchControls | nu
       const box = stick.getBoundingClientRect();
       centreX = box.left + box.width / 2;
       centreY = box.top + box.height / 2;
-      stick.setPointerCapture(pointer);
+      try { stick.setPointerCapture(pointer); } catch { /* synthetic or cancelled pointer */ }
       stick.classList.add('is-active');
       apply(event.clientX, event.clientY);
       hold();
@@ -251,7 +251,7 @@ export function createTouchControls(explorer: TouchExplorer): TouchControls | nu
     e.preventDefault();
     if(document.body.dataset.guardian!=='field'){press('KeyF','f');return;}
     usePointer=e.pointerId;
-    use.setPointerCapture(e.pointerId);
+    try { use.setPointerCapture(e.pointerId); } catch { /* synthetic or cancelled pointer */ }
     window.dispatchEvent(new KeyboardEvent('keydown',{...KEYS.interact,bubbles:true,cancelable:true}));
   },{signal});
   for(const event of ['pointerup','pointercancel','lostpointercapture'] as const)use.addEventListener(event,releaseUse,{signal});
@@ -333,7 +333,17 @@ export function createTouchControls(explorer: TouchExplorer): TouchControls | nu
       }
     }
   }
-  const copyObserver = new MutationObserver(rewriteCopy);
+  let copyScheduled = false;
+  const copyObserver = new MutationObserver((records) => {
+    const relevant = records.some((record) => {
+      const target = record.target instanceof Element ? record.target : record.target.parentElement;
+      if (!target) return false;
+      return !!target.closest('.opening-objective, .opening-prompt-text, .stage-bottom, .ai-message-body, .ai-stream');
+    });
+    if (!relevant || copyScheduled) return;
+    copyScheduled = true;
+    queueMicrotask(() => { copyScheduled = false; rewriteCopy(); });
+  });
   copyObserver.observe(document.body, {subtree: true, childList: true, characterData: true});
   rewriteCopy();
 

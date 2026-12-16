@@ -5,6 +5,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {campusFont} from '../model/fonts';
 import {B4_DOOR_LEAVES,B4_LAYOUT,B4_LOUNGE,B4_OBSTACLES} from './b4Layout';
 import {buildObservedFeatureRoom} from '../model/observedFeatureRooms';
+import {disposeAsset} from '../model/buildCampus';
 import {B4_LIFT as L} from './spatialLayout';
 import {attachLiftVisual,LIFT_LANDING,liftLandingBoxes} from './lift';
 import {B4_OFFICE,FEED_CANVAS,b4OfficeBoxes,attachOfficeVisual} from './b4Office';
@@ -424,7 +425,7 @@ export function buildB4Shell(){
   evacPlate:std('B4 5F evacuation plate',0x1c5e35),evacText:std('B4 5F evacuation lettering',0xe8f4ec,0x6fe0a0,.8),
   flicker:std('B4 5F corridor flicker panel',0xd9e6ea,0xbfe0ee,.9),
  };
- mats.windowGlass.transparent=true;mats.windowGlass.opacity=.14;mats.windowGlass.depthWrite=false;
+ mats.windowGlass.transparent=true;mats.windowGlass.opacity=.14;mats.windowGlass.depthWrite=false;mats.windowGlass.userData.surfaceRole='glass';
  mats.ceilingHousing.side=T.DoubleSide;
  const shell=group(root,'B04_room_structure');
  box(shell,'B4_floor',R.x1-R.x0,R.floor,R.z1-R.z0,(R.x0+R.x1)/2,R.floor/2,(R.z0+R.z1)/2,mats.floor).castShadow=false;
@@ -506,7 +507,9 @@ export function buildB4Shell(){
   if(!part)throw new Error(`observed keyboard room is missing its ${name} section`);
   part.removeFromParent();loungeRoot.add(part);
  }
- loungeRoot.getObjectByName('Keyboard_timber_wall')?.removeFromParent();
+ const droppedWall=loungeRoot.getObjectByName('Keyboard_timber_wall');
+ if(droppedWall){droppedWall.removeFromParent();lounge.add(droppedWall);}
+ disposeAsset(lounge,loungeRoot);
  // Green exit sign above the side entrance, with actual lettering rather than a blank green tile.
  box(shell,'B4_exit_sign_plate',.56,.20,.035,B4_LAYOUT.sideDoor.x0+(B4_LAYOUT.sideDoor.x1-B4_LAYOUT.sideDoor.x0)/2,F+2.82,B4_LAYOUT.sideDoor.z-.045,mats.exit);
  const exitGeometry=new TextGeometry('EXIT',{font:campusFont,size:.10,depth:.004,curveSegments:1});
@@ -517,7 +520,8 @@ export function buildB4Shell(){
  // Double-height glazed panel in the remaining south-wall bay, with tan mullions.
  // The bay east of the retired flip-wall mount (the wall itself moved to Building 6).
  const windowX=(67.37+R.x1-.13)/2,windowW=R.x1-.13-67.37-.16;
- box(shell,'B4_double_height_glazing',windowW,4.05,.018,windowX,F+2.025,R.z1-.15,mats.windowGlass);
+ const glass=box(shell,'B4_double_height_glazing',windowW,4.05,.018,windowX,F+2.025,R.z1-.15,mats.windowGlass);
+ glass.castShadow=false;glass.receiveShadow=false;
  for(const dx of [-windowW/2,0,windowW/2])box(shell,'B4_tan_window_mullion',.065,4.10,.055,windowX+dx,F+2.05,R.z1-.17,mats.bench);
  for(const y of [1.65,3.35])box(shell,'B4_tan_window_transom',windowW,.06,.055,windowX,F+y,R.z1-.17,mats.bench);
  // Entrance: a slim frame and two frosted sliding leaves, closed until the campaign opens them.

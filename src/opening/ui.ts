@@ -710,7 +710,7 @@ export function createOpeningUI(
     const target = event.target;
     const editable = target instanceof HTMLElement &&
       (target.matches('input, textarea, select') || target.isContentEditable);
-    if (event.key === 'Escape' || (event.code === 'KeyC' && !editable)) {
+    if (event.key === 'Escape' || (kind === 'computer' && event.code === 'KeyC' && !editable)) {
       event.preventDefault();
       event.stopPropagation();
       if (kind === 'caught') return;
@@ -725,7 +725,7 @@ export function createOpeningUI(
   // MacBook chrome without touching the macOS UI implementation.
   let hovered:Element|null=null,lastHover=0;
   const controlAt=(target:EventTarget|null):Element|null=>
-    target instanceof Element?target.closest('button, summary, [role="button"], input[type="range"], .opening-mac-dockitem'):null;
+    target instanceof Element?target.closest('button, summary, [role="button"], input[type="range"], .mac-dock-item'):null;
   document.addEventListener('pointerover',event=>{
     const control=controlAt(event.target);
     if(!control||control===hovered)return;
@@ -932,7 +932,7 @@ export function createOpeningUI(
     cinema.remove();
     epilogue.remove();
     stage.classList.remove('opening-cinema-active', 'opening-epilogue-active');
-    document.body.classList.remove('opening-epilogue-active');
+    document.body.classList.remove('opening-epilogue-active', 'opening-cinema-active', 'opening-cinema-letter');
     dangerVignette.remove();
     vitals.dispose();
   }

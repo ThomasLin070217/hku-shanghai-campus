@@ -308,6 +308,7 @@ export function createFinaleLightShow(scene:T.Scene){
   },
   dispose(){
    root.removeFromParent();
+   windowMesh.dispose();
    windowGeometry.dispose();windowMaterial.dispose();
    linkGeometry.dispose();linkMaterial.dispose();
    ringGeometry.dispose();ringMaterial.dispose();

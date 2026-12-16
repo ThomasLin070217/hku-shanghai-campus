@@ -1,5 +1,7 @@
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import WebSocket from 'ws';
 import {createServer} from 'vite';
@@ -444,8 +446,9 @@ const debug = (message: string) => { if (process.env.LIFT_DEBUG === '1') console
 
 async function browserWalk(baseUrl: string, chromePath: string) {
  const port = 9331;
+ const userDataDir = path.join(os.tmpdir(), `hku-lift-${Date.now()}`);
  const child = spawn(chromePath, [
-  '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=/tmp/hku-lift-${Date.now()}`,
+  '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${userDataDir}`,
   '--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--enable-unsafe-swiftshader',
   '--use-gl=angle', '--use-angle=swiftshader', '--window-size=1280,800', '--hide-scrollbars', 'about:blank',
  ], { stdio: 'ignore' });
@@ -663,7 +666,18 @@ async function main() {
  const skipBrowser = process.env.LIFT_SKIP_BROWSER === '1';
  let browser: Awaited<ReturnType<typeof browserWalk>> | null = null;
  if (!skipBrowser) {
-  const chrome = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  const candidates = [
+   process.env.CHROME_PATH,
+   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+   'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+   'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+   '/usr/bin/google-chrome',
+   '/usr/bin/chromium',
+   '/usr/bin/chromium-browser',
+  ].filter((p): p is string => Boolean(p));
+  const chrome = candidates.find(p => fs.existsSync(p)) || candidates[0] || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   if (!fs.existsSync(chrome)) {
    failures.push(`browser:chrome: no browser at ${chrome}; set CHROME_PATH`);
   } else {

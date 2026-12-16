@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {setText} from '../ui/dom';
+import {randomId,setText} from '../ui/dom';
 import type {createExplorer} from '../exploration/controller';
 import {createStaffVoice,STAFF_INTRO_TIMING} from './voice';
 import {LAWN_SOUNDS,HALL_SOUNDS} from '../gameplay/storyAudio';
@@ -15,7 +15,7 @@ import {createOpeningRuntime,damageOpeningHearts,healOpeningHearts,syncRuntimeWi
 import {loadWorldThreat,sealWorld,resetWorldThreat,tryPurgeWorld,markLionDefeated,markPowerCut,markLocalModelCleared,cloneWorldThreat,type WorldThreat} from '../gameplay/worldThreat';
 import {createThreatRefresh} from './threatRefresh';
 import {OPENING as O,OPENING_WORLD_REVISION,atDinnerReturn,dinnerChairPlaces} from './spatialLayout';
-import {B4_OFFICE,officeDebug,officeDoorOffered,openOfficeDoor,resetOffice,setOfficeArmed,setOfficeCue} from './b4Office';
+import {B4_OFFICE,officeDebug,officeDoorOffered,openOfficeDoor,openOfficeDoorInstant,resetOffice,setOfficeArmed,setOfficeCue} from './b4Office';
 import {resetLift} from './lift';
 import {createStudentCrowd,crowdVariants} from '../gameplay/studentCrowd';
 import {createCrowdDirector} from './crowdDirector';
@@ -166,7 +166,7 @@ export function createOpeningExperience(
  setOfficeCue((name,position)=>audio.story?.cue(name,position?new T.Vector3(position[0],position[1],position[2]):undefined));
  const notifyBase=notify;notify=(message)=>{audio.story?.ui('notify');notifyBase(message);};
  let checkpointInURL=false;
- const writerToken=crypto.randomUUID(),writerKey=OPENING_SAVE_KEY+'.writer',events=new AbortController();
+ const writerToken=randomId(),writerKey=OPENING_SAVE_KEY+'.writer',events=new AbortController();
  let robotState='patrol',robotWarning=0;
  const atmo=()=>getAtmosphere?.();
  function showSubtitle(text:string,seconds:number){subtitleText=text;subtitleSeconds=seconds;}
@@ -230,7 +230,7 @@ export function createOpeningExperience(
  }
 
  function applySettings(){explorer.setSensitivity(settings.sensitivity);explorer.setComfort(settings.fov,settings.bob);audio.apply(settings);}
- function pose(position:readonly number[],yaw=0){g.body.position.fromArray([...position]);g.body.velocity.set(0,0,0);g.body.grounded=true;g.yaw=yaw;g.pitch=0;walked=0;lastWalkX=position[0];lastWalkZ=position[2];}
+ function pose(position:readonly number[],yaw=0){g.body.position.fromArray([...position]);g.body.velocity.set(0,0,0);g.body.grounded=true;g.yaw=yaw;g.pitch=0;g.cameraLift=0;walked=0;lastWalkX=position[0];lastWalkZ=position[2];}
  function safePose(){
   if(story.stage==='crowd'||story.stage==='to_b5')pose(O.handoff,story.stage==='crowd'?2.46:0);
   // Both errand stages live at Building 6 now: its entrance landing outside the
@@ -257,7 +257,7 @@ export function createOpeningExperience(
   notify('Welcome, Ambassador.');
   if(modal==='invitation')close();
  }
- function validPose(s:OpeningSave){const [x,y,z]=s.position,w=explorer.world,h=w.support(x,z,y+.24);return s.worldRevision===OPENING_WORLD_REVISION&&h!==null&&Math.abs(h-y)<.3&&!w.blocked(x,z,h+.003)&&[[.18,0],[-.18,0],[0,.18],[0,-.18]].every(([dx,dz])=>{const n=w.support(x+dx,z+dz,h);return n!==null&&Math.abs(n-h)<.3;});}
+ function validPose(s:OpeningSave){const [x,y,z]=s.position,w=explorer.world,h=w.floorAt(x,z,y+.24);return s.worldRevision===OPENING_WORLD_REVISION&&h!==null&&Math.abs(h-y)<.3&&!w.blocked(x,z,h+.003)&&[[.18,0],[-.18,0],[0,.18],[0,-.18]].every(([dx,dz])=>{const n=w.floorAt(x+dx,z+dz,h);return n!==null&&Math.abs(n-h)<.3;});}
  /** A save written before the errand moved to Building 6 can put the player inside
   * CDS-1 — including its former 5F office — with the MacBook now 80 m away in the middle
   * building. Such a pose carries the current world revision, so `validPose` alone would keep
@@ -280,6 +280,10 @@ export function createOpeningExperience(
   // the subtitle line and the "talk to the coordinator" objective (S-06) — the same
   // derivation `startAtCheckpoint` makes.
   staffTalkStarted=false;staffTalkDone=story.stage!=='crowd'&&story.stage!=='to_b5';staffTalkClock=0;staffTalkLine=0;staffVoiceStarted=false;acceptVoicePlayed=false;acceptVoiceBusy=false;repeatVoiceBusy=false;npcs.reset();fleet.reset();resetCrowd(story.stage);
+  // Prevent permanent room-lock softlock if reloading after picking up the MacBook or autosaving inside 5F office.
+  const [sx,sy,sz]=s.position;
+  const inFifthOffice=Math.abs(sy-B4_OFFICE.floorTop)<=1.5&&sx>=B4_OFFICE.interior.x0-.5&&sx<=B4_OFFICE.interior.x1+.5&&sz>=B4_OFFICE.interior.z0-.5&&sz<=B4_OFFICE.interior.z1+.5;
+  if(story.laptop_acquired||inFifthOffice)openOfficeDoorInstant();
   // On first load the host is created *after* the opening. An invalid pose
   // needs its chapter's safe point, not the Chapter 1 fallback at B4.
   pendingCampaignPose=false;
@@ -305,7 +309,7 @@ export function createOpeningExperience(
   if(announce)saveTick++;return true;}catch{storageOkay=false;saveMessage='Storage unavailable. Progress remains in this session.';return false;}}
  /** An announced save. Before this window owns the save (no trusted input yet) it is written and announced at the first input. */
  function announceSave(){if(!persist(true,true))announcePending=true;}
- function claimSave(){if(protectedSave)return;try{if(localStorage.getItem(writerKey)!==writerToken){const latestRaw=localStorage.getItem(OPENING_SAVE_KEY);if(latestRaw){let saved:OpeningSave|null=null;try{saved=parseOpeningSave(JSON.parse(latestRaw));}catch{}if(!saved){protectedSave=true;saveMessage='Unrecognized save protected. Restart the story to back it up.';return;}if(lastSave>0||saved.savedAt>loadedAt){restore(saved);saveMessage='Latest checkpoint continued from another window.';}}localStorage.setItem(writerKey,writerToken);}ownsSave=true;}catch{ownsSave=true;storageOkay=false;}if(announcePending&&ownsSave){announcePending=false;persist(true,true);}}
+ function claimSave(){if(protectedSave)return;try{if(localStorage.getItem(writerKey)!==writerToken){const latestRaw=localStorage.getItem(OPENING_SAVE_KEY);if(latestRaw){let saved:OpeningSave|null=null;try{saved=parseOpeningSave(JSON.parse(latestRaw));}catch{}if(!saved){protectedSave=true;saveMessage='Unrecognized save protected. Restart the story to back it up.';return;}if(lastSave>0||saved.savedAt>loadedAt){restore(saved);getCampaign?.()?.reload();saveMessage='Latest checkpoint continued from another window.';}}localStorage.setItem(writerKey,writerToken);}ownsSave=true;}catch{ownsSave=true;storageOkay=false;}if(announcePending&&ownsSave){announcePending=false;persist(true,true);}}
  /** The one hearts store: campaign chapters damage and heal this runtime, so the vitals HUD and the save follow. */
  const hearts=createHeartsChannel(()=>runtime,next=>{runtime=next;persist(true);});
  /** The campaign host while it owns the run (story complete and a campaign started). */
@@ -356,6 +360,8 @@ export function createOpeningExperience(
   compatBeforePanel=false;settingsFromPause=false;
  }
  function outcome(ok:boolean,code:string,message:string):Outcome{return{ok,code,message};}
+ const targetOrigin=new T.Vector3(),targetPoint=new T.Vector3(),targetOffset=new T.Vector3(),targetFacing=new T.Vector3(),targetRay=new T.Raycaster();
+ const staffAnchor=new T.Vector3(...O.staff),handoffAnchor=new T.Vector3(...O.handoff);
  function target(){
   // No pickup or coordinator interaction is possible after the errand.
   if(story.laptop_acquired)return null;
@@ -366,8 +372,9 @@ export function createOpeningExperience(
   // until it is open — but only once the errand has armed it (Addendum 5 C.3): a player who
   // explores B4/B5 before the hand-off must not spend the one abduction on an empty office.
   const atFifth=g.body.position.y>B4_OFFICE.floorTop-1.5&&g.body.position.y<B4_OFFICE.floorTop+3;
+  const doorSideX=g.body.position.x>=B4_OFFICE.door.x1?B4_OFFICE.door.x1+.35:B4_OFFICE.door.x0-.35;
   const doorItem=officeDoorOffered({stage:story.stage,atFifth,hasRepeat:repeat!==null})
-   ?{id:'opening-office-door',position:[B4_OFFICE.door.x0-.35,B4_OFFICE.floorTop+1.15,B4_OFFICE.door.centre] as [number,number,number],label:"Open the principal's office"}
+   ?{id:'opening-office-door',position:[doorSideX,B4_OFFICE.floorTop+1.15,B4_OFFICE.door.centre] as [number,number,number],label:"Open the principal's office"}
    :null;
   const laptopItem={id:'opening-laptop',position:[B4_OFFICE.laptop.x,B4_OFFICE.laptop.y,B4_OFFICE.laptop.z] as [number,number,number],label:'Pick up the presentation MacBook'};
   // A player who walks to B4 5F before the errand used to find nothing interactable at
@@ -375,15 +382,22 @@ export function createOpeningExperience(
   // notice below keeps the office unenterable — the abduction stays armed by the errand,
   // never by walking in (Addendum 5 C.3) — but says why, so the room is not a dead end.
   const earlyDoor=!story.laptop_acquired&&story.stage!=='to_b6'&&atFifth
-   ?{id:'opening-office-locked',position:[B4_OFFICE.door.x0-.35,B4_OFFICE.floorTop+1.15,B4_OFFICE.door.centre] as [number,number,number],label:"The principal's office is locked"}
+   ?{id:'opening-office-locked',position:[doorSideX,B4_OFFICE.floorTop+1.15,B4_OFFICE.door.centre] as [number,number,number],label:"The principal's office is locked"}
    :null;
   const item=story.stage==='to_b5'?earlyDoor??{id:'opening-staff',position:O.staff,label:'Speak to the coordinator'}:earlyDoor??repeat??doorItem??(story.stage==='to_b6'?laptopItem:null);
   if(!item)return null;
-  const origin=g.body.position.clone().add(new T.Vector3(0,1.64,0)),point=new T.Vector3(...item.position).add(new T.Vector3(0,item.id.startsWith('opening-staff')?1.3:.1,0)),offset=point.clone().sub(origin),distance=offset.length();
+  targetOrigin.copy(g.body.position).setY(g.body.position.y+1.64);
+  targetPoint.set(item.position[0],item.position[1]+(item.id.startsWith('opening-staff')?1.3:.1),item.position[2]);
+  targetOffset.subVectors(targetPoint,targetOrigin);
+  const distance=targetOffset.length();
   if(distance>2.7)return null;
-  const facing=new T.Vector3(-Math.sin(g.yaw)*Math.cos(g.pitch),-Math.sin(g.pitch),-Math.cos(g.yaw)*Math.cos(g.pitch));
-  if(distance>.02&&facing.dot(offset.clone().normalize())<.80)return null;
-  const ray=new T.Raycaster(origin,offset.normalize(),.03,Math.max(.03,distance-.15));if(ray.intersectObjects(explorer.world.meshes,false).length)return null;return item;
+  targetFacing.set(-Math.sin(g.yaw)*Math.cos(g.pitch),-Math.sin(g.pitch),-Math.cos(g.yaw)*Math.cos(g.pitch));
+  if(distance>.02){
+   targetOffset.divideScalar(distance);
+   if(targetFacing.dot(targetOffset)<.80)return null;
+  }else targetOffset.set(0,0,-1);
+  targetRay.set(targetOrigin,targetOffset);targetRay.near=.03;targetRay.far=Math.max(.03,distance-.15);
+  if(targetRay.intersectObjects(explorer.world.meshes,false).length)return null;return item;
  }
  function readAlert(showPanel:boolean){
   transition('read_alert');runtime={...runtime,agent_chat_unlocked:true};worldThreat=loadWorldThreat();if(worldThreat.phase==='clear'){worldThreat=sealWorld();runtime={...runtime,curtain_deployed:true};atmo()?.startIncident();audio.openingAmbience('dark');}if(showPanel){modal='computer';computerPage='agent';}audio.openingCue('unlock');persist(true);
@@ -446,7 +460,7 @@ export function createOpeningExperience(
   if(story.laptop_acquired||g.inventory.slots.some(s=>s?.itemId==='macbook-air-13-silver'))return outcome(false,'already_acquired','The laptop is already in your backpack.');
   if(story.stage!=='to_b6')return outcome(false,'wrong_stage','The presentation MacBook is not available yet.');
   const free=g.inventory.slots.findIndex(s=>s===null);if(free<0)return outcome(false,'inventory_full','Make room in your backpack first.');
-  g.inventory.slots[free]={itemId:'macbook-air-13-silver',instanceId:'opening-macbook-'+crypto.randomUUID(),count:1};g.inventory.revision++;if(free<9)g.inventory.select(free);else{g.inventory.move(free,0);g.inventory.select(0);}
+  g.inventory.slots[free]={itemId:'macbook-air-13-silver',instanceId:'opening-macbook-'+randomId(),count:1};g.inventory.revision++;if(free<9)g.inventory.select(free);else{g.inventory.move(free,0);g.inventory.select(0);}
   transition('take_laptop');incidentQueued=true;incidentClock=0;disturbancePlayed=false;notify('MacBook Air collected · C to open · E for backpack');audio.play('collect');persist(true);return outcome(true,'laptop_acquired','MacBook Air collected.');
  }
  function computer(page:'map'|'tasks'|'clues'|'submit'|'agent'='tasks'):Outcome{
@@ -492,7 +506,7 @@ export function createOpeningExperience(
   */
  function placeAtCheckpoint(id:OpeningCheckpoint){
   const at=checkpointPose(id),[x,y,z]=at.position;
-  const floor=checkpointCampaign(id)?explorer.world.support(x,z,y+.6):null;
+  const floor=checkpointCampaign(id)?explorer.world.floorAt(x,z,y+.6):null;
   pose(floor===null?at.position:[x,floor,z],at.yaw);
  }
  function startAtCheckpoint(id:OpeningCheckpoint){
@@ -502,13 +516,13 @@ export function createOpeningExperience(
   worldThreat=resetWorldThreat();
   story=next;runtime=syncRuntimeWithStory(createOpeningRuntime(),story);
   g.inventory.slots.fill(null);g.inventory.selectedHotbar=0;g.inventory.revision++;
-  if(story.laptop_acquired){g.inventory.slots[0]={itemId:'macbook-air-13-silver',instanceId:'opening-macbook-'+crypto.randomUUID(),count:1};g.inventory.select(0);}
+  if(story.laptop_acquired){g.inventory.slots[0]={itemId:'macbook-air-13-silver',instanceId:'opening-macbook-'+randomId(),count:1};g.inventory.select(0);}
   g.view='first';modal=null;failed=false;hitGrace=0;respawnGrace=OPENING_RESPAWN_GRACE_SECONDS;
   staffTalkStarted=false;staffTalkDone=story.stage!=='to_b5';staffTalkClock=0;staffTalkLine=0;staffVoiceStarted=false;acceptVoicePlayed=false;acceptVoiceBusy=false;
   incidentQueued=false;incidentClock=0;disturbancePlayed=false;
   npcs.reset();fleet.reset();resetCrowd(story.stage);resetLift();resetOffice();
   // Campaign checkpoints sit on other parts of the campus: settle them on the walkable floor there.
-  const at=checkpointPose(id),[px,py,pz]=at.position,floor=checkpointCampaign(id)?explorer.world.support(px,pz,py+.6):null;pose(floor===null?at.position:[px,floor,pz],at.yaw);
+  const at=checkpointPose(id),[px,py,pz]=at.position,floor=checkpointCampaign(id)?explorer.world.floorAt(px,pz,py+.6):null;pose(floor===null?at.position:[px,floor,pz],at.yaw);
   saveMessage='Checkpoint: '+CHECKPOINT_LABELS[id]+'.';
   announceSave();
   if(runtime.curtain_deployed){atmo()?.startIncident();audio.openingAmbience('dark');}
@@ -523,14 +537,22 @@ export function createOpeningExperience(
   * inside a chase.
   */
  function respawnAtCheckpoint(id:OpeningCheckpoint){
-  const at=checkpointPose(id),[px,py,pz]=at.position,floor=checkpointCampaign(id)?explorer.world.support(px,pz,py+.6):null;
+  const at=checkpointPose(id),[px,py,pz]=at.position,floor=checkpointCampaign(id)?explorer.world.floorAt(px,pz,py+.6):null;
   pose(floor===null?at.position:[px,floor,pz],at.yaw);
   fleet.reset();hitGrace=0;respawnGrace=OPENING_RESPAWN_GRACE_SECONDS;
  }
  function restart(){
-  try{const raw=localStorage.getItem(OPENING_SAVE_KEY);if(raw)localStorage.setItem(OPENING_SAVE_KEY+'.backup.'+Date.now(),raw);localStorage.setItem(writerKey,writerToken);protectedSave=false;ownsSave=true;}catch{notify('Could not back up the save. Restart cancelled.');return;}
+  try{
+   const backupPrefix=OPENING_SAVE_KEY+'.backup.';
+   const backups:string[]=[];
+   for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(backupPrefix))backups.push(k);}
+   backups.sort();
+   while(backups.length>=2){const old=backups.shift();if(old)localStorage.removeItem(old);}
+   const raw=localStorage.getItem(OPENING_SAVE_KEY);if(raw)localStorage.setItem(backupPrefix+Date.now(),raw);
+   localStorage.setItem(writerKey,writerToken);protectedSave=false;ownsSave=true;
+  }catch{notify('Could not back up the save. Restart cancelled.');return;}
   getCampaign?.()?.reset();
-  audio.story?.reset();audio.stopPreviews();
+  audio.stopScore();audio.stopMusic();audio.story?.reset();audio.stopPreviews();
   worldThreat=resetWorldThreat();story=createOpeningState();runtime=createOpeningRuntime();g.inventory.slots.fill(null);g.inventory.selectedHotbar=0;g.inventory.revision++;g.records.clear();g.last=null;failed=false;incidentClock=0;disturbancePlayed=false;incidentQueued=false;hitGrace=0;respawnGrace=0;walked=0;subtitleSeconds=0;titleSeconds=0;staffTalkStarted=false;staffTalkDone=false;staffTalkClock=0;staffTalkLine=0;staffVoiceStarted=false;acceptVoicePlayed=false;acceptVoiceBusy=false;repeatVoiceBusy=false;npcs.reset();fleet.reset();resetCrowd(story.stage);resetLift();resetOffice();modal=null;explorer.closePanel();safePose();atmo()?.reset();audio.openingAmbience('day');audio.stopOpeningCues();persist(true);
  }
  function beginIncident(announce=true){
@@ -555,7 +577,7 @@ export function createOpeningExperience(
   else if(action==='recover')recoverFromCatch(true);
   else if(action==='restart')restart();
   else if(action==='save'){claimSave();announceSave();}
-  else if(action==='safe'){explorer.pause('opening_safe_checkpoint');safePose();fleet.reset();failed=false;modal=null;g.closePanel();persist(true);}
+  else if(action==='safe'){explorer.pause('opening_safe_checkpoint');if(requestedCheckpoint)respawnAtCheckpoint(requestedCheckpoint);else safePose();fleet.reset();failed=false;modal=null;explorer.closePanel();persist(true);}
   else if(action==='settings')open('settings');
   else if(action==='map'||action==='computer'){const r=computer(action==='map'?'map':'tasks');if(!r.ok)notify(r.message);}
   else if(action==='replay_voice'&&modal==='staff'&&story.stage==='to_b5')startStaffIntro(true);
@@ -591,7 +613,7 @@ export function createOpeningExperience(
   // checkpoint start at `b6` lands directly on `to_b6` and is armed on its first tick.
   setOfficeArmed(story.stage!=='crowd'&&story.stage!=='to_b5');
   if(modal!=='caught'&&failed)failed=false;
-  if(story.stage==='to_b5'&&!staffTalkStarted&&!staffTalkDone&&!g.panel&&!g.inventoryOpen&&!g.paused&&g.body.position.z<-58.45&&g.body.position.z>-62.6&&g.body.position.distanceTo(new T.Vector3(...O.staff))<6.5){
+  if(story.stage==='to_b5'&&!staffTalkStarted&&!staffTalkDone&&!g.panel&&!g.inventoryOpen&&!g.paused&&g.body.position.z<-58.45&&g.body.position.z>-62.6&&g.body.position.distanceTo(staffAnchor)<6.5){
    startStaffIntro();
   }
   if(staffTalkStarted&&!staffTalkDone){
@@ -627,7 +649,7 @@ export function createOpeningExperience(
    if(result.caught&&!failed&&respawnGrace<=0)catchPlayer();
    if(runtime.hearts>0&&runtime.hearts<=4){heartbeatClock+=dt;if(heartbeatClock>1.15){heartbeatClock=0;audio.openingCue('heartbeat');}}
   }
-  if(!failed&&story.stage==='to_b4'&&g.body.position.distanceTo(new T.Vector3(...O.handoff))<2.2){
+  if(!failed&&story.stage==='to_b4'&&g.body.position.distanceTo(handoffAnchor)<2.2){
    transition('reach_b4');runtime={...runtime,agent_chat_unlocked:true};handOff();
    audio.story?.ending();
    window.dispatchEvent(new CustomEvent('campus-opening-handoff',{detail:{event:'opening.building4_reached',flags:{invitation_read:story.invitation_read,laptop_acquired:story.laptop_acquired,campus_alert_triggered:story.campus_alert_triggered},laptopInstanceId:g.inventory.slots.find(s=>s?.itemId==='macbook-air-13-silver')?.instanceId,anchor:'opening-building4-entrance'}}));
@@ -714,7 +736,7 @@ export function createOpeningExperience(
   // before the scenario tick while paused — so a tick-owned reset never fired (owner,
   // 2026-11-25: the dinner guests were still in the hall during the replay). `update()`
   // runs on paused frames too. The same flag forces the prologue score below.
-  if(prologueActive!==wasPrologueActive){wasPrologueActive=prologueActive;resetCrowd(prologueActive?'crowd':story.stage);}
+  if(prologueActive!==wasPrologueActive){wasPrologueActive=prologueActive;resetCrowd(prologueActive?'crowd':story.stage);npcs.reset();}
   // F opens the letter immediately. A few steps also open it for touch and new players.
   if(active&&!g.paused&&!g.panel&&!g.inventoryOpen){
    const px=g.body.position.x,pz=g.body.position.z,step=Math.hypot(px-lastWalkX,pz-lastWalkZ);

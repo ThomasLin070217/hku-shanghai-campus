@@ -3,7 +3,7 @@ import type {Settings} from './save';
 import type {Gait} from '../characters/gait';
 import {STORY_AUDIO_URLS} from './storyAudioAssets';
 import {StoryAudio,OPENING_AUDIO_NAMES} from './storyAudio';
-import {type Point,type Room,roomAt,roomSends,floorAt,prepareStep} from './acoustics';
+import {type Point,type Room,roomAt,roomSends,floorAt} from './acoustics';
 const audioUrls:Record<string,URL>={
  'select':new URL('../../assets/audio/select.wav',import.meta.url),
  'equip':new URL('../../assets/audio/equip.wav',import.meta.url),
@@ -51,6 +51,7 @@ export class CampusAudio {
  private shots=new Map<AudioBufferSourceNode,{group:string;gain:GainNode;panner?:PannerNode;preview:boolean}>();
  /** The chapter's current looping score on the music bus; replaced, never stacked. */
  private score:{source:AudioBufferSourceNode;gain:GainNode}|null=null;
+ private musicToken=0;
  /** Loops a chapter owns through this mixer (a room hum): pause, mute and the group volume apply. */
  private mixLoops=new Map<string,{source:AudioBufferSourceNode;gain:GainNode;level:number;name:string}>();
  /** The page's live mixer, so a chapter can route a cue without carrying an audio handle. */
@@ -68,11 +69,13 @@ export class CampusAudio {
   * other, because a chapter cue outlives any single shot in the 16-voice budget.
   */
  playMusicCue(name:string,loop=false){
+  const token=loop?++this.musicToken:this.musicToken;
   this.loadAudioNames([name]).then(()=>{
+   if(loop&&token!==this.musicToken)return;
    const c=this.context;if(!c||this.disposed||c.state!=='running'||document.hidden)return;
    const buffer=this.buffers.get(name);if(!buffer)return;
    // Only a looping bed is "the current score"; a one-shot stinger must survive stopMusic.
-   if(loop)this.stopMusic(.8);
+   if(loop)this.stopMusic(.8,false);
    const source=c.createBufferSource(),volume=c.createGain();
    source.buffer=buffer;source.loop=loop;
    volume.gain.value=0;volume.gain.setTargetAtTime(.5,c.currentTime,.05);
@@ -83,19 +86,9 @@ export class CampusAudio {
    this.counts[name]=(this.counts[name]??0)+1;
   });
  }
- /**
-  * The one way a chapter or the credits takes the score. A looping bed goes to the
-  * story bus, which already crossfades and ducks the opening's cues; anything the
-  * story bus is not running for (its pause at the credits, a headless or silent
-  * start) falls through to the shared music bus, so the cue is never lost.
-  */
  playScore(name:string,loop=true){
-  // A checkpoint auto-start ticks the chapters before the first gesture, when there is
-  // still no AudioContext. The chapter has already latched its bed, so dropping the
-  // request would leave the whole run on the opening's stage mapping: remember it and
-  // let `flushScore` apply it the moment the mixer starts running.
   if(!this.context||this.context.state!=='running'){if(loop)this.pendingScore=name;return;}
-  if(loop&&this.story&&this.active&&!this.story.suspended){this.story.setScore(name);return;}
+  if(loop&&this.story&&this.active&&!this.story.suspended){this.stopMusic(.25);this.story.setScore(name);return;}
   this.playMusicCue(name,loop);
  }
  /** A chapter bed that arrived before the mixer had a running context. */
@@ -104,12 +97,15 @@ export class CampusAudio {
  private flushScore(){
   const name=this.pendingScore;if(!name)return;
   this.pendingScore=null;
-  if(this.story)this.story.setScore(name);else this.playMusicCue(name,true);
+  if(this.story){this.stopMusic(.25);this.story.setScore(name);}else this.playMusicCue(name,true);
  }
  /** Hands the bed back to the opening's stage mapping and clears any music-bus score. */
  stopScore(){this.pendingScore=null;this.story?.setScore(null);this.stopMusic();}
+ /** True while a standalone music-bus looping score is active. */
+ get hasStandaloneScore(){return this.score!==null;}
  /** Fade the current chapter score out; a following playMusicCue crosses into its own cue. */
- stopMusic(fade=.6){
+ stopMusic(fade=.6,bumpToken=true){
+  if(bumpToken)this.musicToken++;
   const current=this.score;this.score=null;
   if(!current||!this.context)return;
   const t=this.context.currentTime,gain=current.gain.gain;
@@ -377,6 +373,6 @@ export class CampusAudio {
    counts:{...this.counts},failed:this.failed,failedFiles:[...this.failedFiles],loading:[...this.pending.keys()],loaded:this.buffers.size,total:Object.keys(this.urls).length,voiceCount:this.voiceCount,story:this.story?.diagnostics??null,
    buffers:[...this.buffers].map(([name,b])=>({name,duration:b.duration,channels:b.numberOfChannels,sampleRate:b.sampleRate,decodedBytes:b.length*b.numberOfChannels*4})),gains};
  }
- dispose(){if(this.disposed)return;this.disposed=true;this.dialogueDuck=1;document.removeEventListener('visibilitychange',this.visibility);this.stopPreviews();this.stopShots(undefined,true);for(const loop of this.mixLoops.values()){try{loop.source.stop();}catch{/* already ended */}try{loop.source.disconnect();loop.gain.disconnect();}catch{/* already released */}}this.mixLoops.clear();if(CampusAudio.live===this)CampusAudio.live=null;this.story?.dispose();for(const {abort}of this.pending.values())abort.abort();try{this.ambient?.stop();}catch{}this.ambient?.disconnect();this.ambient=null;if(this.openingAmbienceNodes){for(const o of this.openingAmbienceNodes.osc){try{o.stop();}catch{}o.disconnect();}try{this.openingAmbienceNodes.noise?.stop();}catch{}this.openingAmbienceNodes.noise?.disconnect();this.openingAmbienceNodes.filter?.disconnect();this.openingAmbienceNodes=null;}this.openingAmbienceGain?.disconnect();this.openingAmbienceGain=null;this.capture?.stream.getTracks().forEach(t=>t.stop());this.capture?.disconnect();this.master?.disconnect();this.stepGate?.disconnect();this.ambientGate?.disconnect();Object.values(this.groups).forEach(g=>g.disconnect());this.buffers.clear();void this.context?.close();}
+ dispose(){if(this.disposed)return;this.disposed=true;this.dialogueDuck=1;document.removeEventListener('visibilitychange',this.visibility);this.stopMusic(0);this.sends?.dispose();this.sends=undefined;this.stopPreviews();this.stopShots(undefined,true);for(const loop of this.mixLoops.values()){try{loop.source.stop();}catch{/* already ended */}try{loop.source.disconnect();loop.gain.disconnect();}catch{/* already released */}}this.mixLoops.clear();if(CampusAudio.live===this)CampusAudio.live=null;this.story?.dispose();for(const {abort}of this.pending.values())abort.abort();try{this.ambient?.stop();}catch{}this.ambient?.disconnect();this.ambient=null;if(this.openingAmbienceNodes){for(const o of this.openingAmbienceNodes.osc){try{o.stop();}catch{}o.disconnect();}try{this.openingAmbienceNodes.noise?.stop();}catch{}this.openingAmbienceNodes.noise?.disconnect();this.openingAmbienceNodes.filter?.disconnect();this.openingAmbienceNodes=null;}this.openingAmbienceGain?.disconnect();this.openingAmbienceGain=null;this.capture?.stream.getTracks().forEach(t=>t.stop());this.capture?.disconnect();this.master?.disconnect();this.stepGate?.disconnect();this.ambientGate?.disconnect();Object.values(this.groups).forEach(g=>g.disconnect());this.buffers.clear();void this.context?.close();}
 
 }

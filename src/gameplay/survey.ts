@@ -14,7 +14,7 @@ export class Survey {
  private cachedLandmarks:Landmark[]|null=null;
  private ray=new T.Raycaster();
  invalidateLandmarks(){this.cachedLandmarks=null;}
- get landmarks(){return this.cachedLandmarks??=campusLandmarks(this.game.buildings,this.game.site??SITE).map(l=>({...l,position:[l.position[0],this.game.body.world.support(l.position[0],l.position[2],0)??0,l.position[2]] as [number,number,number]}));}
+ get landmarks(){return this.cachedLandmarks??=campusLandmarks(this.game.buildings,this.game.site??SITE).map(l=>({...l,position:[l.position[0],this.game.body.world.floorAt(l.position[0],l.position[2],0)??0,l.position[2]] as [number,number,number]}));}
  get equipped(){return this.game.inventory.equipped?.itemId==='macbook-air-13-silver';}
  emit(kind:string,message:string){this.events.push({kind,message});if(this.events.length>20)this.events.shift();this.game.event('survey',message,{kind});}
  target(){

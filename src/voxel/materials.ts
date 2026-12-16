@@ -71,11 +71,13 @@ function grainSubtree(root:T.Object3D,done:Set<T.Material>){
   if(o instanceof T.Mesh){
    const mats=Array.isArray(o.material)?o.material:[o.material];let grained=false;
    for(const m of mats){
-    if(!(m instanceof T.MeshStandardMaterial)||m.map)continue;
+    if(!(m instanceof T.MeshStandardMaterial))continue;
+    if(m.map){if(/^Interior_grain_/.test(m.map.name))grained=true;continue;}
     if(m.emissiveIntensity&&m.emissive&&m.emissive.getHex()!==0)continue;
     const kind=grainKind(m.name.toLowerCase());if(!kind)continue;
     if(m.userData.surfaceRole==='glass')continue;
-    if(!done.has(m)){if(!grains.has(kind))grains.set(kind,interiorGrain(kind));m.map=grains.get(kind)!;m.needsUpdate=true;done.add(m);grained=true;}
+    if(!done.has(m)){if(!grains.has(kind))grains.set(kind,interiorGrain(kind));m.map=grains.get(kind)!;m.needsUpdate=true;done.add(m);}
+    grained=true;
    }
    // 1 m per grain tile: 64 texels → 1.6 cm, which is finish scale rather than a pattern.
    if(grained)pixelUV(o.geometry,1);

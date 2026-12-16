@@ -234,7 +234,7 @@
       "reload": "passed"
     },
     "HKU-Shanghai-Opening": {
-      "bytes": 35613376,
+      "bytes": 35617232,
       "before": {
         "triangles": 343930,
         "meshes": 1652,
@@ -654,7 +654,7 @@
       "reload": "passed"
     },
     "B05-4F-Stepped-Lounge": {
-      "bytes": 380300,
+      "bytes": 380348,
       "before": {
         "triangles": 4080,
         "meshes": 20,
@@ -780,7 +780,7 @@
       "reload": "passed"
     },
     "Observed-Keyboard-Wall-Lounge": {
-      "bytes": 11099856,
+      "bytes": 11099892,
       "before": {
         "triangles": 116342,
         "meshes": 350,

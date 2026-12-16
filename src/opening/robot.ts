@@ -556,7 +556,7 @@ function graphFor(world:Navigation,route:readonly (readonly number[])[],approach
  const nodes:GraphNode[]=[];
  const add=(x:number,z:number,name:string)=>{
   if(nodes.some(n=>Math.abs(n.x-x)<0.01&&Math.abs(n.z-z)<0.01))return;
-  nodes.push({x,z,y:world.support(x,z,C.maxStep)??0,name});
+  nodes.push({x,z,y:world.floorAt(x,z,C.maxStep)??0,name});
  };
  const isDefault=routeSignature(route)===DEFAULT_ROUTE_SIGNATURE;
  for(const [x,,z] of route)add(x,z,'patrol');
@@ -569,7 +569,7 @@ function graphFor(world:Navigation,route:readonly (readonly number[])[],approach
  for(const [x,,z]of approach)add(x,z,'deployment');
  const links:number[][]=nodes.map(()=>[]);
  const edges:GraphEdge[]=[];
- const probe=new CharacterPhysics(world);
+ const probe=new CharacterPhysics(world,false);
  const walkable=(a:number,b:number)=>{
   const goal=nodes[b];
   probe.position.set(nodes[a].x,nodes[a].y,nodes[a].z);
@@ -697,7 +697,7 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
  const patrolRoute=options.route??O.patrol;
  const startingIndex=Math.max(0,Math.min(patrolRoute.length-1,Math.round(options.startIndex??0)));
  const graph=graphFor(world,patrolRoute,options.approach);
- const body=new CharacterPhysics(world);
+ const body=new CharacterPhysics(world,false);
  const ray=new T.Raycaster();
  const eye=new T.Vector3();
  const scratch=new T.Vector3();
@@ -912,7 +912,7 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
   const steps=Math.max(2,Math.ceil(len/.25));
   for(let i=1;i<=steps;i++){
    const t=i/steps,x=ax+dx*t,z=az+dz*t;
-   const h=world.support(x,z,probe+C.maxStep);
+   const h=world.floorAt(x,z,probe+C.maxStep);
    if(h===null)return false;
    if(h>probe+C.maxStep+.001||h<probe-C.maxDrop-.001)return false;
    if(world.blocked(x,z,h))return false;
@@ -1008,7 +1008,7 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
  };
 
  const walkablePoint=(x:number,z:number,fromY:number)=>{
-  const h=world.support(x,z,fromY+C.maxStep);
+  const h=world.floorAt(x,z,fromY+C.maxStep);
   if(h===null||Math.abs(h-fromY)>C.maxStep)return false;
   return !world.blocked(x,z,h);
  };
@@ -1060,7 +1060,7 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
 
  const poseInitial=()=>{
   const [px,,pz]=options.approach?.[0]??patrolRoute[startingIndex];
-  body.position.set(px,world.support(px,pz,C.maxStep)??0,pz);
+  body.position.set(px,world.floorAt(px,pz,C.maxStep)??0,pz);
   body.velocity.set(0,0,0);body.grounded=true;body.contacts=[];
   patrolIndex=options.approach?.length?startingIndex:(startingIndex+1)%patrolRoute.length;
   const next=patrolRoute[patrolIndex];
@@ -1073,17 +1073,19 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
 
  function updateSector(){
   const count=sectorCount;
+  const halfAngle=ROBOT.halfAngle*(options.angleScale??1);
+  const visualRange=ROBOT.scanVisualRange*(options.rangeScale??1);
   const probeY=body.position.y+ROBOT.scanProbeHeight;
   const origin=wedgeOrigin.set(body.position.x,probeY,body.position.z);
   for(let i=0;i<count;i++){
    const t=count===1?0:i/(count-1);
-   const angle=scanYaw+(t*2-1)*ROBOT.halfAngle;
+   const angle=scanYaw+(t*2-1)*halfAngle;
    const dx=-Math.sin(angle),dz=-Math.cos(angle);
    ray.set(origin,wedgeDirection.set(dx,0,dz));
-   ray.near=0.02;ray.far=ROBOT.scanVisualRange;
+   ray.near=0.02;ray.far=visualRange;
    const hits=ray.intersectObjects(world.meshes,false);
    // Land short of the blocker, so the drawn wedge always stays inside what the eye can actually see.
-   const length=hits.length?Math.min(ROBOT.scanVisualRange,Math.max(0.35,hits[0].distance-Math.max(.12,Math.min(.4,hits[0].distance*.1)))):ROBOT.scanVisualRange;
+   const length=hits.length?Math.min(visualRange,Math.max(0.35,hits[0].distance-Math.max(.12,Math.min(.4,hits[0].distance*.1)))):visualRange;
    sectorPositions[(i+1)*3]=dx*length;
    sectorPositions[(i+1)*3+1]=ROBOT.scanVisualHeight;
    sectorPositions[(i+1)*3+2]=dz*length;
@@ -1202,7 +1204,7 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
     }else{
      scanYaw=turnToward(scanYaw,moveYaw+Math.sin(scanClock*ROBOT.sweepRate)*ROBOT.sweep,ROBOT.turnRate*dt);
      const [tx,,tz]=patrolRoute[patrolIndex];
-     if(following(tx,tz,ROBOT.patrolReach,ROBOT.patrolSpeed,dt)){
+     if(following(tx,tz,ROBOT.patrolReach,ROBOT.patrolSpeed*(options.speedScale??1),dt)){
       patrolIndex=(patrolIndex+1)%patrolRoute.length;route=[];routeClock=0;dwell=ROBOT.patrolDwell;
      }
     }
@@ -1212,14 +1214,14 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
    case 'chase':{
     let goalX=seen?player.x:lastSeen.x,goalZ=seen?player.z:lastSeen.z;
     if(seen){
-     // Bounded aim-ahead only: capture still checks the real player position, and the
-     // predicted point must be on walkable ground before it is used.
-     const ox=playerVelocity.x*ROBOT.interceptLead,oz=playerVelocity.z*ROBOT.interceptLead;
+     // Bounded aim-ahead only: fade lead out at close range so point-blank chase closes directly onto the player.
+     const leadBlend=Math.min(1,Math.max(0,(gap-ROBOT.capture)/2));
+     const ox=playerVelocity.x*ROBOT.interceptLead*leadBlend,oz=playerVelocity.z*ROBOT.interceptLead*leadBlend;
      const lead=Math.hypot(ox,oz);
      if(lead>0.02){
       const k=lead>ROBOT.interceptMax?ROBOT.interceptMax/lead:1;
       const ax=player.x+ox*k,az=player.z+oz*k;
-      const h=world.support(ax,az,player.y+C.maxStep);
+      const h=world.floorAt(ax,az,player.y+C.maxStep);
       if(h!==null&&Math.abs(h-player.y)<=C.maxStep&&!world.blocked(ax,az,h)){goalX=ax;goalZ=az;}
      }
     }

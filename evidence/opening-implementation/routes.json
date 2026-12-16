@@ -61,9 +61,9 @@
   },
   {
     "name": "findPath busExit -> staff",
-    "length": 118.027,
+    "length": 117.337,
     "points": 9,
-    "visited": 2633,
+    "visited": 2421,
     "end": [
       63.35,
       0.02,
@@ -72,9 +72,9 @@
   },
   {
     "name": "findPath staff -> B6 lift",
-    "length": 103.592,
+    "length": 103.157,
     "points": 8,
-    "visited": 1731,
+    "visited": 1756,
     "end": [
       2.3,
       5.1,
@@ -85,7 +85,7 @@
     "name": "findPath B6 lift -> staff",
     "length": 103.758,
     "points": 9,
-    "visited": 1120,
+    "visited": 1217,
     "end": [
       63.35,
       0.02,
@@ -94,9 +94,9 @@
   },
   {
     "name": "findPath staff -> handoff",
-    "length": 130.827,
-    "points": 8,
-    "visited": 2315,
+    "length": 123.211,
+    "points": 9,
+    "visited": 2392,
     "end": [
       58,
       0.08,
@@ -105,9 +105,9 @@
   },
   {
     "name": "findPath B5 door -> handoff",
-    "length": 120.992,
+    "length": 113.622,
     "points": 7,
-    "visited": 2286,
+    "visited": 2305,
     "end": [
       58,
       0.08,
@@ -116,9 +116,9 @@
   },
   {
     "name": "findPath b5safe -> handoff",
-    "length": 120.992,
+    "length": 113.622,
     "points": 7,
-    "visited": 2286,
+    "visited": 2305,
     "end": [
       58,
       0.08,

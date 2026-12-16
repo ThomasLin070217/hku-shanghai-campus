@@ -91,5 +91,5 @@ export function createSceneInspector(o:Options){
  find('scene-download').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(current().json(),null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='HKU-scene-catalog.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  const resize=new ResizeObserver(()=>{if(open&&selected){const e=current().get(selected);if(e)o.frame(box(e));}});resize.observe(o.host);
  labels.hidden=true;
- return{setOpen,focusEntity,show,update,get opened(){return open;},get selected(){return selected;},get registry(){return current();},dispose(){events.abort();resize.disconnect();summaryTiles.dispose();summaryBars.dispose();panel.remove();labels.remove();highlighter.removeFromParent();highlighter.geometry.dispose();(highlighter.material as T.Material).dispose();}};
+ return{setOpen,focusEntity,show,update,get opened(){return open;},get selected(){return selected;},get registry(){return current();},dispose(){events.abort();resize.disconnect();summaryTiles.dispose();summaryBars.dispose();table.dispose();panel.remove();labels.remove();highlighter.removeFromParent();highlighter.geometry.dispose();(highlighter.material as T.Material).dispose();}};
 }

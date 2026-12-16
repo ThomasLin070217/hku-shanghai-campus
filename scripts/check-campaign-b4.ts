@@ -18,6 +18,7 @@ import {disposeAsset} from '../src/model/buildCampus';
 import {firstPersonVisible} from '../src/exploration/viewmodel';
 import {CAMPUS_SUN_POSITION} from '../src/viewer/siteViewer';
 import {seatKeycap} from '../src/opening/keycapMotion';
+import {keyboardRecovery} from '../src/campaign/keyboardRecovery';
 
 // (a) Pure puzzle rules.
 {
@@ -61,6 +62,22 @@ import {seatKeycap} from '../src/opening/keycapMotion';
 {
  const cap=new T.Group(),rest=new T.Vector3(1,2,.073);
  for(const elapsed of [0,225,450]){seatKeycap(cap,rest,elapsed);assert.ok(Math.abs(cap.position.z-rest.z)<1e-9,`seat t=${elapsed}: cap z ${cap.position.z} vs rest ${rest.z}`);}
+}
+// A returned stool stands on its foot again, including with reduced motion.
+for(const instant of [true,false]){
+ const row=new T.Group();
+ const caps=[...B4_PHRASE].map((label,i)=>{
+  const cap=new T.Group();cap.userData.label=label;cap.position.x=i;row.add(cap);return cap;
+ });
+ const recovery=keyboardRecovery(caps,''),cap=caps[0];
+ const floor=cap.position.clone(),upright=cap.quaternion.clone();
+ assert.ok(recovery.pick('I')&&recovery.insertWrong('I',1,instant));
+ recovery.update(1.2);
+ assert.ok(recovery.remove('I',instant));
+ recovery.update(1.2);
+ assert.ok(!recovery.flying&&recovery.loose('I'));
+ assert.ok(cap.position.distanceTo(floor)<1e-6&&cap.quaternion.angleTo(upright)<1e-6,
+  'returning a wrong letter must restore its original upright pose');
 }
 console.log('PASS b4 puzzle rules');
 

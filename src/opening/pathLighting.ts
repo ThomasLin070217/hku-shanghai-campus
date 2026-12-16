@@ -41,6 +41,7 @@ export function pathLighting(scene:T.Scene,root:T.Group){
      float r=dot(q,q);
      float light=${halo?'0.34*exp(-5.*r)+0.66*exp(-62.*r)':'0.32*exp(-3.8*r)'};
      gl_FragColor=vec4(1.,.70,.34,fade*light*(1.-smoothstep(.65,1.,r)));
+     #include <colorspace_fragment>
     }`
   });
   const batch=new T.InstancedMesh(new T.PlaneGeometry(),material,fixtures.length);
@@ -59,5 +60,5 @@ export function pathLighting(scene:T.Scene,root:T.Group){
   for(const b of batches)b.visible=dark>0;
   for(const [m,day] of levels)m.emissiveIntensity=T.MathUtils.lerp(day,m.name==='Night_warm lamps'?2.5:.48,dark);
  }
- return {update,dispose(){update(0);for(const b of batches)b.dispose();}};
+ return {update,dispose(){update(0);for(const b of batches){b.geometry.dispose();(b.material as T.Material).dispose();b.dispose();}}};
 }

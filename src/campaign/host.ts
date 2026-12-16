@@ -108,6 +108,12 @@ export function createCampaignHost(o:CampaignHostOptions){
   return true;
  }
  function reset(){detachAll();state=null;try{storage?.removeItem(CAMPAIGN_SAVE_KEY);}catch{/* Nothing to clear. */}}
+ /** Re-read the campaign save after another tab took ownership and wrote newer progress. */
+ function reload(){
+  const latest=load();
+  if(latest?.deviceId===state?.deviceId&&latest?.stage===state?.stage)return;
+  detachAll();state=latest;if(state)sync();
+ }
  function update(dt:number){
   if(!state)return;
   frameObjective=undefined;
@@ -153,7 +159,7 @@ export function createCampaignHost(o:CampaignHostOptions){
    return point?[...point] as [number,number,number]:null;
   },
   attached:()=>[...attached.keys()],
-  start,reset,emit,update,objective,
+  start,reset,reload,emit,update,objective,
   interact:()=>{if(!state)return false;sync();return active()?.interact()??false;},
   playOptions:()=>{
    if(state?.stage==='to_lawn'){

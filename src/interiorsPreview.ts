@@ -5,7 +5,9 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {getGraphicsQuality} from './viewer/graphicsQuality';
 import {buildObservedInterior} from './model/observedInteriors';
 import {buildObservedFeatureRoom, keyboardKeycaps, flipWallTiles} from './model/observedFeatureRooms';
 import {disposeAsset} from './model/buildCampus';
@@ -21,7 +23,7 @@ const rooms = {
   },
   floor13: {
     build: () => buildObservedInterior('floor13'),
-    note: 'IMG_4347 04:49–05:00 · 13th-floor grey lift lobby, wood pantry cabinet, microwave, long table and round pendant light.',
+    note: '13th-floor grey lift lobby, wood pantry cabinet, microwave, long table and round pendant light.',
     overview: [20, 17, 25], front: [0, 1.64, 11], target: [1, 1.2, 0],
   },
   keyboard: {
@@ -45,13 +47,14 @@ type Room = keyof typeof rooms;
 const host = document.querySelector<HTMLElement>('#stage')!;
 const scene = new T.Scene();
 scene.background = new T.Color(0xeae8de);
-const renderer = new T.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const quality = getGraphicsQuality();
+const renderer = new T.WebGLRenderer({antialias: quality !== 'low', preserveDrawingBuffer: false});
+renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'low' ? 1 : 2));
 renderer.toneMapping = T.ACESFilmicToneMapping;
 // The preview used to be shadowless, so furniture appeared pasted onto the floor even
 // though the game's site viewer has a shadow path. A tight local sun shadow gives this
 // authoring view contact shadows without copying the game's campus-wide 400 m frustum.
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = quality !== 'low';
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 host.append(renderer.domElement);
 let environment:T.WebGLRenderTarget;
@@ -80,6 +83,7 @@ const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new T.Vector2(1, 1), .30, .50, .92);
 composer.addPass(bloom);
+composer.addPass(new OutputPass());
 
 let kind: Room = 'lobby';
 const search = new URLSearchParams(location.search);
@@ -645,6 +649,7 @@ function beep(freq: number, duration: number, type: OscillatorType = 'sine', gai
   amp.gain.exponentialRampToValueAtTime(gain, start + .012);
   amp.gain.exponentialRampToValueAtTime(.0001, start + duration);
   osc.connect(amp).connect(ctx.destination);
+  osc.onended = () => { try { osc.disconnect(); amp.disconnect(); } catch {} };
   osc.start(start);
   osc.stop(start + duration + .03);
 }
@@ -657,11 +662,12 @@ function noiseBurst(duration = .18, gain = .05, delay = 0) {
   amp.gain.setValueAtTime(gain, start);
   amp.gain.exponentialRampToValueAtTime(.0001, start + duration);
   source.connect(amp).connect(ctx.destination);
+  source.onended = () => { try { source.disconnect(); amp.disconnect(); } catch {} };
   source.start(start);
 }
 function playSfx(kind: 'tick' | 'success' | 'unlock' | 'power' | 'insert' | 'chime') {
   try {
-    audio().resume();
+    void audio().resume().catch(() => {});
     if (kind === 'tick') beep(1400, .035, 'square', .022);
     if (kind === 'insert') { beep(760, .055, 'square', .028); noiseBurst(.03, .015); }
     if (kind === 'success') { beep(660, .14, 'sine', .07); beep(990, .22, 'sine', .07, .12); }
@@ -707,7 +713,14 @@ function view(mode:View='overview') {
 
 const roomButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-room]'));
 const corridorButton=document.querySelector<HTMLButtonElement>('#corridor')!;
+const sharedKeep = new T.Group();
+sharedKeep.add(new T.Sprite(new T.SpriteMaterial({map: glowTexture})));
+let roomInitialized = false;
 function select(next: Room) {
+  if (next === kind && roomInitialized) {
+    view(kind==='ringDisplay'?'front':kind==='keyboard'?'keys':kind==='flipWall'?'flip':'overview');
+    return;
+  }
   if (puzzleActive) stopKeyboardPuzzle();
   if (powerLight) { scene.remove(powerLight); powerLight = null; }
   if (workLight) { scene.remove(workLight); workLight = null; }
@@ -716,11 +729,13 @@ function select(next: Room) {
   if (next !== kind) {
     const replacement = rooms[next].build();
     scene.remove(asset);
-    disposeAsset(asset);
+    if (sharedKeep.children.length < 2) sharedKeep.add(new T.LineSegments(new T.BufferGeometry(), selectionMaterial));
+    disposeAsset(asset, sharedKeep);
     kind = next;
     asset = replacement;
     scene.add(asset);
   }
+  roomInitialized = true;
   prepareHinge();
   // The keyboard lounge's pale surfaces need lower local light levels than the
   // blockout rooms; otherwise leather and stone clip before their form reads.
@@ -1154,13 +1169,15 @@ exportButton.onclick = async () => {
 };
 
 function resize() {
+  if (!host.clientWidth || !host.clientHeight) return;
   renderer.setSize(host.clientWidth, host.clientHeight);
   composer.setSize(host.clientWidth, host.clientHeight);
   camera.aspect = host.clientWidth / host.clientHeight;
   camera.updateProjectionMatrix();
   if (Math.abs(camera.aspect - fittedAspect) > .15) view(activeView);
 }
-new ResizeObserver(resize).observe(host);
+const resizeObserver = new ResizeObserver(resize);
+resizeObserver.observe(host);
 resize();
 select(kind);
 if (chapterMode) initChapter();
@@ -1176,5 +1193,20 @@ renderer.setAnimationLoop(() => {
   updateChapter(now);
   updateChapterLighting(dt);
   composer.render();
+});
+window.addEventListener('pagehide', event => {
+  if (event.persisted) return;
+  renderer.setAnimationLoop(null);
+  resizeObserver.disconnect();
+  controls.dispose();
+  if (revealTimer !== null) { clearTimeout(revealTimer); revealTimer = null; }
+  disposeAsset(asset);
+  disposeAsset(sharedKeep);
+  glowTexture.dispose();
+  selectionMaterial.dispose();
+  environment?.dispose();
+  composer.dispose();
+  renderer.dispose();
+  void audioCtx?.close().catch(() => {});
 });
 Object.assign(window, {__INTERIORS: {scene, camera, renderer, controls, select, view:(front=false)=>view(front?'front':'overview'), keysView:()=>view('keys'), stoolView:()=>view('stool'), flipView:()=>view('flip'), revealView:()=>view('reveal'), flipAll, toggleTile, flipSelected, selectAllTiles, clearSelection, reveal:revealWall, resetWall, startPuzzle, resetPuzzle, typeLetter, startFinale, screenOf:(row: number, column: number) => { const tile = tiles.find(item => item.row === row && item.column === column); if (!tile) return null; const world = new T.Vector3(); tile.group.getWorldPosition(world); world.project(camera); const rect = renderer.domElement.getBoundingClientRect(); return {x: rect.left + (world.x * .5 + .5) * rect.width, y: rect.top + (-world.y * .5 + .5) * rect.height}; }, get puzzle() { return {active: puzzleActive, state: puzzleState, inserted: puzzleInserted, typed}; }, get revealState() { return revealState; }, get selection() { return [...selectedTiles].map(tile => `${tile.row}:${tile.column}`); }, get asset() { return asset; }, get caps() { return caps.map(cap => ({label: cap.group.userData.label, phrase: cap.phrase, enter: cap.enter, marked: cap.marked, attached: cap.attached, stool: cap.stool, puzzle: cap.puzzle, lit: cap.lit, position: cap.group.position.toArray(), rotation: cap.group.rotation.toArray().slice(0,3)})); }, get tiles() { return tiles.map(tile => ({row: tile.row, column: tile.column, angle: tile.current, front: tile.group.userData.front, back: tile.group.userData.back})); }, setCap, setAllCaps, togglePhrase, detachV, toggleKey:(label: string) => { const cap = caps.find(item => item.group.userData.label === label); if (cap) setCap(cap, !cap.attached); }, chapter: chapterMode ? { get step() { return chapterStep; }, get device() { return deviceId; }, get breaker() { return breakerPulled; }, get relay() { return relayRestored(deviceId); }, get paired() { return document.querySelector('#chapter-status')?.classList.contains('paired') ?? false; }, pullBreaker, connectMacBook, skip: skipChapterPuzzle, setView: setChapterView } : null}});
