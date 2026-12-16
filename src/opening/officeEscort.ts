@@ -54,7 +54,8 @@ export function createOfficeEscort(scene:T.Scene,guardRig:()=>T.Object3D|undefin
     if(o instanceof T.Mesh){o.castShadow=false;if(o.name==='opening-robot-eye'||o.name==='robot-beacon')o.material=signal;}
    });
    guards.push(model);figures.add(model);
-   const legs=guardLegs[i]=[],arms=guardArms[i]=[];
+   const legs:typeof guardLegs[number]=[],arms:typeof guardArms[number]=[];
+   guardLegs[i]=legs;guardArms[i]=arms;
    for(const token of ['ll','rl']){
     const hip=model.getObjectByName('robot-leg-'+token);
     if(hip)legs.push({hip,knee:model.getObjectByName('robot-knee-'+token)});
