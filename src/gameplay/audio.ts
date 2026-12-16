@@ -40,7 +40,13 @@ export class CampusAudio {
  context:AudioContext|null=null;buffers=new Map<string,AudioBuffer>();ambient:AudioBufferSourceNode|null=null;master:GainNode|null=null;groups:Record<string,GainNode>={};loading:Promise<void>|null=null;
  settings:Settings;counts:Record<string,number>={};failed=false;failedFiles:string[]=[];active=false;ambientStarts=0;events:{kind:string;surface:string;serial:number;time:number;position:number[]}[]=[];
  private room:Room='outside';private sends?:ReturnType<typeof roomSends>;private lastStep=-1;
- private disposed=false;private pending=new Map<string,{abort:AbortController;promise:Promise<void>}>();private previewEpoch=0;private resumeError='';private listenerPose:number[]=[];private stepGate:GainNode|null=null;private ambientGate:GainNode|null=null;private seenSteps=0;private seenLand=0;private previousGait:Gait|null=null;private variant=0;private capture:MediaStreamAudioDestinationNode|null=null;
+ private disposed=false;
+ /** Keep fetched score files compressed until a playback path needs PCM. */
+ private scoreFiles=new Map<string,{abort:AbortController;promise:Promise<ArrayBuffer>;bytes:number}>();
+ private scoreFileBytes=0;
+ private readonly scoreFileBudget=8*1024*1024;
+ private readonly scoreFileLimit=10;
+ private pending=new Map<string,{abort:AbortController;promise:Promise<void>}>();private previewEpoch=0;private resumeError='';private listenerPose:number[]=[];private stepGate:GainNode|null=null;private ambientGate:GainNode|null=null;private seenSteps=0;private seenLand=0;private previousGait:Gait|null=null;private variant=0;private capture:MediaStreamAudioDestinationNode|null=null;
  private openingAmbienceGain:GainNode|null=null;
  private openingAmbienceNodes:{osc:OscillatorNode[];noise:AudioBufferSourceNode|null;filter:BiquadFilterNode|null}|null=null;
  private openingAmbienceMode:'off'|'day'|'dark'='off';
@@ -187,7 +193,9 @@ export class CampusAudio {
    // Invoke resume synchronously within the click, before fetching/decoding.
    const resume=document.hidden?Promise.resolve():this.context.resume().then(()=>{this.resumeError='';},()=>{this.resumeError='The browser has not enabled sound yet. Click to retry.';});
    if(!this.loading){
-    const names=!this.story?Object.keys(audioUrls):retryFailed?[...INITIAL_AUDIO_NAMES,...this.failedFiles]:INITIAL_AUDIO_NAMES;
+    // A resumed chapter should not decode three cinematic tracks from before its checkpoint.
+    const initial=this.story?.usesOpeningCinematics()===false?INITIAL_AUDIO_NAMES.filter(n=>!n.startsWith('mus_')):INITIAL_AUDIO_NAMES;
+    const names=!this.story?Object.keys(audioUrls):retryFailed?[...initial,...this.failedFiles]:initial;
     this.loading=this.loadAudioNames(names,retryFailed).finally(()=>{this.loading=null;});
    }
    await Promise.all([resume,this.loading]);
@@ -203,6 +211,34 @@ export class CampusAudio {
   await Promise.all(missing.map(name=>this.load(name)));
  }
  loadGameplayAudio(){return this.loadAudioNames(GAMEPLAY_AUDIO_NAMES);}
+ prefetchScores(names:readonly string[]){
+  for(const name of names)if(name.startsWith('mus_')&&this.urls[name]&&!this.buffers.has(name)&&!this.pending.has(name))void this.scoreFile(name).catch(()=>{});
+ }
+ /** Sources already playing retain their buffer through their scheduled fade. */
+ releaseScoreBuffers(keep:ReadonlySet<string>){
+  for(const [name] of this.buffers)if(name.startsWith('mus_')&&!keep.has(name))this.buffers.delete(name);
+ }
+ private scoreFile(name:string):Promise<ArrayBuffer>{
+  const existing=this.scoreFiles.get(name);
+  if(existing){this.scoreFiles.delete(name);this.scoreFiles.set(name,existing);return existing.promise;}
+  const url=this.urls[name],abort=new AbortController();
+  const timer=setTimeout(()=>abort.abort(),10000);
+  const entry:{abort:AbortController;promise:Promise<ArrayBuffer>;bytes:number}={abort,bytes:0,promise:Promise.resolve(new ArrayBuffer(0))};
+  entry.promise=fetch(url,{signal:abort.signal}).then(async response=>{
+   if(!response.ok)throw Error('HTTP '+response.status);
+   const bytes=await response.arrayBuffer();
+   if(this.scoreFiles.get(name)===entry){
+    entry.bytes=bytes.byteLength;this.scoreFileBytes+=entry.bytes;
+    for(const [key,file] of this.scoreFiles){
+     if(this.scoreFileBytes<=this.scoreFileBudget&&this.scoreFiles.size<=this.scoreFileLimit)break;
+     if(file.bytes||key===name){this.scoreFiles.delete(key);this.scoreFileBytes-=file.bytes;}
+    }
+   }
+   return bytes;
+  }).catch(error=>{if(this.scoreFiles.get(name)===entry)this.scoreFiles.delete(name);throw error;}).finally(()=>clearTimeout(timer));
+  this.scoreFiles.set(name,entry);
+  return entry.promise;
+ }
  private load(name:string){
   const existing=this.pending.get(name);if(existing)return existing.promise;
   const context=this.context!,abort=new AbortController();
@@ -210,7 +246,14 @@ export class CampusAudio {
   const promise=(async()=>{
    try{
     const buffer=await Promise.race([
-     (async()=>{const response=await fetch(this.urls[name],{signal:abort.signal});if(!response.ok)throw Error('HTTP '+response.status);return context.decodeAudioData(await response.arrayBuffer());})(),
+     (async()=>{
+      // decodeAudioData transfers its input. Keep a separate, still-compressed copy
+      // for later revisits; only the active track is held decoded.
+      if(name.startsWith('mus_'))return context.decodeAudioData((await this.scoreFile(name)).slice(0));
+      const response=await fetch(this.urls[name],{signal:abort.signal});
+      if(!response.ok)throw Error('HTTP '+response.status);
+      return context.decodeAudioData(await response.arrayBuffer());
+     })(),
      new Promise<never>((_,reject)=>{timer=setTimeout(()=>{abort.abort();reject(Error('audio_timeout'));},10000);})
     ]);
     if(this.disposed)return;
@@ -377,6 +420,6 @@ export class CampusAudio {
    counts:{...this.counts},failed:this.failed,failedFiles:[...this.failedFiles],loading:[...this.pending.keys()],loaded:this.buffers.size,total:Object.keys(this.urls).length,voiceCount:this.voiceCount,story:this.story?.diagnostics??null,
    buffers:[...this.buffers].map(([name,b])=>({name,duration:b.duration,channels:b.numberOfChannels,sampleRate:b.sampleRate,decodedBytes:b.length*b.numberOfChannels*4})),gains};
  }
- dispose(){if(this.disposed)return;this.disposed=true;this.dialogueDuck=1;document.removeEventListener('visibilitychange',this.visibility);this.stopPreviews();this.stopShots(undefined,true);for(const loop of this.mixLoops.values()){try{loop.source.stop();}catch{/* already ended */}try{loop.source.disconnect();loop.gain.disconnect();}catch{/* already released */}}this.mixLoops.clear();if(CampusAudio.live===this)CampusAudio.live=null;this.story?.dispose();for(const {abort}of this.pending.values())abort.abort();try{this.ambient?.stop();}catch{}this.ambient?.disconnect();this.ambient=null;if(this.openingAmbienceNodes){for(const o of this.openingAmbienceNodes.osc){try{o.stop();}catch{}o.disconnect();}try{this.openingAmbienceNodes.noise?.stop();}catch{}this.openingAmbienceNodes.noise?.disconnect();this.openingAmbienceNodes.filter?.disconnect();this.openingAmbienceNodes=null;}this.openingAmbienceGain?.disconnect();this.openingAmbienceGain=null;this.capture?.stream.getTracks().forEach(t=>t.stop());this.capture?.disconnect();this.master?.disconnect();this.stepGate?.disconnect();this.ambientGate?.disconnect();Object.values(this.groups).forEach(g=>g.disconnect());this.buffers.clear();void this.context?.close();}
+ dispose(){if(this.disposed)return;this.disposed=true;this.dialogueDuck=1;document.removeEventListener('visibilitychange',this.visibility);this.stopPreviews();this.stopShots(undefined,true);for(const loop of this.mixLoops.values()){try{loop.source.stop();}catch{/* already ended */}try{loop.source.disconnect();loop.gain.disconnect();}catch{/* already released */}}this.mixLoops.clear();if(CampusAudio.live===this)CampusAudio.live=null;this.story?.dispose();for(const {abort}of this.pending.values())abort.abort();try{this.ambient?.stop();}catch{}this.ambient?.disconnect();this.ambient=null;if(this.openingAmbienceNodes){for(const o of this.openingAmbienceNodes.osc){try{o.stop();}catch{}o.disconnect();}try{this.openingAmbienceNodes.noise?.stop();}catch{}this.openingAmbienceNodes.noise?.disconnect();this.openingAmbienceNodes.filter?.disconnect();this.openingAmbienceNodes=null;}this.openingAmbienceGain?.disconnect();this.openingAmbienceGain=null;this.capture?.stream.getTracks().forEach(t=>t.stop());this.capture?.disconnect();this.master?.disconnect();this.stepGate?.disconnect();this.ambientGate?.disconnect();Object.values(this.groups).forEach(g=>g.disconnect());for(const file of this.scoreFiles.values())file.abort.abort();this.scoreFiles.clear();this.scoreFileBytes=0;this.buffers.clear();void this.context?.close();}
 
 }

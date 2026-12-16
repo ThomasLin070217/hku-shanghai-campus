@@ -85,6 +85,9 @@ export class StoryAudio {
  private starts:Record<string,number>={};
  private gameplayRequested=false;
  private requestedChapterKey:string|null=null;
+ private lastStage='crowd';
+ private lastSweep=0;
+ usesOpeningCinematics(){return this.lastStage==='crowd'||this.lastStage==='bus';}
  constructor(private owner:CampusAudio){}
  get voices(){return this.loops.size;}
  /** True before the first frame and whenever the mixer dropped the bed (pause, hidden tab). */
@@ -157,25 +160,29 @@ export class StoryAudio {
  }
  private retire(key:string,seconds=.4){const l=this.loops.get(key),c=this.owner.context;if(!l||!c||l.retireAt!==undefined)return;const t=c.currentTime;l.gain.gain.cancelScheduledValues(t);l.gain.gain.setValueAtTime(l.gain.gain.value,t);l.gain.gain.setTargetAtTime(0,t,seconds/4);l.retireAt=t+seconds;}
  update(frame:StoryAudioFrame){
+  this.lastStage=frame.stage;
   if(!this.owner.context){this.pause();return;}
   const chapterKey=[frame.stage,frame.music??'',frame.dark,frame.chasing].join('|');
   if(chapterKey!==this.requestedChapterKey){
    this.requestedChapterKey=chapterKey;
    const chapter=CHAPTER_AUDIO_NAMES[frame.stage]??CHAPTER_AUDIO_NAMES.crowd;
-   void this.owner.loadAudioNames(frame.music?[...chapter,frame.music]:chapter);
+   this.owner.prefetchScores(frame.music?[...chapter,frame.music]:chapter);
   }
-  if(!this.owner.active){this.pause();return;}
-  if(!this.gameplayRequested){this.gameplayRequested=true;void this.owner.loadGameplayAudio();}
-  this.paused=false;const dt=Math.min(.1,Math.max(0,frame.dt));
-  if(this.timeline){this.timeline.elapsed+=dt;while(this.timeline.events[0]?.at<=this.timeline.elapsed)this.cue(this.timeline.events.shift()!.id);if(!this.timeline.events.length)this.timeline=null;}
   const fallback:Music=frame.stage==='complete'?'hope':frame.chasing?'chase':frame.dark?'tension':frame.stage==='return_b5'?'unease':'safe';
   // A chapter's own score replaces the stage mapping while it holds the bed, so
   // the campaign never stacks a second music bus on top of this one.
   const music=this.score??frame.music??'mus_'+fallback;
-  const changed=this.music!==music,previous=this.music;this.music=music;
+  if(!this.owner.buffers.has(music))void this.owner.loadAudioNames([music]);
+  if(frame.dark&&!this.owner.buffers.has('mus_chase'))void this.owner.loadAudioNames(['mus_chase']);
+  if(!this.owner.active){this.pause();return;}
+  if(!this.gameplayRequested){this.gameplayRequested=true;void this.owner.loadGameplayAudio();}
+  this.paused=false;const dt=Math.min(.1,Math.max(0,frame.dt));
+  if(this.timeline){this.timeline.elapsed+=dt;while(this.timeline.events[0]?.at<=this.timeline.elapsed)this.cue(this.timeline.events.shift()!.id);if(!this.timeline.events.length)this.timeline=null;}
+  const ready=this.owner.buffers.has(music);
+  const changed=ready&&this.music!==music,previous=this.music;
+  if(changed)this.music=music;
   // Chapter cues are registered but not eagerly fetched; the first frame that asks
   // for one starts its fetch, and `loop` picks it up on a later frame.
-  if(changed&&!this.owner.buffers.has(music))void this.owner.loadAudioNames([music]);
   const fade=music==='mus_chase'?delivery.crossfadeMs.toChase/1000:previous==='mus_chase'?delivery.crossfadeMs.fromChase/1000:delivery.crossfadeMs.normal/1000;
   if(changed)for(const key of this.loops.keys())if(key.startsWith('music:')&&key!=='music:'+music)this.retire(key,fade);
   this.loop('music:'+music,music,'music',.5,fade);
@@ -227,6 +234,17 @@ export class StoryAudio {
   for(const key of this.loops.keys())if(key.startsWith('robot:')&&!wanted.has(key))this.retire(key,.25);
   for(const id of this.robotStates.keys())if(!near.some(n=>n.robot.id===id)){this.robotStates.delete(id);this.robotMotion.delete(id);}
   for(const [key,l]of this.loops)if(l.retireAt!==undefined&&l.retireAt<=this.owner.context.currentTime)this.drop(key);
+  const now=this.owner.context.currentTime;
+  if(now-this.lastSweep>=1){
+   this.lastSweep=now;
+   const keep=new Set([music]);
+   for(const key of this.loops.keys())if(key.startsWith('music:'))keep.add(key.slice(6));
+   if(this.usesOpeningCinematics())keep.add('mus_invitation');
+   // Chase can toggle rapidly. Pin the already decoded chase track while
+   // danger is active; all other old tracks can be reused from compressed bytes.
+   if(frame.dark)keep.add('mus_chase');
+   this.owner.releaseScoreBuffers(keep);
+  }
  }
  pause(){if(this.paused&&!this.loops.size)return;this.paused=true;for(const key of [...this.loops.keys()])this.drop(key);for(const node of Object.values(this.ducks)){node.gain.cancelScheduledValues(this.owner.context!.currentTime);node.gain.value=1;}this.duckUntil=0;}
  reset(){this.pause();this.timeline=null;this.birdDelay=0;this.music=null;this.epoch=null;this.robotStates.clear();this.robotMotion.clear();}
