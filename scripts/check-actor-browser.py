@@ -9,10 +9,10 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={'width': 1000, 'height': 650})
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.goto(url + '?experience=opening&intro=0&checkpoint=b5', wait_until='domcontentloaded')
-    page.wait_for_function("() => window.__CAMPUS?.explorer?.world?.actorBodies.snapshot().some(a=>a.id.startsWith('opening-robot-')) && window.__CAMPUS.explorer.world.actorBodies.snapshot().some(a=>a.id.startsWith('dinner-cast:'))", timeout=120000)
-    page.evaluate('() => window.__CAMPUS.explorer.enterCompat()')
-    for prefix in ('dinner-cast:', 'opening-robot-'):
+    for prefix,checkpoint in (('dinner-cast:', 'b5'), ('opening-robot-', 'b6')):
+        page.goto(url + '?experience=opening&intro=0&checkpoint=' + checkpoint, wait_until='domcontentloaded')
+        page.wait_for_function("prefix => window.__CAMPUS?.explorer?.world?.actorBodies.snapshot().some(a=>a.id.startsWith(prefix))", arg=prefix, timeout=120000)
+        page.evaluate('() => window.__CAMPUS.explorer.enterCompat()')
         pose = page.evaluate('''prefix => {
           const {world,game:g}=window.__CAMPUS.explorer;
           const bodies=world.actorBodies.snapshot();
@@ -31,6 +31,7 @@ with sync_playwright() as pw:
         assert pose is not None, f'{prefix}: no clear sprint lane'
         page.keyboard.down('Shift')
         page.keyboard.down('w')
+        page.wait_for_timeout(120)
         # A held keyboard event sets the regular player intent. Fixed deltas make the
         # end of the sprint deterministically measurable even on a slow headless host.
         landed = page.evaluate('''a=>{
@@ -39,7 +40,7 @@ with sync_playwright() as pw:
             g.step(1/120);
             for(const c of g.body.contacts)ids.add(c.id);
           }
-          return {gap:Math.hypot(a.x-g.body.position.x,a.z-g.body.position.z),ids:[...ids]};
+          return {gap:Math.hypot(a.x-g.body.position.x,a.z-g.body.position.z),ids:[...ids], paused:g.paused, human:g.human, panel:g.panel};
         }''', pose)
         page.keyboard.up('w')
         page.keyboard.up('Shift')
