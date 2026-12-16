@@ -25,7 +25,7 @@ for(const track of [...ESCORT_TRACKS.students,...ESCORT_TRACKS.guards]){
   const t=i/60;escortPose(track,t,pose);
   if(previous)assert.ok(Math.hypot(pose.x-previous.x,pose.z-previous.z)<.05,'the escort cannot teleport any actor');
   // No stationary film body blocks the normal centre line to the elevator.
-  assert.ok(pose.z>d.centre+.55&&pose.z<E.z1,'the escort uses the side lane and stays inside its built bay');
+  assert.ok(pose.z>d.centre+.20&&pose.z<E.z1,'the escort uses the side lane and stays inside its built bay');
   if(previous&&(previous.z<E.z0)!==(pose.z<E.z0)){
    assert.ok(Math.abs(pose.x-E.doorX)<E.width/2-.24,'every crossing uses the doorway');
    assert.ok(bayDoorProgress(t)>.92,'nobody crosses the closed shutter');

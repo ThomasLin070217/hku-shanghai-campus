@@ -919,7 +919,7 @@ def main():
               the_escort['door'] > .92 and the_escort['visible']
               and len(the_escort['students']) == 2 and len(the_escort['guards']) == 2
               and the_escort['guards'] != at_exit['guards'], the_escort)
-        page.evaluate('() => window.__errand.look(7.9, 22.2, -56.20)')
+        page.evaluate('() => window.__errand.look(8.18, 22.15, -56.31)')
         settle(page)
         page.screenshot(path=os.path.join(SHOTS, 'office-escort-visible.png'), timeout=60000)
         ret['walk'] = leg(page, ret, 'walking', 'office exit → car',
