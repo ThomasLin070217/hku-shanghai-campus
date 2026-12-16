@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {gaitPhase,gaitBlend,setCrowdGait} from '../gameplay/crowdGait';
 import {guestCanStep,STUDENT_BODY,type ActorBody,type Feet} from '../exploration/actorBodies';
 import {SITE} from '../model/campusParameters';
 import {SPORTS_HALL} from '../model/sportsDoor';
@@ -48,7 +49,7 @@ export const STUDENT_RUNOUT={
 type Waypoint={x:number;z:number;speed:number};
 interface Student{
  index:number;x:number;z:number;y:number;yaw:number;scale:number;
- releaseTime:number;released:boolean;speed:number;phase:number;
+ releaseTime:number;released:boolean;speed:number;phase:number;blend:number;
  goal:number;stopped:boolean;route:Waypoint[];bypass:0|1|-1;
 }
 export interface RunoutCounts{inside:number;outside:number;moving:number}
@@ -68,7 +69,7 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
   const stopZ=clamp(stopMinZ+(index+.5)/crowd.count*(stopMaxZ-stopMinZ)+(next()-.5)*.8,stopMinZ,stopMaxZ);
   return{
    index,x:placement.x,z:placement.z,y:SPORTS_HALL.floorTop,scale:placement.scale,
-   yaw:placement.yaw,releaseTime:Infinity,released:false,speed:0,phase:next()*Math.PI*2,
+   yaw:placement.yaw,releaseTime:Infinity,released:false,speed:0,phase:next(),blend:0,
    goal:0,stopped:false,bypass:0,
    route:[
     {x:gateX,z:gateZ,speed:insideSpeed},
@@ -113,7 +114,7 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
   if(ground!==null)student.y=ground;
  }
  function advance(student:Student,dt:number):boolean{
-  if(student.stopped)return false;
+  if(student.stopped){const before=student.blend;student.blend=gaitBlend(before,0,dt);return before-student.blend>.0002;}
   if(!student.released){
    if(elapsed<student.releaseTime)return false;
    student.released=true;
@@ -146,9 +147,10 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
   }
   const fromX=student.x,fromZ=student.z;
   const moved=tryStep(student,dx/distance,dz/distance,Math.min(speed*dt,distance));
-  if(moved<=1e-9){student.speed=0;return false;}
+  if(moved<=1e-9){const before=student.blend;student.speed=0;student.blend=gaitBlend(before,0,dt);return before-student.blend>.0002;}
   student.speed=speed;
-  student.phase+=dt*(2.6+speed*1.7);
+  student.phase=gaitPhase(student.phase,moved);
+  student.blend=gaitBlend(student.blend,moved/dt,dt);
   const vx=student.x-fromX,vz=student.z-fromZ;
   if(Math.hypot(vx,vz)>1e-9)student.yaw=Math.atan2(-vx,-vz);
   if(!detour&&distance-moved<=1e-4){student.goal++;if(student.goal>=student.route.length){student.stopped=true;student.speed=0;}}
@@ -159,8 +161,7 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
  function writeMatrices(){
   for(let i=0;i<students.length;i++){
    const student=students[i];
-   const bob=student.speed>STUDENT_RUNOUT.movingSpeed?STUDENT_RUNOUT.bob*Math.abs(Math.sin(student.phase)):0;
-   position.set(student.x,student.y+bob,student.z);
+   position.set(student.x,student.y,student.z);
    quaternion.setFromAxisAngle(up,student.yaw);
    scale.setScalar(student.scale);
    matrices[i].compose(position,quaternion,scale);
@@ -168,7 +169,12 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
   for(const mesh of crowd.meshes){
    const indices=mesh.userData.studentIndices as number[]|undefined;
    if(!indices)continue;
-   for(let i=0;i<indices.length;i++)mesh.setMatrixAt(i,matrices[indices[i]]);
+   for(let i=0;i<indices.length;i++){
+    const student=students[indices[i]];
+    mesh.setMatrixAt(i,matrices[indices[i]]);
+    setCrowdGait(mesh,i,student.phase,student.blend);
+   }
+   mesh.geometry.getAttribute('crowdGait').needsUpdate=true;
    mesh.instanceMatrix.needsUpdate=true;
    // `setMatrixAt` does not move the culling volume: without this the stale,
    // hall-sized sphere frustum-culls the crowd the moment it walks outside.
@@ -195,7 +201,7 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
   for(const student of students){
    const stop=student.route[student.route.length-1];
    student.x=stop.x;student.z=stop.z;
-   student.released=true;student.stopped=true;student.speed=0;student.phase=0;
+   student.released=true;student.stopped=true;student.speed=0;student.phase=0;student.blend=0;
    student.goal=student.route.length;student.yaw=CROWD.yaw;
    settle(student);
   }

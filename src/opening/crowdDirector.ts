@@ -1,3 +1,4 @@
+import {gaitPhase,gaitBlend} from '../gameplay/crowdGait';
 /**
  * The plaza crowd's state machine, pure: where each student stands, whether the crowd is shown,
  * whether it is walking, and whether the instance matrices must be re-baked this frame.
@@ -29,6 +30,7 @@ export interface CrowdStudent{
  speed:number;
  /** Walk-cycle phase; the renderer bobs a walking student by it. */
  phase:number;
+ blend:number;
  scale:number;
  yaw:number;
  done:boolean;
@@ -67,7 +69,7 @@ export function createCrowdDirector(options:CrowdDirectorOptions):CrowdDirector{
  const yOf=(x:number,z:number)=>{const h=floorAt(x,z);return h===null?fallbackY:h;};
  const students:CrowdStudent[]=seats.map((seat,index)=>({
   x:seat.x,y:yOf(seat.x,seat.z),z:seat.z,target:startTarget(seat),
-  speed:1.05+((index*37)%17)/17*.55,phase:(index*.618)%1,scale:seat.scale,yaw:seat.yaw,done:false,
+  speed:1.05+((index*37)%17)/17*.55,phase:(index*.618)%1,blend:0,scale:seat.scale,yaw:seat.yaw,done:false,
  }));
  let walking=false,baked=false,life=0,departure=0;
  function reset(stage:string){
@@ -78,7 +80,7 @@ export function createCrowdDirector(options:CrowdDirectorOptions):CrowdDirector{
    const end=route[route.length-1];
    // Back on the plaza seat, facing the way the seat faces, joining the route again:
    // a reset that kept the old route index would send a student 100 m backwards.
-   s.target=startTarget(seat);s.done=arrived;
+   s.target=startTarget(seat);s.done=arrived;s.blend=0;
    if(arrived&&end){s.x=end.x;s.z=end.z;s.yaw=seat.social?seat.yaw:Math.PI;}
    else{s.x=seat.x;s.z=seat.z;s.yaw=seat.yaw;}
    s.y=yOf(s.x,s.z);
@@ -94,7 +96,11 @@ export function createCrowdDirector(options:CrowdDirectorOptions):CrowdDirector{
    for(let index=0;index<students.length;index++){
     const s=students[index]!;
     const seat=seats[index]!,social=seat.social;
-    if(s.done){
+    const oldBlend=s.blend;
+   s.blend=gaitBlend(s.blend,0,dt);
+   if(Math.abs(oldBlend-s.blend)>.0001)moved=true;
+   const gait=(distance:number)=>{s.phase=gaitPhase(s.phase,distance);s.blend=gaitBlend(oldBlend,distance/dt,dt);};
+   if(s.done){
      if(social){s.yaw=seat.yaw+.14*Math.sin(life*.83+social.phase);moved=true;}
      continue;
     }
@@ -106,14 +112,14 @@ export function createCrowdDirector(options:CrowdDirectorOptions):CrowdDirector{
      const v=Math.max(-1.4*dt,Math.min(1.4*dt,goal-s.x)),x=s.x+v;
      const want=stroll?-Math.PI/2*Math.tanh(Math.cos(t)*6):seat.yaw+.17*Math.sin(1.43*t)+.09*Math.sin(3.71*t);
      s.yaw+=Math.atan2(Math.sin(want-s.yaw),Math.cos(want-s.yaw))*Math.min(1,dt*4);
-     if(guestCanStep(s,x,s.y,s.z,s.scale,player)){s.phase+=Math.abs(v)*.86;s.x=x;s.y=yOf(s.x,s.z);}
+     if(guestCanStep(s,x,s.y,s.z,s.scale,player)){gait(Math.abs(v));s.x=x;s.y=yOf(s.x,s.z);}
      moved=true;
      continue;
     }
     const route=routes[index]!;
     const waypoint=route[s.target];
     // The end of the route: the student is a guest now and stays there. Nobody is removed.
-    if(!waypoint){s.done=true;moved=true;continue;}
+    if(!waypoint){s.blend=0;s.done=true;moved=true;continue;}
     const dx=waypoint.x-s.x,dz=waypoint.z-s.z,d=Math.hypot(dx,dz);
     if(d<.22){
      /* Snap to the waypoint before leaving it. Stopping up to .22 m short of the last one
@@ -121,7 +127,7 @@ export function createCrowdDirector(options:CrowdDirectorOptions):CrowdDirector{
       * table edge, by exactly the tolerance. */
      if(!guestCanStep(s,waypoint.x,s.y,waypoint.z,s.scale,player))continue;
      s.x=waypoint.x;s.z=waypoint.z;s.y=yOf(s.x,s.z);
-     s.target++;if(s.target>=route.length)s.done=true;moved=true;continue;
+     s.target++;if(s.target>=route.length){s.done=true;s.blend=0;}moved=true;continue;
     }
     // Yield only to someone strictly ahead; never let two neighbours wait
     // on one another. Interior routes already have assigned standing places.
@@ -138,7 +144,7 @@ export function createCrowdDirector(options:CrowdDirectorOptions):CrowdDirector{
     const step=Math.min(d,speed*dt);
     const x=s.x+dx/d*step,z=s.z+dz/d*step;
     if(!guestCanStep(s,x,s.y,z,s.scale,player))continue;
-    s.x=x;s.z=z;s.y=yOf(x,z);s.phase+=step*.9;
+    s.x=x;s.z=z;s.y=yOf(x,z);gait(step);
     const want=Math.atan2(-dx,-dz),delta=Math.atan2(Math.sin(want-s.yaw),Math.cos(want-s.yaw));
     s.yaw+=delta*Math.min(1,dt*6);
     moved=true;
