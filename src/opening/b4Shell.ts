@@ -6,7 +6,7 @@ import {campusFont} from '../model/fonts';
 import {B4_DOOR_LEAVES,B4_LAYOUT,B4_LOUNGE,B4_OBSTACLES} from './b4Layout';
 import {buildObservedFeatureRoom} from '../model/observedFeatureRooms';
 import {B4_LIFT as L} from './spatialLayout';
-import {attachLiftVisual,LIFT_LANDING,liftLandingBoxes} from './lift';
+import {attachLiftVisual,CABIN_KEYS,LIFT_LANDING,liftLandingBoxes} from './lift';
 import {B4_OFFICE,FEED_CANVAS,b4OfficeBoxes,attachOfficeVisual} from './b4Office';
 
 /**
@@ -94,14 +94,17 @@ function buildLiftCar(m:LiftMats){
  const legend=new T.Mesh(digits,m.officeText);
  legend.name='B6_level_legend';legend.position.set(ix-.045,displayY+.024,mid);legend.rotation.y=-Math.PI/2;root.add(legend);
  const pip=box(root,'B6_level_indicator',.008,.018,.082,ix-.046,displayY-.058,mid,m.lamp.clone());
- const panelZ=mid+.91;
- box(root,'B6_cabin_panel',.033,.72,.22,ix-.018,1.20,panelZ,m.carDark);
- for(let i=0;i<2;i++){
-  const y=1.34-i*.22;
-  box(root,'B6_cabin_key',.02,.105,.105,ix-.045,y,panelZ,m.doorSill);
-  box(root,'B6_cabin_key_light',.02,.014,.068,ix-.050,y-.065,panelZ,m.lamp);
-  const label=new T.Mesh(new TextGeometry(i?'1':'5',{font:campusFont,size:.065,depth:.002,curveSegments:1}).center(),m.lamp);
-  label.name='B6_cabin_key_text';label.position.set(ix-.059,y,panelZ);label.rotation.y=-Math.PI/2;root.add(label);
+ // Let the destination buttons face the player as they enter.
+ const panelX=L.x0+TH+.016,panelZ=CABIN_KEYS.top.z;
+ box(root,'B6_cabin_panel',.038,.64,.25,panelX,1.30,panelZ,m.carDark);
+ const cabinKeys={ground:std('B6 1F key lamp',0xffc983,0xffae52,.38),top:std('B6 5F key lamp',0xffc983,0xffae52,.38)};
+ for(const floor of ['ground','top'] as const){
+  const {x,y,z}=CABIN_KEYS[floor];
+  box(root,'B6_cabin_key_bezel',.019,.137,.156,x-.010,y,z,m.doorSill);
+  box(root,'B6_cabin_key',.019,.106,.118,x,y,z,m.carDark);
+  box(root,'B6_cabin_key_light',.013,.012,.106,x+.005,y-.062,z,cabinKeys[floor]);
+  const label=new T.Mesh(new TextGeometry(floor==='top'?'5F':'1F',{font:campusFont,size:.065,depth:.002,curveSegments:1}).center(),m.officeText);
+  label.name='B6_cabin_key_text';label.position.set(x+.012,y,z);label.rotation.y=Math.PI/2;root.add(label);
  }
  const leaves=[-1,1].map(direction=>{
   const leafMesh=box(root,direction<0?'B4_lift_door_north':'B4_lift_door_south',.06,L.door.height,half,L.x1-TH/2,L.door.height/2,mid+direction*half/2,direction<0?m.door:m.door.clone());
@@ -131,7 +134,7 @@ function buildLiftCar(m:LiftMats){
   box(panel,'B6_waiting_doors',.03,L.door.height,half,0,L.door.height/2,0,m.door);
   box(panel,'B6_waiting_seal',.032,L.door.height,.012,.003,L.door.height/2,-side*(half/2-.006),m.carDark);
  }
- return{root,leaves,carScreen,pip,shutters};
+ return{root,leaves,carScreen,pip,shutters,cabinKeys};
 }
 
 /** Floor, walls, ceiling, corridor and the closed principal's door — D.3's landing, built
@@ -310,15 +313,21 @@ function buildLobbyDevices(m:OfficeMats){
  screen.name='B4_cctv_screen';screen.position.set(.04,0,0);screen.userData={...SOURCE,authorKey:'B4_cctv_screen'};monitor.add(screen);
  // The two call plates: ground beside the lift doorway, 5F at the corridor's mouth.
  const g=O.callGround,f=O.call5f;
- box(root,'B4_call_plate_ground',.02,.16,.11,g.x-.005,g.y,g.z,m.callPlate);
- const lampGround=box(root,'B4_call_lamp_ground',.012,.055,.055,g.x+.008,g.y,g.z,std('B4 call lamp ground',0xffb347,0xffa02e,.25));
- box(root,'B4_call_plate_5f',.11,.16,.02,f.x,f.y,LIFT_LANDING.corridorZ1-.012,m.callPlate);
- const lamp5f=box(root,'B4_call_lamp_5f',.055,.055,.012,f.x,f.y,LIFT_LANDING.corridorZ1-.020,std('B4 call lamp 5f',0xffb347,0xffa02e,.25));
- // The stairs sign, placed where the lift is the only way up (B04 has no stair of its own).
- // Both it and the plate derive from the ground call's own pose: the shaft stands inside the
- // B6 hall now, so the hall-facing wall plane and the hall floor are the call plate's, not
- // zeros borrowed from the old B04 lobby.
- const glyphs=new TextGeometry('5F',{font:campusFont,size:.105,depth:.004,curveSegments:1});
+ function callPanel(p:{x:number;y:number;z:number;faceZ?:number},onGround:boolean){
+  const panel=group(root,onGround?'B4_call_ground':'B4_call_5f');
+  panel.position.set(p.x,p.y,p.faceZ??p.z);panel.rotation.y=onGround?Math.PI/2:Math.PI;
+  box(panel,'B4_call_plate',.18,.24,.022,0,0,-.006,m.callPlate);
+  const lamp=box(panel,'B4_call_lamp',.119,.115,.015,0,0,.010,std('B4 call lamp',0xc48c43,0xff9c32,.25));
+  const arrow=new T.Shape();
+  arrow.moveTo(-.025,-.01);arrow.lineTo(0,.022);arrow.lineTo(.025,-.01);
+  arrow.lineTo(.011,-.01);arrow.lineTo(.011,-.03);arrow.lineTo(-.011,-.03);arrow.lineTo(-.011,-.01);arrow.closePath();
+  const glyph=new T.Mesh(new T.ShapeGeometry(arrow),m.officePlate);
+  glyph.position.set(0,0,.018);if(!onGround)glyph.rotation.z=Math.PI;panel.add(glyph);
+  return lamp;
+ }
+ const lampGround=callPanel(g,true),lamp5f=callPanel(f,false);
+ // Label the landing the player is standing on, not the destination upstairs.
+ const glyphs=new TextGeometry('1F',{font:campusFont,size:.105,depth:.004,curveSegments:1});
  glyphs.computeBoundingBox();
  const bb=glyphs.boundingBox!;
  glyphs.translate(-(bb.min.x+bb.max.x)/2,-(bb.min.y+bb.max.y)/2,0);
@@ -580,7 +589,7 @@ export function buildB4Shell(){
  const lift=buildLiftCar(mats);
  root.add(lift.root,lift.shutters);
  root.add(buildLiftLanding(mats));
- attachLiftVisual({root:lift.root,leaves:lift.leaves,shutters:lift.shutters.children,pip:lift.pip});
+ attachLiftVisual({root:lift.root,leaves:lift.leaves,shutters:lift.shutters.children,pip:lift.pip,keys:{ground:{material:lift.cabinKeys.ground},top:{material:lift.cabinKeys.top}}});
  // Task E: the principal's office behind the 5F door, and the lobby's monitor and call plates.
  // The office door hinge and the car's screen are the two visuals `b4Office` animates; the
  // monitor canvas and the two call lamps were registered by `buildLobbyDevices`.

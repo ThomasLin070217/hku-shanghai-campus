@@ -761,8 +761,14 @@ def route_legs(page, c, monitor_stop, hooks=None):
     else:
         out['call'] = leg(page, c, 'walking', 'south doors → call plate',
                           G + '([[4.00, -54.03], [2.60, -55.00], [1.89, -55.95]])')
+    out['aimCall'] = leg(page, c, 'interaction', 'aim at the lift call button',
+                         'window.__errand.aim(1.567, 6.25, -55.95)')
+    page.keyboard.press('f')
     out['wait'] = leg(page, c, 'lift', 'ground call answered', G + '([], {untilCar: 5.10, maxSim: 20})')
     out['board'] = leg(page, c, 'walking', 'doorway → car', G + '([[1.95, -56.90], [0.30, -56.90]])')
+    out['aimFloor'] = leg(page, c, 'interaction', 'aim at the 5F cabin button',
+                          'window.__errand.aim(-0.622, 6.49, -57.42)')
+    page.keyboard.press('f')
     out['ride'] = leg(page, c, 'lift', 'ride to 5F', G + '([], {untilY: 21.06, maxSim: 30, track: true})')
     out['doors'] = leg(page, c, 'lift', 'doors open at 5F', G + '([], {hold: 1.0, maxSim: 3})')
     out['corridor'] = leg(page, c, 'walking', '5F lobby → office door',
@@ -900,6 +906,11 @@ def main():
         page.evaluate('() => { window.__track = []; }')
         ret['walk'] = leg(page, ret, 'walking', 'desk → car',
                           G + '([[12.92, -55.30], [10.95, -56.90], [9.85, -56.90], [3.60, -56.90], [0.30, -56.90]])')
+        ret['aimFloor'] = leg(page, ret, 'interaction', 'aim at the 1F cabin button',
+                              'window.__errand.aim(-0.622, 22.19, -57.42)')
+        check('the 1F button is offered after collecting the MacBook',
+              ret['aimFloor']['target'] == 'opening-lift-select', ret['aimFloor'])
+        page.keyboard.press('f')
         ret['ride'] = leg(page, ret, 'lift', 'ride down to the ground',
                           G + '([], {untilCar: 5.10, maxSim: 30, track: true})')
         ret['out'] = leg(page, ret, 'walking', 'car → hall',

@@ -93,7 +93,7 @@ export function createOpeningUI(
   promptEl.append(promptKey, promptText);
   function setPrompt(text: string): void {
     // "F · Pick up the invitation" -> keycap + label. Any other copy stays plain.
-    const keyed = /^([A-Z0-9]) · (.*)$/.exec(text);
+    const keyed = /^([A-Z0-9]|USE) · (.*)$/.exec(text);
     promptKey.hidden = !keyed;
     promptText.textContent = keyed ? keyed[2] : text;
     if (keyed) promptKey.textContent = keyed[1];

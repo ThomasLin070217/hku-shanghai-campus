@@ -14,21 +14,35 @@ import type {Obstacle} from '../exploration/navigation';
  * ten boxes in place, and `blocked()`/`contacts()` see the new values immediately because
  * they read the array on every call.
  *
- * Ticking. No file the task may edit owns a per-frame update for the opening scenery
- * (`experience.ts`, which drives every other animation, is out of scope). The physics calls
- * `world.support()` on every fixed step, so `openingSupport` is the one hook that runs at
- * simulation rate; it forwards to `advanceLift` with the wall clock. Each query advances the
- * car by at most `MAX_RISE_PER_ADVANCE` so a rider can never be outrun by the floor under
- * low frame rates, and the car only advances while something is asking the world where the
- * floor is. That is also why the lift freezes with the game: a paused first-person player
- * queries nothing.
- *
- * A passenger is detected from the same query (standing in the car footprint at car-floor
- * height), so no interact key is needed and no other file has to push input in.
+ * Physics advances the car on queries to openingSupport: a paused player stays paused,
+ * and the floor cannot outrun a rider at low frame rates. Queries observe occupancy,
+ * but only a deliberate hall call or cabin selection dispatches the car.
  */
 
 /** `call` is a landing call: a request from one of the two floors, not a passenger. */
 export type LiftCall='ground'|'top';
+export const CABIN_KEYS={
+ ground:{x:L.x0+L.wall+.046,y:1.13,z:(L.z0+L.z1)/2-.52},
+ top:{x:L.x0+L.wall+.046,y:1.39,z:(L.z0+L.z1)/2-.52},
+};
+export function liftFloorNumber(y:number):number{return Math.max(1,Math.min(5,Math.round((y-L.ground)/L.floorToFloor)+1));}
+export function aboardLift(x:number,z:number,y:number):boolean{
+ return x>L.x0+L.wall && x<L.x1-L.wall*.6 && z>L.z0+L.wall && z<L.z1-L.wall && Math.abs(y-LIFT.y)<=.30;
+}
+export function dockedLift():LiftCall|null{
+ if(LIFT.phase==='rising'||LIFT.phase==='descending')return null;
+ if(Math.abs(LIFT.y-L.ground)<.01)return 'ground';
+ return Math.abs(LIFT.y-L.landing)<.01?'top':null;
+}
+export function selectedLiftFloor():LiftCall|null{return clock(LIFT).destination;}
+export function selectLiftFloor(floor:LiftCall,x:number,z:number,y:number):boolean{
+ const here=dockedLift(),c=clock(LIFT);
+ if(!aboardLift(x,z,y)||!here||here===floor||LIFT.doors<.92||LIFT.phase==='doors-closing'||c.destination||LIFT.call)return false;
+ c.destination=floor;
+ lastPassenger=nowSeconds();
+ syncLiftVisual();
+ return true;
+}
 export interface LiftState{
  phase:'idle'|'doors-opening'|'open'|'doors-closing'|'rising'|'descending'|'arrived';
  y:number;doors:number;call:LiftCall|null;
@@ -70,11 +84,12 @@ interface LiftClock{
   * instead of being given the time to step out.
   */
  hold:boolean;
+ destination:LiftCall|null;
 }
 const clocks=new WeakMap<LiftState,LiftClock>();
 function clock(s:LiftState):LiftClock{
  let c=clocks.get(s);
- if(!c){c={open:0,rise:0,hold:false};clocks.set(s,c);}
+ if(!c){c={open:0,rise:0,hold:false,destination:null};clocks.set(s,c);}
  return c;
 }
 
@@ -85,24 +100,16 @@ function calledElsewhere(s:LiftState):boolean{
  return s.call==='top'?s.y<L.landing-.3:s.call==='ground'?s.y>L.ground+.3:false;
 }
 
-/** A landing call. Calling the floor the car already stands at does nothing. */
-export function callLift(floor:LiftCall):void{
- if(LIFT.call===floor)return;
- const there=floor==='top'?Math.abs(LIFT.y-L.landing)<=.3:Math.abs(LIFT.y-L.ground)<=.3;
- if(there)return;
+/** Latch the first hall request until arrival; another landing cannot reverse a moving car. */
+export function callLift(floor:LiftCall):boolean{
+ if(LIFT.call||clock(LIFT).destination||dockedLift()===floor||LIFT.phase==='rising'||LIFT.phase==='descending')return false;
  LIFT.call=floor;
+ return true;
 }
 
 /**
- * One step of the lift. `called` means a passenger is standing in the car. From `idle` the
- * doors open on the first step: wherever the car is parked it stands with its doors open, so
- * boarding needs no call button. The car is parked at the landing at world start (E.5), so
- * the first thing a ground-floor player does is call it down.
- *
- * Direction is a property of where the car is, not of where the player wants to go: a car at
- * the ground only rises and a car at the landing only descends. A landing call (`callLift`)
- * moves an empty car to the other floor; a passenger does the same, but only after the hold
- * that gives them time to step out has been released.
+ * "called" is an authorized cabin departure, not mere occupancy. A hall call
+ * dispatches an empty car independently. The passenger flag tracks arrival hold.
  */
 export function stepLift(s:LiftState,dt:number,called:boolean,passenger:boolean=called):void{
  if(!Number.isFinite(dt)||dt<=0)return;
@@ -123,7 +130,7 @@ export function stepLift(s:LiftState,dt:number,called:boolean,passenger:boolean=
   if(!passenger)c.hold=false;
   // The dwell restarts whenever nobody is waiting, so the doors never close on someone
   // who is still stepping in.
-  const wants=(called&&!c.hold)||calledElsewhere(s);
+  const wants=(called&&(!c.hold||c.destination!==null))||calledElsewhere(s);
   c.open=wants?c.open+dt:0;
   if(c.open>=L.dwellSeconds){c.open=0;s.phase='doors-closing';}
   return;
@@ -140,13 +147,13 @@ export function stepLift(s:LiftState,dt:number,called:boolean,passenger:boolean=
   c.rise=Math.min(TRAVEL,c.rise+dt);
   s.y=L.ground+liftTravelY(c.rise);
   // The doors stay shut for the whole ride: they open only once the floor has stopped.
-  if(c.rise>=TRAVEL){s.y=L.landing;s.phase='arrived';s.call=null;c.hold=called;}
+  if(c.rise>=TRAVEL){s.y=L.landing;s.phase='arrived';s.call=null;c.hold=passenger||called;c.destination=null;}
   return;
  }
  if(s.phase==='descending'){
   c.rise=Math.min(TRAVEL,c.rise+dt);
   s.y=L.landing-liftTravelY(c.rise);
-  if(c.rise>=TRAVEL){s.y=L.ground;s.phase='arrived';s.call=null;c.hold=called;}
+  if(c.rise>=TRAVEL){s.y=L.ground;s.phase='arrived';s.call=null;c.hold=passenger||called;c.destination=null;}
   return;
  }
  // Defensive: an unknown phase parks the car with its doors open rather than moving it.
@@ -307,7 +314,7 @@ export function mountLift(obstacles:Obstacle[]):void{
 }
 
 /** The car's scenery, registered by `b4Shell` so the same tick moves the meshes. */
-export interface LiftVisual{root:T.Object3D;leaves:T.Object3D[];shutters?:T.Object3D[];pip?:T.Object3D}
+export interface LiftVisual{root:T.Object3D;leaves:T.Object3D[];shutters?:T.Object3D[];pip?:T.Object3D;keys?:Record<LiftCall,{material:T.MeshStandardMaterial}>}
 let visual:LiftVisual|null=null;
 
 export function attachLiftVisual(next:LiftVisual):void{
@@ -318,7 +325,11 @@ export function attachLiftVisual(next:LiftVisual):void{
 function syncLiftVisual():void{
  if(!visual)return;
  if(visual.root.position.y!==LIFT.y)visual.root.position.y=LIFT.y;
- if(visual.pip)visual.pip.position.z=(L.z0+L.z1)/2+.175*(Math.round((LIFT.y-L.ground)/L.floorToFloor)-2);
+ if(visual.pip)visual.pip.position.z=(L.z0+L.z1)/2+.175*(liftFloorNumber(LIFT.y)-3);
+ const destination=selectedLiftFloor();
+ if(visual.keys)for(const floor of ['ground','top'] as const){
+  visual.keys[floor].material.emissiveIntensity=destination===floor?2.5:.38;
+ }
  const slide=LIFT.doors*((L.door.z1-L.door.z0)/2);
  for(const shutter of visual.shutters??[]){
   const docked=Math.abs(shutter.position.y-LIFT.y)<.01;
@@ -365,7 +376,10 @@ function advanceLift(now:number,x:number,z:number,y:number):void{
  lastAdvance=now;
  const inCar=x>=L.x0&&x<=L.x1&&z>=L.z0&&z<=L.z1&&Math.abs(y-LIFT.y)<=.30;
  if(inCar)lastPassenger=now;
- const called=inCar||now-lastPassenger<=PASSENGER_GRACE;
+ const c=clock(LIFT),present=inCar||now-lastPassenger<=PASSENGER_GRACE;
+ // Only cancel before doors start closing. During a ride the selected key stays lit.
+ if(!present&&(LIFT.phase==='open'||LIFT.phase==='arrived'))c.destination=null;
+ const called=c.destination!==null&&present;
  let remaining=dt;
  for(let i=0;i<12&&remaining>1e-6;i++){
   const before=LIFT.y;

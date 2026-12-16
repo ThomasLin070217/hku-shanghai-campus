@@ -14,9 +14,9 @@ import {LAWN_APPROACH} from '../campaign/lawnChapter';
 import {createOpeningRuntime,damageOpeningHearts,healOpeningHearts,syncRuntimeWithStory,OPENING_RESPAWN_GRACE_SECONDS,OPENING_MAX_HEARTS,type OpeningRuntime} from './runtime';
 import {loadWorldThreat,sealWorld,resetWorldThreat,tryPurgeWorld,markLionDefeated,markPowerCut,markLocalModelCleared,cloneWorldThreat,type WorldThreat} from '../gameplay/worldThreat';
 import {createThreatRefresh} from './threatRefresh';
-import {OPENING as O,OPENING_WORLD_REVISION,atDinnerReturn,dinnerChairPlaces} from './spatialLayout';
+import {OPENING as O,B4_LIFT as L,OPENING_WORLD_REVISION,atDinnerReturn,dinnerChairPlaces} from './spatialLayout';
 import {B4_OFFICE,officeDebug,officeDoorOffered,openOfficeDoor,resetOffice,setOfficeArmed,setOfficeCue} from './b4Office';
-import {resetLift} from './lift';
+import {LIFT,CABIN_KEYS,aboardLift,callLift,dockedLift,liftFloorNumber,resetLift,selectedLiftFloor,selectLiftFloor,type LiftCall} from './lift';
 import {createStudentCrowd,crowdVariants} from '../gameplay/studentCrowd';
 import {createCrowdDirector} from './crowdDirector';
 import {createHallRouter,crowdArrivals,dinnerTables,crowdWorld} from './crowdArrivals';
@@ -44,7 +44,7 @@ type ComputerPage='map'|'tasks'|'agent';
 const objectives:Record<OpeningState['stage'],[string,string]>={
  crowd:['Join the students on the plaza','High Table Dinner starts in four minutes.'],
  to_b5:['Walk to the High Table Dinner · Building 5','Building 5 · Ground floor. Follow the crowd; turn right after entering.'],
- to_b6:['Collect the presentation MacBook · Building 6 · 5F principal\'s office.','Enter Building 6; the lift is the first left inside. The office is at the end of the 5F corridor.'],
+ to_b6:['Collect the presentation MacBook · Building 6 · 5F principal\'s office.','Inside Building 6, turn left. Look at the wall button and press F, then select 5F inside the car.'],
  return_b5:['Return the MacBook','Bring the presentation laptop back to the coordinator in Building 5.'],
  incident:['Open the MacBook','The dining hall is empty. Press C to open the local agent.'],
  to_b4:['Reach emergency control','Go to the main entrance of Building 4. Avoid the security robots.'],
@@ -356,7 +356,64 @@ export function createOpeningExperience(
   compatBeforePanel=false;settingsFromPause=false;
  }
  function outcome(ok:boolean,code:string,message:string):Outcome{return{ok,code,message};}
+ type LiftControl={id:'opening-lift-call'|'opening-lift-select';position:[number,number,number];label:string;floor:LiftCall};
+ const floorName=(floor:LiftCall)=>floor==='top'?'5F':'1F';
+ const panelFor=(floor:LiftCall)=>floor==='top'?B4_OFFICE.call5f:B4_OFFICE.callGround;
+ const floorNow=()=>`${liftFloorNumber(LIFT.y)}F`;
+ function liftContext(){
+  const {x,y,z}=g.body.position;
+  if(aboardLift(x,z,y))return {inside:true,floor:dockedLift()};
+  const floor:LiftCall|null=Math.abs(y-L.ground)<.35?'ground':Math.abs(y-L.landing)<.35?'top':null;
+  if(!floor)return null;
+  const panel=panelFor(floor),doorZ=(L.door.z0+L.door.z1)/2;
+  const atPanel=Math.hypot(x-panel.x,z-panel.z)<2.65&&(floor==='ground'?x>panel.x:z<B4_OFFICE.call5f.faceZ);
+  const atDoor=x>L.x1&&x<L.x1+2.45&&Math.abs(z-doorZ)<1.30;
+  return atPanel||atDoor?{inside:false,floor}:null;
+ }
+ function canAimAt(position:[number,number,number],range:number,minimumDot:number){
+  const origin=g.body.position.clone().add(new T.Vector3(0,1.64,0)),offset=new T.Vector3(...position).sub(origin),distance=offset.length();
+  if(distance>range||distance<.01)return false;
+  const facing=new T.Vector3(-Math.sin(g.yaw)*Math.cos(g.pitch),-Math.sin(g.pitch),-Math.cos(g.yaw)*Math.cos(g.pitch));
+  offset.divideScalar(distance);
+  if(facing.dot(offset)<minimumDot)return false;
+  const ray=new T.Raycaster(origin,offset,.03,Math.max(.03,distance-.12));
+  return !ray.intersectObjects(explorer.world.meshes,false).length;
+ }
+ function liftTarget():LiftControl|null{
+  const where=liftContext();
+  if(!where?.floor)return null;
+  const here=where.floor;
+  if(where.inside){
+   if(dockedLift()!==here||LIFT.doors<.92||LIFT.phase==='doors-closing'||LIFT.call||selectedLiftFloor())return null;
+   const floor=here==='ground'?'top':'ground',p=CABIN_KEYS[floor];
+   const position:[number,number,number]=[p.x+.012,LIFT.y+p.y,p.z];
+   return canAimAt(position,2.5,.88)?{id:'opening-lift-select',position,floor,label:`Select ${floorName(floor)}`}:null;
+  }
+  // A moving car or an already open doorway needs status, not another press.
+  if(dockedLift()===here||LIFT.call||selectedLiftFloor())return null;
+  const p=panelFor(here);
+  const position:[number,number,number]=[p.x+(here==='ground'?.027:0),p.y,here==='top'?B4_OFFICE.call5f.faceZ-.027:p.z];
+  return canAimAt(position,1.85,.87)?{id:'opening-lift-call',position,floor:here,label:'Press the lift call button'}:null;
+ }
+ function liftStatus(){
+  const where=liftContext();
+  if(!where)return '';
+  if(LIFT.phase==='doors-closing'&&(where.inside||where.floor===dockedLift()))return 'Lift · Doors closing';
+  if(LIFT.phase==='rising'||LIFT.phase==='descending')return `Lift · ${LIFT.phase==='rising'?'↑':'↓'} ${floorNow()}`;
+  if(!where.floor)return '';
+  if(where.inside){
+   const selected=selectedLiftFloor();
+   if(selected)return `Lift · ${floorName(selected)} selected`;
+   if(LIFT.doors<.92)return `Lift · Arriving at ${floorName(where.floor)}`;
+   const destination=where.floor==='ground'?'5F':'1F';
+   return LIFT.phase==='arrived'?`Lift · ${floorName(where.floor)} · Step out or select ${destination}`:`Lift · Look at the cabin panel to select ${destination}`;
+  }
+  if(dockedLift()===where.floor)return LIFT.doors>=.92?`Lift · ${floorName(where.floor)} · Doors open`:`Lift · Arriving at ${floorName(where.floor)}`;
+  if(LIFT.call===where.floor)return `Lift called · Car at ${floorNow()}`;
+  return 'Lift · Look at the wall button';
+ }
  function target(){
+  const lift=liftTarget();if(lift)return lift;
   // No pickup or coordinator interaction is possible after the errand.
   if(story.laptop_acquired)return null;
   const staffRoot=npcs.staffRootPosition();
@@ -418,7 +475,20 @@ export function createOpeningExperience(
     return outcome(ok,ok?'performed':'rejected',ok?id:'Check position, phase and puzzle input.');
    }
   }
-  const t=target();if(!t||id&&id!==t.id)return outcome(false,'no_target','Move closer and face the interaction.');
+  const t=target();
+ if(!id&&!t){
+  const status=liftStatus();if(status){notify(status);return outcome(true,'lift_status',status);}
+ }
+ if(!t||id&&id!==t.id)return outcome(false,'no_target','Move closer and face the interaction.');
+ if('floor' in t&&(t.floor==='ground'||t.floor==='top')){
+  const p=g.body.position;
+  const accepted=t.id==='opening-lift-call'?callLift(t.floor):selectLiftFloor(t.floor,p.x,p.z,p.y);
+  if(!accepted)return outcome(true,'lift_status',liftStatus()||'Lift · Please wait');
+  audio.story?.cue('power_switch',new T.Vector3(...t.position),true);
+  const label=t.id==='opening-lift-call'?`Lift called · Car at ${floorNow()}`:`Lift · ${floorName(t.floor)} selected`;
+  notify(label);
+  return outcome(true,t.id==='opening-lift-call'?'lift_called':'lift_floor_selected',label);
+ }
   if(t.id==='opening-staff'){
    startStaffIntro();
    return outcome(true,'dialogue_started','Dinner coordinator.');
@@ -667,6 +737,12 @@ export function createOpeningExperience(
  applySettings();worldThreat=loadWorldThreat();if(requestedCheckpoint){if(runtime.curtain_deployed){atmo()?.startIncident();audio.openingAmbience('dark');}}else if(worldThreat.phase==='sealed'){runtime={...runtime,curtain_deployed:true};atmo()?.restoreSealed();audio.openingAmbience('dark');}else if(worldThreat.phase==='purged'){runtime={...runtime,curtain_deployed:false};audio.openingAmbience('day');}
  // F: the campaign chapter first, then Chapter 1's targets, otherwise the notice (one handler, one owner).
  const humanInteract=()=>{if(invitationReady()){open('invitation');return;}routeInteract({campaign,reopenHandoff:()=>{if(story.stage!=='complete'||failed||modal||!getCampaign?.())return false;open('complete');return true;},opening:()=>g.interact(),notify});},humanComputer=()=>{if(campaign()?.toggleLiveGuardian())return;const r=g.computer('tasks');if(!r.ok)notify(r.message);};explorer.interactions.add(humanInteract);explorer.computers.add(humanComputer);
+ // A click on the crosshair's lift control also works in mouse-look mode.
+ // Do not steal generic clicks, drag-to-look, or the first click used to enter.
+ document.addEventListener('click',e=>{
+  if(e.button!==0||e.target!==document.pointerLockElement||g.paused||g.panel||g.inventoryOpen||!liftTarget())return;
+  humanInteract();
+ },{signal:events.signal});
  document.addEventListener('pointerdown',e=>{if(e.isTrusted)claimSave();},{capture:true,signal:events.signal});document.addEventListener('keydown',e=>{if(e.isTrusted)claimSave();},{capture:true,signal:events.signal});
  window.addEventListener('storage',e=>{if(e.key===writerKey&&e.newValue!==writerToken&&ownsSave){ownsSave=false;explorer.pause('save_owner_changed');saveMessage='Another window owns this save. Click to continue here.';}},{signal:events.signal});
  window.addEventListener('blur',()=>voice.stop(),{signal:events.signal});
@@ -690,6 +766,7 @@ export function createOpeningExperience(
   if(story.stage==='complete')return 'Press F to continue the run from Building 4.';
   return objectives[story.stage][1];
  }
+ let lastLiftPhase=LIFT.phase;
  function update(dt:number){
   if(disposed)return;
   if(pendingCampaignPose){
@@ -779,8 +856,15 @@ export function createOpeningExperience(
   }
   audio.story?.update({stage:story.stage,dropout:story.stage==='return_b5'&&incidentQueued,dark:prologueActive?false:alert,chasing:prologueActive?false:r.chasing,music:prologueActive?'mus_prologue':freed?undefined:openingScore(story.stage,alert,r.chasing),player:g.body.position,dt,
    robots:active&&alert&&hunting?fleet.units.map((unit,index)=>({id:'opening-robot-'+index,state:unit.state,position:unit.position})):[]});
-  const item=target();
-  const campaignGoal=campaign()?.objective()??null;
+  if(LIFT.phase!==lastLiftPhase){
+  if(active&&!g.paused&&liftContext()){
+   if(LIFT.phase==='arrived')audio.story?.cue('agent_status',undefined,true);
+   else if(LIFT.phase==='doors-closing')audio.story?.cue('bus_door');
+  }
+  lastLiftPhase=LIFT.phase;
+ }
+ const item=target();
+ const campaignGoal=campaign()?.objective()??null;
   // The crowd stage's goal is the gathering, not the B5 staff: the students are what the
   // player can see from the spawn, and pointing the arrow and the readout at the staff put
   // an 86 m objective next to a 10 m crowd (playtest, 2026-11-24). `map.ts` reads the same
@@ -794,7 +878,7 @@ export function createOpeningExperience(
    invitation??=createInvitation(explorer.camera,explorer.student.sockets.rightHand);
    invitation.show(g.view==='third'?'third':'held',g.timeMs*.001);
   }else if(invitation){invitation.dispose();invitation=undefined;}
-  const prompt=active&&!g.paused?(reading?'F · Read invitation':item?'F · '+item.label:story.laptop_acquired&&story.stage!=='complete'?'C · Open the MacBook':''):'';
+  const prompt=active&&!g.paused?(reading?'F · Read invitation':item?((('floor' in item)&&explorer.touchPreferred())?'USE · ':'F · ')+item.label:liftStatus()||(story.laptop_acquired&&story.stage!=='complete'?'C · Open the MacBook':'')):'';
   const sound=audio.diagnostics;
   let cinema:OpeningCinema;
   if(inCampaign){

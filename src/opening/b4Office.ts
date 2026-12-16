@@ -1,5 +1,5 @@
 import {B4_LIFT as L, OPENING} from './spatialLayout';
-import {LIFT, LIFT_LANDING, callLift, type LiftBox} from './lift';
+import {LIFT, LIFT_LANDING, type LiftBox} from './lift';
 import type {OpeningStage} from './contracts';
 
 /**
@@ -76,7 +76,7 @@ export const B4_OFFICE = {
  callGround: {x: L.x1 + L.wall + .02, z: (L.door.z1 + L.z1) / 2, y: L.ground + 1.15, radius: .70},
  /** 5F call point: on the corridor's south wall, a step past the lobby mouth, so the car can
   * be called back down from the office side as well as from the car. */
- call5f: {x: LIFT_LANDING.lobbyX1 + .45, z: LIFT_LANDING.corridorZ1 - .40, y: L.landing + 1.15, radius: .95},
+ call5f: {x: LIFT_LANDING.lobbyX1 + .45, z: LIFT_LANDING.corridorZ1 - .40, faceZ: LIFT_LANDING.corridorZ1 - .020, y: L.landing + 1.15, radius: .95},
  /** Beat 3's volume: the 5F corridor, before the office door. */
  corridorTrigger: {x0: LIFT_LANDING.lobbyX1 + .2, x1: LIFT_LANDING.corridorX1 - .2, z0: LIFT_LANDING.corridorZ0 + .1, z1: LIFT_LANDING.corridorZ1 - .1},
  /**
@@ -316,11 +316,6 @@ export function tickOffice(x: number, z: number, y: number): void {
   // Beat 3: the corridor carries it by sound, before the office door.
   if (atFifth && inside(x, z, B4_OFFICE.corridorTrigger)) fire('corridor_sound');
  }
-
- // Call points. `tickOffice` runs before `tickLift` in `openingSupport`, so a press set here
- // is honoured by the same frame's lift step.
- if (atGround && Math.hypot(x - B4_OFFICE.callGround.x, z - B4_OFFICE.callGround.z) <= B4_OFFICE.callGround.radius) callLift('ground');
- if (atFifth && Math.hypot(x - B4_OFFICE.call5f.x, z - B4_OFFICE.call5f.z) <= B4_OFFICE.call5f.radius) callLift('top');
 
  syncShaftGuard();
  syncGroundGuard();

@@ -7,7 +7,7 @@ import {
  B4_OFFICE, OFFICE_CUES, installOffice, officeDebug, officeDoorOffered, openOfficeDoor, resetOffice, setOfficeArmed, tickOffice,
 } from '../src/opening/b4Office';
 import {
- LIFT, LIFT_LANDING, LIFT_TRAVEL_DISTANCE, callLift, liftDebug, liftLandingContains, resetLift, stepLift, syncLiftObstacles, tickLift,
+ LIFT, LIFT_LANDING, LIFT_TRAVEL_DISTANCE, callLift, liftDebug, liftLandingContains, resetLift, selectLiftFloor, stepLift, syncLiftObstacles, tickLift,
 } from '../src/opening/lift';
 import {buildB4Shell} from '../src/opening/b4Shell';
 import {STORY_AUDIO_URLS} from '../src/gameplay/storyAudioAssets';
@@ -525,9 +525,10 @@ check(afterLook.beats.lobby_feed !== null, 'beats:one-fires', 'walking up to the
 check(afterLook.beats.feed_dies === null, 'beats:one-alone', 'the feed must not die before the lift moves');
 check(afterLook.beatOrder.join(',') === 'lobby_feed', 'beats:one-order', `one beat expected, read ${afterLook.beatOrder.join(',')}`);
 
-// On to the call plate: the sample at the plate sets the call, the way the game does.
+// Approach without an input: proximity alone must not call the car.
 for (const p of groundSamples.slice(lookAt + 1)) tickOffice(p.x, p.z, GROUND);
-check(LIFT.call === 'ground', 'beats:call-from-the-plate', `walking past the plate must call the car, read ${JSON.stringify(LIFT.call)}`);
+check(LIFT.call === null, 'beats:no-auto-call', 'walking past the plate must not call the car');
+check(callLift('ground'), 'beats:call-from-the-plate', 'pressing the hall control must request 1F');
 
 // The call's descent: the player waits at the plate and the feed dies when the doors close.
 let callSteps = 0;
@@ -577,8 +578,8 @@ check(latched, 'beats:latched',
 /* 8. E.0 — the ride down, with the car at the landing                 */
 /* ------------------------------------------------------------------ */
 
-// Step out of the car (which releases the arrival hold), then step back in and let it go.
-stepLift(LIFT, 1 / 120, false);
+// The rider can explicitly select the opposite floor even after arrival.
+check(selectLiftFloor('ground', CX, CZ, FLOOR), 'ride:manual-return', '5F cabin occupants can select 1F');
 let descendAt = -1, arriveAt = -1, doorsWhileMoving = 0;
 let midRide: {y: number; doors: number; doorBlocked: boolean; carFloor: number | null; interiorBlocked: boolean} | null = null;
 for (let i = 1; i <= 1600; i++) {
@@ -697,7 +698,8 @@ function openDoorsWith(budgetMs: number, at: () => {x: number; z: number; y: num
 // starves the close for ever (the return-ride defect the grace fixes).
 resetLift();
 tickLift(IN_CAR().x, IN_CAR().z, IN_CAR().y);      // bootstrap the clock, no step
-openDoorsWith(4000, IN_CAR);                       // doors open; the passenger's dwell starts
+openDoorsWith(4000, IN_CAR);
+check(selectLiftFloor('ground',CX,CZ,LIFT.y),'grace:explicit-selection','a passenger can explicitly select 1F before the dwell');
 // The flood is every *other* tick off-car, not seven in eight. At the 25 ms pacing the
 // one-in-eight version left only ~50 ms of margin inside the .25 s grace, so a machine busy
 // enough to stretch ticks past 31 ms turned this case red without the lift changing

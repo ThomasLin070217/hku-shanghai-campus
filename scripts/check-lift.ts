@@ -7,7 +7,7 @@ import {BUILDINGS, SITE} from '../src/model/campusParameters';
 import {createNavigation} from '../src/exploration/navigation';
 import {B4_LIFT as L, OPENING as O, B6_HALL, OPENING_WORLD_REVISION} from '../src/opening/spatialLayout';
 import {
- LIFT, LIFT_LANDING, LIFT_TRAVEL_DISTANCE, callLift, createLift, liftLandingBoxes, liftObstacleBoxes, liftObstacles,
+ LIFT, CABIN_KEYS, LIFT_LANDING, LIFT_TRAVEL_DISTANCE, callLift, createLift, liftLandingBoxes, liftObstacleBoxes, liftObstacles,
  liftSupport, resetLift, stepLift, syncLiftObstacles,
 } from '../src/opening/lift';
 /** Only the ground call point and the guards' install hook: the gate must wire the office
@@ -443,11 +443,13 @@ const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, m
 const debug = (message: string) => { if (process.env.LIFT_DEBUG === '1') console.error('[lift]', message); };
 
 async function browserWalk(baseUrl: string, chromePath: string) {
- const port = 9331;
+ const port = +(process.env.LIFT_CDP_PORT||9331);
+ const metal=process.platform==='darwin'&&process.env.CAMPUS_GL!=='swiftshader';
  const child = spawn(chromePath, [
   '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=/tmp/hku-lift-${Date.now()}`,
-  '--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--enable-unsafe-swiftshader',
-  '--use-gl=angle', '--use-angle=swiftshader', '--window-size=1280,800', '--hide-scrollbars', 'about:blank',
+  '--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader',
+  ...(metal?['--use-angle=metal']:['--disable-gpu','--use-gl=angle','--use-angle=swiftshader']),
+  '--window-size=1280,800', '--hide-scrollbars', 'about:blank',
  ], { stdio: 'ignore' });
  const trace: Record<string, unknown>[] = [];
  try {
@@ -481,6 +483,14 @@ async function browserWalk(baseUrl: string, chromePath: string) {
    return r.result?.result?.value as V;
   };
   const position = () => ev<[number, number, number]>('__CAMPUS.explorer.game.body.position.toArray()');
+  const aim = (x:number,y:number,z:number) => ev<string|null>(`(()=>{
+   const g=__CAMPUS.explorer.game,p=g.body.position,dx=${x}-p.x,dz=${z}-p.z,dy=${y}-p.y-1.64;
+   g.yaw=Math.atan2(-dx,-dz);g.pitch=-Math.atan2(dy,Math.hypot(dx,dz));
+   return g.scenario.snapshot().target;
+  })()`);
+  const press = async()=>{await key('keydown','KeyF');await key('keyup','KeyF');};
+  const office =()=>ev<{lift:{phase:string;y:number;doors:number;call:string|null};lamps:{ground:number;top:number}}>('__CAMPUS.openingDebug.office()');
+
   const key = (type: string, code: string) => ev<boolean>(`window.dispatchEvent(new KeyboardEvent(${JSON.stringify(type)},{code:${JSON.stringify(code)},bubbles:true,cancelable:true}));true`);
 
   await send('Page.enable');
@@ -586,10 +596,19 @@ async function browserWalk(baseUrl: string, chromePath: string) {
    `the doorway let the player in with the car parked at the landing: ${JSON.stringify(beforeCall.position)}`);
   debug(`guarded doorway stopped the player at ${JSON.stringify(beforeCall.position)}`);
 
-  // Call it the way a player does — by standing at the ground call point — then wait the
-  // real descent out. Nothing here writes the car's position; the wait is measured.
+  // Walking to the plate does not send a call. Aim and press the same F key players use.
   const atCall = await walk('call-point', B4_OFFICE.callGround.x + .45, B4_OFFICE.callGround.z, .18);
   check(atCall.ok, 'browser:call-point', `the player could not reach the ground call point: ${JSON.stringify(atCall)}`);
+  await stepLoop(.45);
+  check((await office()).lift.call===null,'browser:no-auto-call','the plate called itself on approach');
+  const gp=B4_OFFICE.callGround;
+  check(await aim(gp.x+.027,gp.y,gp.z)==='opening-lift-call','browser:aim-call','looking directly at the gold wall button must reveal the call action');
+  await press();
+  await stepLoop(.14);
+  const called=await office();
+  check(called.lift.call==='ground'&&called.lamps.ground>1,'browser:press-call','F must latch the call and light the physical button');
+  await press();
+  check((await office()).lift.call==='ground','browser:repeat-call','pressing twice must not cancel the call');
   const wait = await stepLoop(20, `__CAMPUS.openingDebug.office().lift.doors>0.99&&Math.abs(__CAMPUS.openingDebug.office().lift.y-${L.ground})<0.005`);
   debug(`called car ${wait.ok ? 'arrived' : 'TIMED OUT'} y=${wait.y} in ${wait.steps} steps / ${Math.round(wait.ms)} ms`);
   trace.push({ mark: 'car-called', ms: Math.round(wait.ms), position: [wait.x, wait.y, wait.z] });
@@ -604,8 +623,12 @@ async function browserWalk(baseUrl: string, chromePath: string) {
   const aboard = await walk('car', (L.x0 + L.x1) / 2, CZ_);
   check(aboard.ok && aboard.position[0] < L.x1 - .12, 'browser:aboard', `the player never reached the car: ${JSON.stringify(aboard)}`);
 
-  // The ride: 0.8 doors + 1.4 dwell + 0.8 doors + 5.0 travel + 0.8 doors. The car leaves on
-  // its own once a passenger has stood in it for the dwell.
+  await stepLoop(1.8);
+  const parked=await office();
+  check(parked.lift.doors>.99&&parked.lift.y===L.ground,'browser:no-auto-ride','the boarded lift must wait for a floor selection');
+  const topKey=CABIN_KEYS.top;
+  check(await aim(topKey.x+.012,L.ground+topKey.y,topKey.z)==='opening-lift-select','browser:aim-5f','the 5F cabin button must be targetable');
+  await press();
   // The brief's passenger rule: while the car is moving the player cannot walk out of it.
   const rising = await stepLoop(30, `g.body.position.y>${L.ground + .9}`);
   debug(`rising y=${rising.y}`);
@@ -629,6 +652,18 @@ async function browserWalk(baseUrl: string, chromePath: string) {
    `the player left the 5F floor in the corridor: y ${corridor.position[1]}`);
   check(corridor.ok && corridor.position[0] > LIFT_LANDING.lobbyX1 + .5, 'browser:corridor', `the player did not reach the corridor: ${JSON.stringify(corridor)}`);
   check(lobby.ok, 'browser:lobby', `the player could not step out into the 5F lobby: ${JSON.stringify(lobby)}`);
+  // After starting back from the office, the cabin must accept a deliberate 1F
+  // selection as well. The former early-return for laptop possession is tested by
+  // the full Chapter 1 errand browser path.
+  await walk('5f-return-lobby',LIFT_LANDING.lobbyX1-.7,CZ_);
+  await walk('5f-return-car',(L.x0+L.x1)/2,CZ_);
+  const groundKey=CABIN_KEYS.ground;
+  check(await aim(groundKey.x+.012,L.landing+groundKey.y,groundKey.z)==='opening-lift-select','browser:aim-1f','the 1F cabin button must be targetable after reboarding');
+  await press();
+  const down=await stepLoop(30,`Math.abs(g.body.position.y-${L.ground})<=0.005`);
+  check(down.ok,'browser:return-1f','the selected 1F ride must return the passenger to ground');
+  await stepLoop(1);
+  await doorsAt(L.ground);
   void porch;
   const endUrl = await ev<string>('location.href');
   check(endUrl === startUrl, 'browser:href', `location.href changed from ${startUrl} to ${endUrl}`);
