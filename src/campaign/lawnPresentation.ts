@@ -85,7 +85,7 @@ export function lawnOverlay(){
    mode('intro');
    const shot=shots[t<WAKE_AT?0:t<8?1:2];
    set(label,shot.tag);
-   if(live&&shot.at===8){set(heading,'Decode it while it hunts');set(copy,'Open the MacBook with C. Dodge, then hit R in the gold zone. At 100%, Q sends your Agent. Get to the power ring.');}
+   if(live&&shot.at===8){set(heading,'Decode it while it hunts');set(copy,'Open the MacBook with C. Dodge, wait for the cue, then hit R in the gold zone. At 100%, Q sends your Agent. Get to the power ring.');}
    else{set(heading,shot.title);set(copy,shot.line);}
    bar.style.transform='scaleX('+t/INTRO_SECONDS+')';
   },

@@ -9,7 +9,11 @@
 .decoder-progress,.decoder-timing{position:relative;height:7px;margin:6px 0 8px;background:#23332b;border-radius:4px}
 .decoder-progress i{display:block;width:100%;height:100%;background:#93dca9;border-radius:4px;transform-origin:left}
 .decoder-timing{height:11px;margin:5px 0 9px}
-.decoder-timing i{position:absolute;left:var(--from,0%);width:var(--width,0%);inset-block:0;background:#c5aa64}
+.decoder-timing i{position:absolute;left:var(--from,0%);width:var(--width,0%);inset-block:0;background:#aa8647}
+.decoder-timing em{position:absolute;inset-block:-1px;background:#e5dd9a}
+.decoder-timing[data-phase=hit] i,.decoder-timing[data-phase=perfect] i{background:#f2ce76}
+.decoder-timing[data-phase=perfect] em{background:#edffc4}
+.decoder-timing[data-phase=ready]{outline:1px solid #d5b563}
 .decoder-timing b{position:absolute;top:-2px;bottom:-2px;width:3px;transform:translateX(-50%);background:#fff3bf}
 .live-decoder p{min-height:1.45em;margin:5px 0 7px}
 .guardian-impact{pointer-events:none;position:absolute;inset:0;z-index:17;box-shadow:inset 0 0 110px #8f302ab0;opacity:0}

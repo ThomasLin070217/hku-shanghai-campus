@@ -140,7 +140,9 @@ export function createLawnChapter():Chapter{
    if(s.phase==='pulseWarn')return 'Pulse · clear the violet circle';
    if(live.state.progress===100)return 'Q · Deploy Agent freeze';
    if(!terminalOpen)return 'C · Open live MacBook decoder';
-   if(live.state.move)return 'R · Calibrate in the gold zone';
+   if(live.state.ready)return 'Signal opening · get ready';
+   if(live.state.inZone)return 'R · Calibrate now';
+   if(live.state.move)return 'R · Press in the gold zone';
    if(atMaintenance(p))return 'Leave the shelter to bait an attack';
    return 'Dodge, then calibrate during recovery';
   }
@@ -178,10 +180,14 @@ export function createLawnChapter():Chapter{
   else {ctx!.notify(fieldHint());return false;}
   return true;
  }
- function setTerminal(open:boolean){terminalOpen=open;terminal?.show(open);}
+ function setTerminal(open:boolean){if(!open&&live?.state.move)live.interrupt('MacBook stowed · progress kept');terminalOpen=open;terminal?.show(open);}
+ function decoderSound(id:string){const p=game().body.position;ctx?.sound?.(id,[p.x,p.y+1,p.z]);}
  function calibrate(){
   if(!live||!terminalOpen||!running()||stagger>0||atMaintenance(game().body.position))return false;
-  const hit=live.calibrate();if(hit)lionSound('macbook_type');return hit;
+  const before=live.state;
+  const hit=live.calibrate();
+  if(hit)decoderSound('decrypt_success');else if(before.move&&!before.ready)decoderSound('decrypt_fail');
+  return hit;
  }
  function deploy(){
   if(!live||!running()||stagger>0||live.state.progress!==100)return false;
@@ -236,7 +242,9 @@ export function createLawnChapter():Chapter{
     else if(!started)cinematic(dt);
    }
    if(running()){
-    grace=Math.max(0,grace-dt);stagger=Math.max(0,stagger-dt);live?.tick(dt);
+    grace=Math.max(0,grace-dt);stagger=Math.max(0,stagger-dt);
+    if(live?.state.move&&atMaintenance(game().body.position))live.interrupt('Sheltered · progress kept');
+    if(live?.tick(dt)==='missed')decoderSound('decrypt_fail');
     const {x,z}=combat.state.lion,phase=combat.state.phase;
     // A held interaction belongs to its live epoch. A stop, replacement or
     // takeover immediately ends the hold just as releasing F would.
@@ -250,8 +258,8 @@ export function createLawnChapter():Chapter{
     }
     const after=combat.state.phase;
     if(phase!==after){
-     if(live&&!event&&(after==='chargeRecover'||after==='swipeRecover'||after==='pulseRecover'))live.windowFor(after as SignalWindow);
-     if(live&&(after==='chargeWarn'||after==='pulseWarn'||after==='swipeWarn'))live.interrupt();
+     if(live&&terminalOpen&&!event&&stagger<=0&&!atMaintenance(g.body.position)&&(after==='chargeRecover'||after==='swipeRecover'||after==='pulseRecover')&&live.windowFor(after as SignalWindow))decoderSound('decrypt_tick');
+     if(live&&(after==='chargeWarn'||after==='pulseWarn'||after==='swipeWarn'))live.interrupt(live.state.move?'New attack · progress kept':live.state.verdict);
      if(!live&&(after==='swipeWarn'||after==='pulseWarn'))link!.hear(after);
      if(after==='chargeWarn'||after==='swipeWarn'||after==='pulseWarn')lionSound('boss_attack_windup');
     }
@@ -274,7 +282,8 @@ export function createLawnChapter():Chapter{
     terminal?.update(decoding,frozen,stagger>0);
     ctx.explorer.showHeldDecoder?.(field&&terminalOpen&&running()?{
      progress:decoding.progress,status:stagger>0?'STAGGERED · recover then move':frozen?'Guardian frozen · hold F at the power ring':decoding.caption||decoding.verdict||'Dodge, then decode during recovery.',
-     active:!!decoding.move,at:decoding.at,from:decoding.from,to:decoding.to,
+     active:!!decoding.move,ready:decoding.ready,inZone:decoding.inZone,perfect:decoding.perfect,at:decoding.at,from:decoding.from,to:decoding.to,
+     perfectFrom:decoding.perfectFrom,perfectTo:decoding.perfectTo,
     }:null);
     if(stagger<=0&&grace<=0)terminal?.hideImpact();
    }
@@ -288,7 +297,7 @@ export function createLawnChapter():Chapter{
    const s=combat.state;
    if(live){
     if(!terminalOpen)interactions.push('open_live_mac');
-    if(terminalOpen&&live.state.move&&live.state.at>=live.state.from&&live.state.at<=live.state.to&&stagger<=0)interactions.push('calibrate');
+    if(terminalOpen&&live.state.inZone&&stagger<=0)interactions.push('calibrate');
     if(live.state.progress===100&&stagger<=0&&!atMaintenance(game().body.position))interactions.push('freeze_guardian');
     if(canSubmit(s)&&distanceToNode(game().body.position)<=SUBMIT_RADIUS)interactions.push('hold_ring');
     return {interactions,mechanic:{phase:s.phase,lion:{...s.lion},decode:live.state,consoleOpen:terminalOpen,stagger,remaining:s.remaining,radius:SUBMIT_RADIUS}};

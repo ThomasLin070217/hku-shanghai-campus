@@ -6,7 +6,7 @@ URL=os.environ.get('CAMPUS_URL','http://127.0.0.1:5270/').rstrip('/')+'/?experie
 P="""([x,z])=>{const c=__CAMPUS,g=c.explorer.game;g.body.position.set(x,c.explorer.world.support(x,z,2)??0,z);g.body.velocity.set(0,0,0);g.body.grounded=true;}"""
 R="""()=>{const c=__CAMPUS,d=c.campaign.debug.lawn,g=c.explorer.game;return {s:d.state(),hearts:d.hearts(),decoder:d.decoder(),paused:g.paused,pose:g.body.position.toArray(),camera:c.viewer.activeCamera.rotation.z};}"""
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path=os.environ.get('CHROME_PATH','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'),headless=True,args=['--enable-webgl'])
+ b=p.chromium.launch(executable_path=os.environ.get('CHROME_PATH','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'),headless=True,args=['--enable-webgl','--use-angle=metal','--no-sandbox'])
  try:
   for phone in ((True,) if os.environ.get('ONLY_TOUCH')=='1' else (True,False)):
    ctx=b.new_context(**(p.devices['iPhone 13'] if phone else {'viewport':{'width':1200,'height':800}}))
@@ -37,7 +37,10 @@ with sync_playwright() as p:
     page.wait_for_function("()=>{const s=__CAMPUS.campaign.debug.lawn.state();return s.phase==='chargeWarn'&&s.remaining<.46}",timeout=25000,polling=35)
     w=page.evaluate(R)['s'];o=w['origin'];y=w['yaw']
     page.evaluate(P,[o['x']+math.sin(y)*3+math.cos(y)*4.2,o['z']+math.cos(y)*3-math.sin(y)*4.2])
-    page.wait_for_function("()=>{const d=__CAMPUS.campaign.debug.lawn.decoder();return d.move&&d.at>=d.from+.02}",timeout=8000,polling=15)
+    page.wait_for_function("()=>__CAMPUS.campaign.debug.lawn.decoder().ready",timeout=8000,polling=15)
+    assert calibration.is_disabled()
+    assert panel.locator('.decoder-timing').get_attribute('data-phase')=='ready'
+    page.wait_for_function("()=>{const d=__CAMPUS.campaign.debug.lawn.decoder();return d.inZone&&d.at>=d.from+.02}",timeout=8000,polling=15)
     calibration.tap(force=True,timeout=1000)
     assert page.evaluate(R)['decoder']['progress']>=20
     assert not errors,errors
@@ -69,7 +72,12 @@ with sync_playwright() as p:
     elif w['phase']=='swipeWarn': evade=[o['x']-math.sin(y)*3.5,o['z']-math.cos(y)*3.5]
     else: evade=[o['x']+5.75,o['z']]
     page.evaluate(P,evade)
-    page.wait_for_function("()=>{const d=__CAMPUS.campaign.debug.lawn.decoder();return d.move&&d.at>=(d.from+d.to)/2-.037&&d.at<=(d.from+d.to)/2+.037}",timeout=9000,polling=15)
+    if round==0:
+     page.wait_for_function("()=>__CAMPUS.campaign.debug.lawn.decoder().ready",timeout=9000,polling=12)
+     page.keyboard.press('r') # no mistake before the needle starts
+     sample=page.evaluate(R)['decoder']
+     assert sample['move'] and sample['progress']==0,sample
+    page.wait_for_function("()=>__CAMPUS.campaign.debug.lawn.decoder().perfect",timeout=9000,polling=15)
     page.keyboard.press('r'); print('decode',page.evaluate(R)['decoder']['progress'],flush=True)
    assert page.evaluate(R)['decoder']['progress']==100
    # The rendered MacBook screen (not just the DOM fallback) displays the earned full meter.

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createLiveDecoder,SIGNAL_WINDOW,FREEZE_RESERVE} from '../src/campaign/liveGuardian';
+import {createLiveDecoder,SIGNAL_WINDOW,FREEZE_RESERVE,CALIBRATION_LEAD,PERFECT_HALF_WIDTH} from '../src/campaign/liveGuardian';
 import {BOSS,createCombat,CHARGE_WARNING,CHARGE_HALF_WIDTH,SAFE} from '../src/lionBoss/combat';
 
 const storage=new Map<string,string>();
@@ -8,12 +8,41 @@ const player={x:BOSS.x,z:BOSS.z+5};
 const d=createLiveDecoder('device-a');
 assert.equal(d.deploy(),false);
 d.windowFor('chargeRecover');
-assert.equal(d.calibrate(),false);
+assert.equal(d.calibrate(),false,'early input during the cue is ignored');
+assert.equal(d.state.ready,true);assert.equal(d.state.at,0);
+assert.equal(d.windowFor('pulseRecover'),false,'second signal cannot restart a live sweep');
 assert.equal(d.state.progress,0);
+d.tick(CALIBRATION_LEAD+.04);
+assert.equal(d.state.ready,false);
+assert.equal(d.calibrate(),false);
+assert.match(d.state.verdict,/Too early/);
+for(const [move,window] of Object.entries(SIGNAL_WINDOW) as [keyof typeof SIGNAL_WINDOW,typeof SIGNAL_WINDOW.swipeRecover][]){
+ const test=createLiveDecoder('test-'+move),duration=window.duration;
+ assert.ok(Math.abs((window.to-window.from)*duration-.72)<1e-8);
+ assert.ok(CALIBRATION_LEAD+window.from*duration>=.899);
+ for(const boundary of [window.from,window.to]){
+  assert.equal(test.windowFor(move),true);
+  test.tick(CALIBRATION_LEAD+boundary*duration);
+  assert.equal(test.state.inZone,true);
+  assert.equal(test.state.perfect,false);
+  assert.equal(test.calibrate(),true);
+ }
+ assert.equal(test.state.progress,40,'normal results award exactly 20');
+ test.windowFor(move);test.tick(CALIBRATION_LEAD+(window.to+.01)*duration);
+ assert.equal(test.calibrate(),false);
+ assert.match(test.state.verdict,/Too late/);
+ assert.equal(test.state.progress,40,'failure never removes earned progress');
+ test.windowFor(move);test.tick(CALIBRATION_LEAD+((window.from+window.to)/2-PERFECT_HALF_WIDTH)*duration);
+ assert.equal(test.calibrate(),true);
+ assert.equal(test.state.progress,65);
+ test.windowFor(move);test.interrupt('New attack · progress kept');test.tick(3);
+ assert.equal(test.calibrate(),false);
+ assert.equal(test.state.progress,65);
+}
 const w=SIGNAL_WINDOW.swipeRecover;
 for(let i=0;i<4;i++){
  d.windowFor('swipeRecover');
- d.tick(w.duration*(w.from+w.to)/2);
+ d.tick(CALIBRATION_LEAD+w.duration*(w.from+w.to)/2);
  assert.equal(d.calibrate(),true);
  assert.equal(d.calibrate(),false,'one attempt per recovery');
 }
