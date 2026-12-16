@@ -39,12 +39,29 @@ assert.equal(world.blocked(0,0,0),false,'static pathfinding and wall sight tests
 assert.equal(guestCanStep({x:0,y:0,z:.59},0,0,.55,1,{x:0,y:0,z:0}),false,'moving student yields to the player');
 
 const director=createCrowdDirector({seats:[{x:0,z:0,yaw:0,scale:1}],routes:[[{x:0,z:4}]],startTarget:()=>0,floorAt:()=>0});
-for(let i=0;i<360;i++)director.frame('to_b5',dt,{x:0,y:0,z:1});
-assert.ok(director.students[0].z<.43,'a walking student never crosses an immobile player');
+for(let i=0;i<360;i++){
+ director.frame('to_b5',dt,{x:0,y:0,z:1});
+ const s=director.students[0];
+ assert.ok(Math.hypot(s.x,s.z-1)>=C.radius+STUDENT_BODY.radius-1e-6,'a walking student may detour, never cross the player cylinder');
+}
 for(let i=0;i<600;i++)director.frame('to_b5',dt,{x:3,y:0,z:1});
 assert.equal(director.students[0].done,true,'the student resumes the authored route once clear');
 
-const guard=new CharacterPhysics(world);
+// A patrol body ignores itself, but not students or other guards registered in the same world.
+const guard=new CharacterPhysics(world,true,'guard',ROBOT_BODY.radius,ROBOT_BODY.height);
+guard.position.set(0,0,2);
+for(let i=0;i<120;i++)guard.step(dt,forward,0,false);
+assert.ok(guard.position.z>=STUDENT_BODY.radius+ROBOT_BODY.radius-1e-6&&guard.position.z<=.63);
+assert.equal(guard.contacts[0]?.id,'graduate','robot yields to non-player student');
+guard.position.set(2,0,2);
+for(let i=0;i<120;i++)guard.step(dt,forward,0,false);
+assert.ok(guard.position.z<-.5,'own registry entry is ignored');
+const otherGuard=new CharacterPhysics(world,true,'other-guard',ROBOT_BODY.radius,ROBOT_BODY.height);
+otherGuard.position.set(2,0,2);
+for(let i=0;i<120;i++)otherGuard.step(dt,forward,0,false);
+assert.ok(otherGuard.position.z>=2*ROBOT_BODY.radius-1e-6&&otherGuard.position.z<=.61);
+assert.equal(otherGuard.contacts[0]?.id,'guard','robot yields to another robot');
+student.visible=false;
 const player={id:'player',visible:true,x:0,y:0,z:0,radius:C.radius,height:C.height};
 guard.position.set(0,0,2);
 for(let i=0;i<120;i++)guard.step(dt,forward,0,false,player);

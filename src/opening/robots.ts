@@ -2,6 +2,7 @@ import {cds1Z} from '../model/scaleCalibration';
 import * as T from 'three';
 import {createOpeningRobot,createOpeningRobotAssets,createOpeningRobotBlackboard,ROBOT,type OpeningRobot,type OpeningRobotState,type OpeningRobotBlackboard} from './robot';
 import {OPENING as O} from './spatialLayout';
+import {ROBOT_BODY} from '../exploration/actorBodies';
 import type {Navigation} from '../exploration/navigation';
 
 /**
@@ -54,10 +55,17 @@ export function createOpeningFleet(world:Navigation):OpeningFleet{
   const approach:[number,number,number][]=[post,[post[0],0,-46],[58,0,-46],[58,0,-48]];
   if(index===5)approach.push([24,0,-48],[18,0,-48],[18,0,-26]);
   if(index===7)approach.push([24,0,-48],[24,0,-26],[24,0,-6],[24,0,cds1Z(13)],[50,0,cds1Z(13)]);
-  const unit=createOpeningRobot(world,{route,approach,startIndex:0,initialYaw:Math.PI,standby:()=>peaceful,solidPlayer:true,id:'opening-robot-'+index,visualHz:8,rangeScale:.82,angleScale:.9,confirmScale:1.2,speedScale:.95,assets,blackboard});
+  const unit=createOpeningRobot(world,{route,approach,startIndex:0,initialYaw:Math.PI,standby:()=>peaceful,solidPlayer:true,solidActors:true,id:'opening-robot-'+index,visualHz:8,rangeScale:.82,angleScale:.9,confirmScale:1.2,speedScale:.95,assets,blackboard});
   root.add(unit.root);
   return unit;
  });
+ const contacts=world.actorBodies?.add(units.length,i=>'opening-robot-'+i);
+ function syncContact(i:number,visible:boolean){
+  if(!contacts)return;
+  const b=contacts.bodies[i],p=units[i].position;
+  b.x=p.x;b.y=p.y;b.z=p.z;b.radius=ROBOT_BODY.radius;b.height=ROBOT_BODY.height;b.visible=visible;
+ }
+ for(let i=0;i<units.length;i++)syncContact(i,true);
  let last:OpeningFleetUpdate={caught:false,warning:0,state:'patrol',states:{},chasing:false};
  /** Each unit's view of the others: live feet positions, used for gentle spacing only. */
  const others=units.map((_,index)=>units.filter((_,j)=>j!==index).map(unit=>unit.position));
@@ -98,7 +106,7 @@ export function createOpeningFleet(world:Navigation):OpeningFleet{
    shadowClock=0;rankedAt.copy(player);rankShadows(player);
   }
   if(peaceful&&active){peaceful=false;for(const [index,unit] of units.entries())unit.update(0,player,active,true,shadows[index]);}
-  for(const unit of units)unit.root.visible=active;
+  for(const [i,unit] of units.entries()){unit.root.visible=active;syncContact(i,active);}
   // Render reads reuse the last simulation aggregate; do not rebuild eight snapshots per frame.
   if(!active||paused||!(dt>0))return last;
   blackboard.tick(dt);
@@ -106,6 +114,7 @@ export function createOpeningFleet(world:Navigation):OpeningFleet{
   const states:Record<string,OpeningRobotState>={};
   for(const [index,unit] of units.entries()){
    const result=unit.update(dt,player,active,paused,shadows[index],others[index],contactEnabled);
+   syncContact(index,active);
    const id=String(unit.root.userData.fleetId??unit.root.name);
    states[id]=result.state;
    caught=caught||result.caught;
@@ -127,16 +136,17 @@ export function createOpeningFleet(world:Navigation):OpeningFleet{
    root.visible=visible;
    rankShadows(lastPlayer);
    if(!peaceful){peaceful=true;for(const [index,unit] of units.entries())unit.update(0,lastPlayer,visible,true,shadows[index]);}
-   for(const [index,unit] of units.entries())unit.root.visible=visible;
+   for(const [index,unit] of units.entries()){unit.root.visible=visible;syncContact(index,visible);}
    return last;
   },
   reset(){
-   for(const unit of units)unit.reset();
+   for(const [i,unit] of units.entries()){unit.reset();syncContact(i,root.visible);}
    blackboard.reset();
    last={caught:false,warning:0,state:'patrol',states:{},chasing:false};
   },
   dispose(){
    for(const unit of units)unit.dispose();
+   contacts?.remove();
    assets.dispose();
    root.removeFromParent();
   },

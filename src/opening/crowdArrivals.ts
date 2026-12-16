@@ -14,7 +14,7 @@
 export type Place=readonly [number,number];
 
 /** Standing width a guest needs. Two arrivals closer than this render as one flickering figure. */
-export const ARRIVAL_SPACING=.62;
+export const ARRIVAL_SPACING=.66;
 
 export interface ArrivalWorld{
  blocked(x:number,z:number,y:number,r?:number):boolean;

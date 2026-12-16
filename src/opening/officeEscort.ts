@@ -1,7 +1,8 @@
 import * as T from 'three';
 import {createCharacter} from '../characters/character';
 import {NPC_APPEARANCES} from '../characters/config';
-import {ROBOT_BODY,STUDENT_BODY,type ActorBody} from '../exploration/actorBodies';
+import {ROBOT_BODY,STUDENT_BODY,cylinderBlocksStep,type ActorBody,type Feet} from '../exploration/actorBodies';
+import {EXPLORATION as C} from '../exploration/config';
 import {ESCORT_BAY as E,ESCORT_END,ESCORT_TRACKS,bayDoorProgress,escortPose} from './officeEscortPlan';
 
 const W=E.width/2;
@@ -36,6 +37,7 @@ export function createOfficeEscort(scene:T.Scene,guardRig:()=>T.Object3D|undefin
  const guardArms:{arm:T.Object3D;elbow?:T.Object3D}[][]=[];
  let phase=-1,done=false,lit=false;
  const poses=Array.from({length:4},()=>({x:0,z:0,yaw:0}));
+ const prospective={x:0,z:0,yaw:0};
  function purgeActors(){
   for(const a of actors)a.dispose();
   actors.length=0;guards.length=0;guardLegs.length=0;guardArms.length=0;
@@ -102,11 +104,28 @@ export function createOfficeEscort(scene:T.Scene,guardRig:()=>T.Object3D|undefin
   }
   lit=open>.015;red.intensity=lit?2.3:0;signal.emissiveIntensity=lit?2.15:.60;
  }
- function update(dt:number,show:boolean){
+ function update(dt:number,show:boolean,player?:Feet){
   figures.visible=show&&!done;
   if(show&&!done)stage();
   if(phase<0||done||dt<=0)return;
-  const prev=phase;phase=Math.min(ESCORT_END,phase+dt);
+  const next=Math.min(ESCORT_END,phase+dt);
+  if(player&&figures.visible){
+   // Allow the player to cross the path without being pushed through or
+   // allowing the procession's scripted motion to pass through them. Treat
+   // the group as one timeline so the gap between any two actors is retained.
+   for(let i=0;i<4;i++){
+    const model=i<2?actors[i]?.root:guards[i-2];
+    if(!model)continue;
+    const p=model.position,body=i<2?STUDENT_BODY:ROBOT_BODY;
+    const track=i<2?ESCORT_TRACKS.students[i]:ESCORT_TRACKS.guards[i-2];
+    escortPose(track,next,prospective);
+    const {x,z}=prospective;
+    if((x!==p.x||z!==p.z)&&cylinderBlocksStep(p,x,Y,z,body.radius,body.height,player,C.radius,C.height)){
+     place(0);return;
+    }
+   }
+  }
+  const prev=phase;phase=next;
   place(dt);paint(bayDoorProgress(phase));
   if(prev<1.95&&phase>=1.95)onBeat('order');
   if(prev<3.62&&phase>=3.62)onBeat('moving');

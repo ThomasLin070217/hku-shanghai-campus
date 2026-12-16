@@ -234,7 +234,18 @@ group('(e) release() is idempotent',()=>{
  try{
   assert.deepEqual(a.counts(),{inside:100,outside:0,moving:0},'before release everyone is seated inside');
   a.release();a.release();b.release();
-  for(let i=0;i<1800;i++){a.update(1/60);b.update(1/60);}
+  for(let i=0;i<1800;i++){
+   a.update(1/60);b.update(1/60);
+   if(i%5===0){
+    const positions=[...studentPositions(aCrowd.root)];
+    for(let u=0;u<positions.length;u++)for(let v=u+1;v<positions.length;v++){
+     const [j,p]=positions[u],[k,q]=positions[v];
+     const diameter=.30*(aCrowd.placements[j].scale+aCrowd.placements[k].scale);
+     assert.ok((p.x-q.x)**2+(p.z-q.z)**2>=diameter**2-1e-5,
+      `students ${j} and ${k} overlap at ${(i/60).toFixed(2)} s`);
+    }
+   }
+  }
   assert.deepEqual(a.counts(),{inside:0,outside:100,moving:0},'the double-released crowd completes the run');
   assert.deepEqual(a.counts(),b.counts(),'a double release simulates exactly like a single release');
   const pa=studentPositions(aCrowd.root),pb=studentPositions(bCrowd.root);

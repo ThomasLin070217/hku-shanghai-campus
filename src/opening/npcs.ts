@@ -1,4 +1,4 @@
-import {guestCanStep,STUDENT_BODY,type ActorBody} from '../exploration/actorBodies';
+import {guestCanStep,cylinderBlocksStep,STUDENT_BODY,type ActorBody,type ActorStep} from '../exploration/actorBodies';
 import * as T from 'three';
 import {createCharacter} from '../characters/character';
 import {NPC_APPEARANCES,type Appearance} from '../characters/config';
@@ -151,7 +151,17 @@ export function createOpeningNPCs(){
    b.visible=sceneVisible&&root.visible&&actor.root.visible;
   }
  }
- return{root,syncBodies,startStaffTalk,staffPosition:()=>new T.Vector3(staff.root.position.x,staff.root.position.y+1.55,staff.root.position.z),staffRootPosition:()=>staff.root.position,reset,update(dt:number,incident:boolean,paused:boolean,player:T.Vector3){
+ return{root,syncBodies,startStaffTalk,staffPosition:()=>new T.Vector3(staff.root.position.x,staff.root.position.y+1.55,staff.root.position.z),staffRootPosition:()=>staff.root.position,reset,update(dt:number,incident:boolean,paused:boolean,player:T.Vector3,otherActors?:ActorStep,standable?:(x:number,y:number,z:number)=>boolean){
+  const free=(index:number,x:number,z:number)=>{
+   const p=actors[index].root.position;
+   if(!guestCanStep(p,x,p.y,z,1,player))return false;
+   for(const [j,other] of actors.entries()){
+    const seated=!leaving&&seats.has(j);
+    if(j!==index&&other.root.visible&&cylinderBlocksStep(p,x,p.y,z,STUDENT_BODY.radius,actors[index].config.height,
+     other.root.position,STUDENT_BODY.radius*(seated?.92:1),other.config.height-(seated?.45:0)))return false;
+   }
+   return otherActors?.(p,x,p.y,z,STUDENT_BODY.radius,actors[index].config.height)??true;
+  };
   if(incident&&!leaving)beginLeaving();
   if(leaving&&!paused&&dt>0){
    actors.forEach((actor,index)=>{
@@ -171,10 +181,17 @@ export function createOpeningNPCs(){
     }
     if(pathIndex[index]>=path.length-1&&distance<=DOOR.endReach){actor.animate(dt,0,true,0,0);return;}
     const p=actor.root.position,step=Math.min(distance,DOOR.speed*dt);
-    const x=p.x+dx/distance*step,z=p.z+dz/distance*step;
-    if(!guestCanStep(p,x,p.y,z,1,player)){actor.animate(dt,0,true,0,0);return;}
-    p.x=x;p.z=z;
-    actor.root.rotation.y=Math.atan2(-dx,-dz);
+    let x=p.x+dx/distance*step,z=p.z+dz/distance*step;
+    if(!free(index,x,z)){
+     let found=false;
+     for(const sign of [1,-1]){
+      x=p.x+(dx*.45-sign*dz*.89)/distance*step;z=p.z+(dz*.45+sign*dx*.89)/distance*step;
+      if(standable?.(x,p.y,z)===false||!free(index,x,z))continue;
+      found=true;break;
+     }
+     if(!found){actor.animate(dt,0,true,0,0);return;}
+    }
+    actor.root.rotation.y=Math.atan2(p.x-x,p.z-z);p.x=x;p.z=z;
     actor.animate(dt,step,true,0,DOOR.speed);
    });
    root.visible=true;
@@ -192,7 +209,7 @@ export function createOpeningNPCs(){
      // Approach the guest, then use the idle facing below.
      const p=actor.root.position,step=Math.min(distance,1.15*dt);
      const x=p.x+dx/distance*step,z=p.z+dz/distance*step;
-     if(guestCanStep(p,x,p.y,z,1,player)){
+     if(free(index,x,z)){
       p.x=x;p.z=z;actor.root.rotation.y=Math.atan2(-dx,-dz);
       actor.animate(dt,step,true,0,1.15);
       continue;

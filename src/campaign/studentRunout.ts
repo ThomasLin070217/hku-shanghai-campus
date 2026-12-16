@@ -40,7 +40,7 @@ export const STUDENT_RUNOUT={
  outsideX:-47,
  bob:.04,
  movingSpeed:.05,
- decelerate:1.5,
+ decelerate:1.10,
  /** Long frames are split so a student can never skip through a wall. */
  substep:1/30,
  sourceFile:'src/campaign/studentRunout.ts',
@@ -50,7 +50,7 @@ type Waypoint={x:number;z:number;speed:number};
 interface Student{
  index:number;x:number;z:number;y:number;yaw:number;scale:number;
  releaseTime:number;released:boolean;speed:number;phase:number;blend:number;
- goal:number;stopped:boolean;route:Waypoint[];bypass:0|1|-1;
+ goal:number;stopped:boolean;route:Waypoint[];bypass:0|1|-1;settling:number;
 }
 export interface RunoutCounts{inside:number;outside:number;moving:number}
 
@@ -60,17 +60,18 @@ function random(seed:number){let s=seed>>>0;return()=>{s=(s+0x6d2b79f5)>>>0;let 
 export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
  const {doorX,doorZ,gateX,gateHalfZ,insideSpeed,doorSpeed,outsideMinX,outsideMaxX,stopMinZ,stopMaxZ}=STUDENT_RUNOUT;
  const clamp=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,value));
+ const slot=(i:number)=>({x:outsideMaxX-.42-Math.floor(i/16)*.82,z:stopMinZ+.49+(i%16)*.86});
  const students:Student[]=crowd.placements.map((placement,index)=>{
   const next=random(20261122+index*7919);
   const gateZ=clamp(placement.z,doorZ-gateHalfZ,doorZ+gateHalfZ);
   const outsideX=outsideMinX+next()*(outsideMaxX-outsideMinX)*.25;
   const outsideZ=doorZ-2+next()*4;
-  const stopX=outsideMinX+2+next()*(outsideMaxX-outsideMinX-2);
-  const stopZ=clamp(stopMinZ+(index+.5)/crowd.count*(stopMaxZ-stopMinZ)+(next()-.5)*.8,stopMinZ,stopMaxZ);
+  const stopX=slot(index).x;
+  const stopZ=slot(index).z;
   return{
    index,x:placement.x,z:placement.z,y:SPORTS_HALL.floorTop,scale:placement.scale,
    yaw:placement.yaw,releaseTime:Infinity,released:false,speed:0,phase:next(),blend:0,
-   goal:0,stopped:false,bypass:0,
+   goal:0,stopped:false,bypass:0,settling:0,
    route:[
     {x:gateX,z:gateZ,speed:insideSpeed},
     {x:doorX,z:gateZ,speed:doorSpeed},
@@ -84,24 +85,54 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
  let elapsed=0,releasedAll=false;
  let avoid:Feet|undefined;
 
+ // One-metre intrusive cell lists: fixed storage for the whole run and local queries only.
+ const columns=64,rows=40,heads=new Int16Array(columns*rows),links=new Int16Array(students.length),cells=new Int16Array(students.length);
+ const ix=(x:number)=>Math.floor(x+93),iz=(z:number)=>Math.floor(z-doorZ+20);
+ function insert(student:Student){
+  const x=ix(student.x),z=iz(student.z);
+  if(x<0||x>=columns||z<0||z>=rows){cells[student.index]=-1;return;}
+  const cell=x+columns*z,i=student.index;
+  links[i]=heads[cell];heads[cell]=i;cells[i]=cell;
+ }
+ function relocate(student:Student){
+  const i=student.index,old=cells[i],x=ix(student.x),z=iz(student.z);
+  if(x>=0&&x<columns&&z>=0&&z<rows&&old===x+columns*z)return;
+  if(old>=0){
+   if(heads[old]===i)heads[old]=links[i];
+   else for(let j=heads[old];j>=0;j=links[j])if(links[j]===i){links[j]=links[i];break;}
+  }
+  insert(student);
+ }
+ function clearOfStudents(student:Student,x:number,z:number){
+  const cx=ix(x),cz=iz(z);
+  for(let u=Math.max(0,cx-1);u<=Math.min(columns-1,cx+1);u++)for(let v=Math.max(0,cz-1);v<=Math.min(rows-1,cz+1);v++){
+   for(let i=heads[u+columns*v];i>=0;i=links[i]){
+    if(i===student.index)continue;
+    const other=students[i],dx=x-other.x,dz=z-other.z,range=STUDENT_BODY.radius*(student.scale+other.scale);
+    if(dx*dx+dz*dz<range*range-1e-9)return false;
+   }
+  }
+  return true;
+ }
+ const pass=(student:Student,x:number,z:number)=>free(x,z,student.y)&&guestCanStep(student,x,student.y,z,student.scale,avoid)&&clearOfStudents(student,x,z);
  /** True while (x,z) is not inside an obstacle at the student's feet height. */
  function free(x:number,z:number,y:number){return !world.blocked||!world.blocked(x,z,y);}
  /** Move along (ux,uz); blocked steps slide along one axis or turn tangentially
   *  (the two basketball-hoop poles sit in the hall) so nobody stops on a pole. */
  function tryStep(student:Student,ux:number,uz:number,length:number){
   const dx=ux*length,dz=uz*length;
-  const pass=(x:number,z:number)=>free(x,z,student.y)&&guestCanStep(student,x,student.y,z,student.scale,avoid);
-  if(pass(student.x+dx,student.z+dz)){student.x+=dx;student.z+=dz;return length;}
+
+  if(pass(student,student.x+dx,student.z+dz)){student.x+=dx;student.z+=dz;return length;}
   if(Math.abs(ux)>=Math.abs(uz)){
-   if(pass(student.x+dx,student.z)){student.x+=dx;return Math.abs(dx);}
-   if(pass(student.x,student.z+dz)){student.z+=dz;return Math.abs(dz);}
+   if(pass(student,student.x+dx,student.z)){student.x+=dx;return Math.abs(dx);}
+   if(pass(student,student.x,student.z+dz)){student.z+=dz;return Math.abs(dz);}
   }else{
-   if(pass(student.x,student.z+dz)){student.z+=dz;return Math.abs(dz);}
-   if(pass(student.x+dx,student.z)){student.x+=dx;return Math.abs(dx);}
+   if(pass(student,student.x,student.z+dz)){student.z+=dz;return Math.abs(dz);}
+   if(pass(student,student.x+dx,student.z)){student.x+=dx;return Math.abs(dx);}
   }
   for(const turn of [Math.PI/2,-Math.PI/2,Math.PI/4,-Math.PI/4]){
    const cos=Math.cos(turn),sin=Math.sin(turn),tx=ux*cos-uz*sin,tz=ux*sin+uz*cos;
-   if(pass(student.x+tx*length,student.z+tz*length)){student.x+=tx*length;student.z+=tz*length;return length;}
+   if(pass(student,student.x+tx*length,student.z+tz*length)){student.x+=tx*length;student.z+=tz*length;return length;}
   }
   return 0;
  }
@@ -135,6 +166,11 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
   }else student.bypass=0;
   const dx=tx-student.x,dz=tz-student.z,distance=Math.hypot(dx,dz);
   const last=student.goal===student.route.length-1;
+  // Intermediate marks guide the flow; they are not points every student must occupy.
+  const through=student.goal===0&&student.x>=gateX-.7&&Math.abs(student.z-doorZ)<1.17
+   ||student.goal===1&&student.x>=doorX+.18
+   ||student.goal===2&&student.x>=outsideMinX-.28;
+  if(through){student.goal++;return true;}
   if(distance<1e-6){
    if(detour)return false;
    student.goal++;if(student.goal>=student.route.length){student.stopped=true;student.speed=0;}
@@ -142,11 +178,19 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
   }
   // Ease out over the last 1.5 m so the crowd stops in the dispersal box.
   const speed=last?Math.min(waypoint.speed,waypoint.speed*distance/STUDENT_RUNOUT.decelerate):waypoint.speed;
-  if(last&&!detour&&distance<=.06&&guestCanStep(student,waypoint.x,student.y,waypoint.z,student.scale,avoid)){
+  if(last&&!detour&&distance<=.075&&pass(student,waypoint.x,waypoint.z)){
    student.x=waypoint.x;student.z=waypoint.z;student.goal++;student.stopped=true;student.speed=0;settle(student);return true;
   }
   const fromX=student.x,fromZ=student.z;
   const moved=tryStep(student,dx/distance,dz/distance,Math.min(speed*dt,distance));
+  if(last&&!detour&&student.x>=outsideMinX&&student.x<=outsideMaxX&&student.z>=stopMinZ&&student.z<=stopMaxZ){
+   // Once in the safe dispersal area, settle locally instead of pushing past
+   // standing classmates for an exact pre-assigned point.
+   const progress=distance-Math.hypot(tx-student.x,tz-student.z);
+   student.settling=progress<dt*.12?student.settling+dt:0;
+   if(student.settling>.7){student.stopped=true;student.speed=0;settle(student);return true;}
+  }else student.settling=0;
+
   if(moved<=1e-9){const before=student.blend;student.speed=0;student.blend=gaitBlend(before,0,dt);return before-student.blend>.0002;}
   student.speed=speed;
   student.phase=gaitPhase(student.phase,moved);
@@ -188,6 +232,13 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
   const order=students.map(student=>({student,distance:Math.hypot(student.x-doorX,student.z-doorZ)}))
    .sort((a,b)=>a.distance-b.distance||a.student.index-b.student.index);
   order.forEach(({student},rank)=>{
+   // Fill the far end first so stationary students don't seal off unused slots.
+   const stop=student.route[3];Object.assign(stop,slot(rank));
+   const lane=Math.sign(student.z-doorZ)*.84;
+   student.route[0].z=lane+doorZ;student.route[1].z=lane+doorZ;
+   student.route[1].x=doorX+.32;
+   student.route[2].x=outsideMinX+.02;
+   student.route[2].z=clamp(stop.z,doorZ-2.65,doorZ+2.65);
    student.releaseTime=rank<STUDENT_RUNOUT.firstLeavers
     ?rank*STUDENT_RUNOUT.firstGap
     :STUDENT_RUNOUT.firstLeavers*STUDENT_RUNOUT.firstGap+(rank-STUDENT_RUNOUT.firstLeavers)*STUDENT_RUNOUT.restGap;
@@ -214,7 +265,9 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
   while(remaining>1e-9){
    const step=Math.min(remaining,STUDENT_RUNOUT.substep);
    elapsed+=step;
-   for(const student of students)if(advance(student,step))changed=true;
+   heads.fill(-1);cells.fill(-1);
+   for(const student of students)insert(student);
+   for(const student of students)if(advance(student,step)){relocate(student);changed=true;}
    remaining-=step;
   }
   avoid=undefined;

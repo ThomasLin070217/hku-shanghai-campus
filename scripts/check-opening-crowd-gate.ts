@@ -58,7 +58,7 @@ assert.equal(crowdRestoredAt('something-new'),'arrived','an unknown stage is tre
  * the decision logic, not the survey of the real campus (the arrivals check owns that). */
 const FLOOR=.42;
 const seats:CrowdSeat[]=Array.from({length:52},(_,i)=>({x:40+(i%9)*2.1,z:22+Math.floor(i/9)*2.3,yaw:0,scale:.93+(i%5)*.02}));
-const routes:CrowdRoute[]=seats.map((seat,i)=>[{x:seat.x,z:seat.z},{x:seat.x,z:seat.z-15},{x:52+(i%7),z:-20}]);
+const routes:CrowdRoute[]=seats.map((seat,i)=>[{x:seat.x,z:seat.z},{x:seat.x,z:seat.z-15},{x:52+(i%7)*1.65,z:-20-Math.floor(i/7)*1.75}]);
 const director=createCrowdDirector({
  seats,routes,
  startTarget:()=>1,

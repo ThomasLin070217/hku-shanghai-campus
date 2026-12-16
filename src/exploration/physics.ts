@@ -7,7 +7,7 @@ export interface Contact {type:'wall'|'ceiling'|'landed'|'boundary';id:string}
 /** Fixed-step kinematic cylinder. Both input sources use this exact integrator. */
 export class CharacterPhysics {
  position=new T.Vector3();velocity=new T.Vector3();grounded=true;contacts:Contact[]=[];landed=false;distance=0;
- constructor(public world:Navigation,private readonly collideWithActors=false){}
+ constructor(public world:Navigation,private readonly collideWithActors=false,private readonly actorId?:string,private readonly actorRadius=C.radius,private readonly actorHeight=C.height){}
  step(dt:number,intent:Intent,yaw:number,jump:boolean,keepClear?:ActorBody){
   this.contacts=[];this.landed=false;const p=this.position,old=p.clone();
   if(jump&&this.grounded){this.velocity.y=C.jumpSpeed;this.grounded=false;}
@@ -25,7 +25,7 @@ export class CharacterPhysics {
     else{this.contacts.push({type:'wall',id:hits[0].name});return false;}
    }
    if(x!==p.x||z!==p.z){
-    const contact=this.collideWithActors?this.world.actorBodies?.hit(p,x,y,z):null;
+    const contact=this.collideWithActors?this.world.actorBodies?.hit(p,x,y,z,this.actorRadius,this.actorHeight,this.actorId):null;
     if(contact){this.contacts.push({type:'wall',id:contact.id});return false;}
     if(keepClear&&cylinderBlocksStep(p,x,y,z,C.radius,C.height,keepClear,keepClear.radius,keepClear.height)){
      this.contacts.push({type:'wall',id:keepClear.id});return false;

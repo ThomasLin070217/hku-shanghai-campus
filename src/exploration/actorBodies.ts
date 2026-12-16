@@ -7,17 +7,21 @@ export interface ActorBody {
  id:string;x:number;y:number;z:number;radius:number;height:number;visible:boolean;
 }
 export interface Feet {x:number;y:number;z:number}
+export type ActorStep=(from:Feet,x:number,y:number,z:number,radius:number,height:number)=>boolean;
 
 /** Test one small horizontal step at the proposed feet height. If a scripted
  * spawn or a moving actor already intersects us, allow moving out of it. */
 export function cylinderBlocksStep(from:Feet,x:number,y:number,z:number,radius:number,height:number,other:Feet,otherRadius:number,otherHeight:number):boolean {
  if(y+height<=other.y+.015||y>=other.y+otherHeight-.015)return false;
- const r=radius+otherRadius,dx=x-other.x,dz=z-other.z;
- if(Math.abs(dx)>=r||Math.abs(dz)>=r)return false;
- const after=dx*dx+dz*dz;
- if(after>=r*r)return false;
- const oldX=from.x-other.x,oldZ=from.z-other.z;
- return after<=oldX*oldX+oldZ*oldZ+1e-9;
+ const r=radius+otherRadius,dx=x-other.x,dz=z-other.z,ox=from.x-other.x,oz=from.z-other.z;
+ if((dx>=r&&ox>=r)||(dx<=-r&&ox<=-r)||(dz>=r&&oz>=r)||(dz<=-r&&oz<=-r))return false;
+ const vx=dx-ox,vz=dz-oz,oldGap=ox*ox+oz*oz,along=ox*vx+oz*vz;
+ // Permit leaving an overlap created by loading/spawning; never travel deeper.
+ if(oldGap<r*r-1e-9)return along<0;
+ const travel=vx*vx+vz*vz;
+ const t=travel>1e-12?Math.min(1,Math.max(0,-along/travel)):0;
+ const nearX=ox+t*vx,nearZ=oz+t*vz;
+ return nearX*nearX+nearZ*nearZ<r*r-1e-9;
 }
 
 /** Guest animation can wait if the player is in the way. Pathfinders and floor
@@ -34,10 +38,10 @@ export function createActorBodies(){
    groups.add(bodies);
    return {bodies,remove:()=>{groups.delete(bodies);}};
   },
-  hit(from:Feet,x:number,y:number,z:number,radius:number=C.radius,height:number=C.height):ActorBody|null {
+  hit(from:Feet,x:number,y:number,z:number,radius:number=C.radius,height:number=C.height,exceptId?:string,exceptPrefix?:string):ActorBody|null {
    if(x===from.x&&z===from.z)return null;
    for(const bodies of groups)for(const other of bodies){
-    if(other.visible&&cylinderBlocksStep(from,x,y,z,radius,height,other,other.radius,other.height))return other;
+    if(other.visible&&other.id!==exceptId&&(!exceptPrefix||!other.id.startsWith(exceptPrefix))&&cylinderBlocksStep(from,x,y,z,radius,height,other,other.radius,other.height))return other;
    }
    return null;
   },

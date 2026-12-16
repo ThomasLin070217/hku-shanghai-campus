@@ -26,7 +26,7 @@ import {createHallRouter,crowdArrivals,dinnerTables,crowdWorld} from './crowdArr
 import {getGraphicsQuality} from '../viewer/graphicsQuality';
 import {createOpeningFleet} from './robots';
 import {createOpeningNPCs,OPENING_CAST} from './npcs';
-import {STUDENT_BODY,ROBOT_BODY,type ActorBodyGroup} from '../exploration/actorBodies';
+import {STUDENT_BODY,type ActorBodyGroup} from '../exploration/actorBodies';
 import type {Navigation} from '../exploration/navigation';
 import {createInvitation} from './letter';
 import {socialSeats,approachHall} from './socialWalk';
@@ -123,7 +123,8 @@ export function createOpeningExperience(
  const crowd=createStudentCrowd(crowdSeats,crowdVariants(crowdSeats.length));scene.add(crowd.root);
  /** One place per student in the B5 hall, found with the game's own collision (`crowdArrivals.ts`). */
  const crowdChairs=dinnerChairPlaces();
- const crowdPlaces=crowdArrivals(crowdSeats.length,crowdGround,dinnerTables(explorer.world),crowdChairs);
+ const occupiedCast=npcs.root.children.map(actor=>({x:actor.position.x,z:actor.position.z,half:.45}));
+ const crowdPlaces=crowdArrivals(crowdSeats.length,crowdGround,dinnerTables(explorer.world),crowdChairs.concat(occupiedCast));
  /* The way in from the lobby point is a route around the tables, not a straight line: the
   * straight line crossed a dinner table for 41 of the 52 (review D2). One grid and one search
   * for all 52 places; `createHallRouter` in `crowdArrivals.ts`. */
@@ -140,22 +141,16 @@ export function createOpeningExperience(
   routes:crowdRoutes,
   startTarget:()=>0,
   floorAt:(x,z)=>crowdGround.support(x,z,4),
+  sidestepAt:(x,y,z)=>!crowdGround.blocked(x,z,y+.15,.24),
+  settleAt:(x,y,z)=>x>62.5&&x<80&&z<-58&&z>-78.2&&y<.4,
  });
- let actorWorld:Navigation|undefined,peopleBodies:ActorBodyGroup|undefined,plazaBodies:ActorBodyGroup|undefined,fleetBodies:ActorBodyGroup|undefined,escortBodies:ActorBodyGroup|undefined;
- function syncFleetBodies(visible:boolean){
-  if(!fleetBodies)return;
-  for(let i=0;i<fleet.units.length;i++){
-   const p=fleet.units[i].position,b=fleetBodies.bodies[i];
-   b.x=p.x;b.y=p.y;b.z=p.z;b.radius=ROBOT_BODY.radius;b.height=ROBOT_BODY.height;b.visible=visible;
-  }
- }
+ let actorWorld:Navigation|undefined,peopleBodies:ActorBodyGroup|undefined,plazaBodies:ActorBodyGroup|undefined,escortBodies:ActorBodyGroup|undefined;
  function syncActorBodies(visible:boolean){
   if(actorWorld!==explorer.world){
    removeActorBodies();actorWorld=explorer.world;
    const actors=actorWorld.actorBodies;
-   peopleBodies=actors.add(OPENING_CAST.length,i=>OPENING_CAST[i].appearance.id);
+   peopleBodies=actors.add(OPENING_CAST.length,i=>'dinner-cast:'+OPENING_CAST[i].appearance.id);
    plazaBodies=actors.add(crowdSeats.length,i=>'opening-plaza-student-'+i);
-   fleetBodies=actors.add(fleet.count,i=>'opening-robot-'+i);
    escortBodies=actors.add(4,i=>i<2?'office-escort-student-'+i:'office-escort-guard-'+(i-2));
   }
   npcs.syncBodies(peopleBodies!.bodies,visible);
@@ -164,11 +159,10 @@ export function createOpeningExperience(
    const s=students[i],b=plazaBodies!.bodies[i];
    b.x=s.x;b.y=s.y;b.z=s.z;b.radius=STUDENT_BODY.radius*s.scale;b.height=STUDENT_BODY.height*s.scale;b.visible=shown;
   }
-  syncFleetBodies(visible&&fleet.root.visible);
   if(escortBodies)escort.syncBodies(escortBodies.bodies,visible);
  }
  function removeActorBodies(){
-  peopleBodies?.remove();plazaBodies?.remove();fleetBodies?.remove();escortBodies?.remove();actorWorld=undefined;
+  peopleBodies?.remove();plazaBodies?.remove();escortBodies?.remove();actorWorld=undefined;
  }
  const crowdMatrix=new T.Matrix4(),crowdQuat=new T.Quaternion(),crowdUp=new T.Vector3(0,1,0),crowdPos=new T.Vector3(),crowdScale=new T.Vector3();
  for(const mesh of crowd.meshes)mesh.frustumCulled=false;
@@ -181,7 +175,8 @@ export function createOpeningExperience(
   updateCrowd(0);
  }
  function updateCrowd(dt:number){
-  const {shown,bake}=crowdDirector.frame(story.stage,dt,g.body.position);
+  const {shown,bake}=crowdDirector.frame(story.stage,dt,g.body.position,(from,x,y,z,radius,height)=>
+   !explorer.world.actorBodies?.hit(from,x,y,z,radius,height,undefined,'opening-plaza-student-'));
   crowd.root.visible=shown;
   if(!bake)return;
   const students=crowdDirector.students;
@@ -746,7 +741,7 @@ export function createOpeningExperience(
   if(onErrand&&onOfficeFloor&&story.laptop_acquired&&officeExitArmed&&!runtime.office_escort_seen&&atOfficeExit(p,B4_OFFICE.door.x0,B4_OFFICE.door.centre)){
    if(escort.begin())officeExitArmed=false;
   }
-  escort.update(dt,onErrand&&onOfficeFloor);
+  escort.update(dt,onErrand&&onOfficeFloor,p);
   if(story.stage==='return_b5'&&story.laptop_acquired){
    incidentClock+=dt;
    if(!runtime.curtain_deployed&&!disturbancePlayed&&incidentClock>1.1){disturbancePlayed=true;audio.openingCue('disturbance');notify('A low mechanical vibration rolls across the campus.');}
@@ -762,7 +757,6 @@ export function createOpeningExperience(
   if(active){
    if(respawnGrace>0)respawnGrace=Math.max(0,respawnGrace-dt);
    const result=fleet.update(dt,g.body.position,true,respawnGrace>0,hitGrace<=0);
-   syncFleetBodies(true);
    if(result.chasing&&!runtime.robot_chase_started)runtime={...runtime,robot_chase_started:true};
    if(result.caught&&!failed&&respawnGrace<=0)catchPlayer();
    if(runtime.hearts>0&&runtime.hearts<=4){heartbeatClock+=dt;if(heartbeatClock>1.15){heartbeatClock=0;audio.openingCue('heartbeat');}}
@@ -884,7 +878,10 @@ export function createOpeningExperience(
   // The cast owns its own visibility now: during the incident it walks out through the B5
   // door and hides per actor as each one clears it, instead of vanishing on the alert frame.
   if(!active)npcs.root.visible=false;
-  npcs.update(active?dt:0,alert||runtime.office_escort_seen===true,g.paused,g.body.position);
+  npcs.update(active?dt:0,alert||runtime.office_escort_seen===true,g.paused,g.body.position,(from,x,y,z,radius,height)=>
+   !explorer.world.actorBodies?.hit(from,x,y,z,radius,height,undefined,'dinner-cast:'),
+   (x,y,z)=>!explorer.world.blocked(x,z,y));
+  if(peopleBodies)npcs.syncBodies(peopleBodies.bodies,active&&!prologueActive);
   updateCrowd(active?g.paused?0:dt:0);
   flipWall.update(g.paused?0:dt,g.body.position);
   // Fixed-step actor simulation happens in tick(); this read never advances it.

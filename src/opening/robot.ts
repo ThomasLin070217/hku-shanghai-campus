@@ -32,7 +32,7 @@
  */
 import * as T from 'three';
 import {CharacterPhysics} from '../exploration/physics';
-import type {ActorBody} from '../exploration/actorBodies';
+import {ROBOT_BODY,type ActorBody} from '../exploration/actorBodies';
 import {EXPLORATION as C} from '../exploration/config';
 import {OPENING as O} from './spatialLayout';
 import type {Navigation} from '../exploration/navigation';
@@ -630,6 +630,8 @@ export interface OpeningRobotOptions{
  standby?:()=>boolean;
  /** The fleet's moving shell stops at the player's body without suppressing capture. */
  solidPlayer?:boolean;
+ /** Use the live fleet cylinder registry for physical crowd contacts. */
+ solidActors?:boolean;
  /** Stable fleet id for diagnostics and scene metadata. */
  id?:string;
  /** Optional cap for the expensive drawn-sector rebuilds, e.g. 8 for a fleet. */
@@ -700,7 +702,7 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
  const patrolRoute=options.route??O.patrol;
  const startingIndex=Math.max(0,Math.min(patrolRoute.length-1,Math.round(options.startIndex??0)));
  const graph=graphFor(world,patrolRoute,options.approach);
- const body=new CharacterPhysics(world);
+ const body=new CharacterPhysics(world,options.solidActors,options.id,ROBOT_BODY.radius,ROBOT_BODY.height);
  const ray=new T.Raycaster();
  const eye=new T.Vector3();
  const scratch=new T.Vector3();
