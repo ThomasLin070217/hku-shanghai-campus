@@ -253,6 +253,8 @@ export interface OfficeVisual {
  /** The two call plates, lit while their call is pending. */
  callGround?: {material?: {emissiveIntensity: number}};
  call5f?: {material?: {emissiveIntensity: number}};
+ /** [1F, 5F] boarding/dispatch lenses above the car doors. */
+ landingSignals?: readonly {emissive:{setHex(color:number):unknown};emissiveIntensity:number}[];
  /** The car's small screen, which carries the dying feed between floors. */
  carScreen?: {material?: {emissiveIntensity: number}};
  /** E.8's dying ceiling panel: one corridor lamp that is not quite out. */
@@ -445,6 +447,14 @@ function syncCallLamps(): void {
  state.lamps = {ground: ground ? 1.4 : .25, top: top ? 1.4 : .25};
  if (visual.callGround?.material) visual.callGround.material.emissiveIntensity = state.lamps.ground;
  if (visual.call5f?.material) visual.call5f.material.emissiveIntensity = state.lamps.top;
+ for(let i=0;i<(visual.landingSignals?.length??0);i++){
+  const signal=visual.landingSignals![i];
+  const docked=Math.abs(LIFT.y-(i===0?L.ground:floorTop))<.01;
+  const open=docked&&LIFT.doors>.15&&LIFT.phase!=='doors-closing';
+  const requested=i===0?ground:top;
+  signal.emissive.setHex(requested?0xffa74e:0x68edc0);
+  signal.emissiveIntensity=open?1.7:requested?1.1:.08;
+ }
  if (visual.carScreen?.material) visual.carScreen.material.emissiveIntensity = state.feedDead ? 1.6 : 0;
 }
 

@@ -25,6 +25,17 @@ export const CABIN_KEYS={
  ground:{x:L.x0+L.wall+.046,y:1.13,z:(L.z0+L.z1)/2-.52},
  top:{x:L.x0+L.wall+.046,y:1.39,z:(L.z0+L.z1)/2-.52},
 };
+export function liftRemainingSeconds():number{
+ const clockNow=clock(LIFT),requested=LIFT.call||clockNow.destination;
+ if(LIFT.phase==='rising'||LIFT.phase==='descending')return Math.max(0,TRAVEL-clockNow.rise)+L.doorSeconds;
+ if(LIFT.phase==='doors-closing')return LIFT.doors*L.doorSeconds+TRAVEL+L.doorSeconds;
+ if(requested){
+  const hold=LIFT.call?L.dispatchSeconds:L.dwellSeconds;
+  const finishOpening=(1-LIFT.doors)*L.doorSeconds;
+  return finishOpening+Math.max(0,hold-clockNow.open)+L.doorSeconds+TRAVEL+L.doorSeconds;
+ }
+ return 0;
+}
 export function liftFloorNumber(y:number):number{return Math.max(1,Math.min(5,Math.round((y-L.ground)/L.floorToFloor)+1));}
 export function aboardLift(x:number,z:number,y:number):boolean{
  return x>L.x0+L.wall && x<L.x1-L.wall*.6 && z>L.z0+L.wall && z<L.z1-L.wall && Math.abs(y-LIFT.y)<=.30;
@@ -67,8 +78,8 @@ function liftTravelY(seconds:number):number{
 
 /**
  * A lift's home floor is the **landing**: the people who went up used it, so it is up there
- * (Task E fix round, E.5). Every ground call therefore costs a real 6.000 s descent before
- * the doors open, and a chapter reset parks the car upstairs, not in the lobby.
+ * Every first ground call therefore brings down the actual car before opening;
+ * a chapter reset parks the car upstairs, not in the lobby.
  */
 export function createLift():LiftState{return{phase:'idle',y:L.landing,doors:0,call:null};}
 
@@ -132,10 +143,13 @@ export function stepLift(s:LiftState,dt:number,called:boolean,passenger:boolean=
   // who is still stepping in.
   const wants=(called&&(!c.hold||c.destination!==null))||calledElsewhere(s);
   c.open=wants?c.open+dt:0;
-  if(c.open>=L.dwellSeconds){c.open=0;s.phase='doors-closing';}
+  if(c.open>=(calledElsewhere(s)?L.dispatchSeconds:L.dwellSeconds)){c.open=0;s.phase='doors-closing';}
   return;
  }
  if(s.phase==='doors-closing'){
+  // The player can step back out before the ride. Release the selection and
+  // reopen instead of leaving the empty car headed in the wrong direction.
+  if(c.destination&&!called){c.destination=null;s.phase='doors-opening';return;}
   s.doors=Math.max(0,s.doors-dt/L.doorSeconds);
   if(s.doors<=0){
    s.doors=0;c.rise=0;
@@ -360,7 +374,7 @@ const SLICE=1/240;
  * `world.support` too, and every one of their queries used to reset the boarding dwell. Once
  * the fleet wakes (the `return_b5` incident floods the world with thousands of probes a
  * second) a passenger standing in the car could never make the doors close. The grace is
- * shorter than the 1.4 s dwell, so a car still never leaves without someone aboard.
+ * shorter than the passenger confirmation, so a car still never leaves without someone aboard.
  */
 const PASSENGER_GRACE=.25;
 

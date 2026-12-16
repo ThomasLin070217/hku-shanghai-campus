@@ -16,7 +16,7 @@ import {loadWorldThreat,sealWorld,resetWorldThreat,tryPurgeWorld,markLionDefeate
 import {createThreatRefresh} from './threatRefresh';
 import {OPENING as O,B4_LIFT as L,OPENING_WORLD_REVISION,atDinnerReturn,dinnerChairPlaces} from './spatialLayout';
 import {B4_OFFICE,officeDebug,officeDoorOffered,openOfficeDoor,resetOffice,setOfficeArmed,setOfficeCue} from './b4Office';
-import {LIFT,CABIN_KEYS,aboardLift,callLift,dockedLift,liftFloorNumber,resetLift,selectedLiftFloor,selectLiftFloor,type LiftCall} from './lift';
+import {LIFT,CABIN_KEYS,aboardLift,callLift,dockedLift,liftFloorNumber,liftRemainingSeconds,resetLift,selectedLiftFloor,selectLiftFloor,type LiftCall} from './lift';
 import {createStudentCrowd,crowdVariants} from '../gameplay/studentCrowd';
 import {createCrowdDirector} from './crowdDirector';
 import {createHallRouter,crowdArrivals,dinnerTables,crowdWorld} from './crowdArrivals';
@@ -416,29 +416,34 @@ export function createOpeningExperience(
    if(dockedLift()!==here||LIFT.doors<.92||LIFT.phase==='doors-closing'||LIFT.call||selectedLiftFloor())return null;
    const floor=here==='ground'?'top':'ground',p=CABIN_KEYS[floor];
    const position:[number,number,number]=[p.x+.012,LIFT.y+p.y,p.z];
-   return canAimAt(position,2.5,.88)?{id:'opening-lift-select',position,floor,label:`Select ${floorName(floor)}`}:null;
+   return canAimAt(position,2.65,.74)?{id:'opening-lift-select',position,floor,label:`Select ${floorName(floor)}`}:null;
   }
   // A moving car or an already open doorway needs status, not another press.
   if(dockedLift()===here||LIFT.call||selectedLiftFloor())return null;
   const p=panelFor(here);
   const position:[number,number,number]=[p.x+(here==='ground'?.027:0),p.y,here==='top'?B4_OFFICE.call5f.faceZ-.027:p.z];
-  return canAimAt(position,1.85,.87)?{id:'opening-lift-call',position,floor:here,label:'Press the lift call button'}:null;
+  return canAimAt(position,2.18,.76)?{id:'opening-lift-call',position,floor:here,label:'Press the lift call button'}:null;
  }
  function liftStatus(){
   const where=liftContext();
   if(!where)return '';
   if(LIFT.phase==='doors-closing'&&(where.inside||where.floor===dockedLift()))return 'Lift · Doors closing';
-  if(LIFT.phase==='rising'||LIFT.phase==='descending')return `Lift · ${LIFT.phase==='rising'?'↑':'↓'} ${floorNow()}`;
+  if(LIFT.phase==='rising'||LIFT.phase==='descending'){
+   const dest=selectedLiftFloor()??LIFT.call,eta=Math.ceil(liftRemainingSeconds());
+   if(where.inside)return `${LIFT.phase==='rising'?'↑':'↓'} ${floorNow()}${dest?`  →  ${floorName(dest)}`:''} · ${eta} s`;
+   if(LIFT.call===where.floor)return `Lift on its way · Car at ${floorNow()} · ${eta} s`;
+   return `Lift in use · Car at ${floorNow()}`;
+  }
   if(!where.floor)return '';
   if(where.inside){
    const selected=selectedLiftFloor();
    if(selected)return `Lift · ${floorName(selected)} selected`;
    if(LIFT.doors<.92)return `Lift · Arriving at ${floorName(where.floor)}`;
    const destination=where.floor==='ground'?'5F':'1F';
-   return LIFT.phase==='arrived'?`Lift · ${floorName(where.floor)} · Step out or select ${destination}`:`Lift · Look at the cabin panel to select ${destination}`;
+   return LIFT.phase==='arrived'?`${floorName(where.floor)} · Step out, or select ${destination} to go back`:`Look at the lit ${destination} button inside the lift`;
   }
-  if(dockedLift()===where.floor)return LIFT.doors>=.92?`Lift · ${floorName(where.floor)} · Doors open`:`Lift · Arriving at ${floorName(where.floor)}`;
-  if(LIFT.call===where.floor)return `Lift called · Car at ${floorNow()}`;
+  if(dockedLift()===where.floor)return LIFT.doors>=.92?`${floorName(where.floor)} · Walk into the lift`:`Lift · Arriving at ${floorName(where.floor)}`;
+  if(LIFT.call===where.floor)return `Lift called · Car at ${floorNow()} · ${Math.ceil(liftRemainingSeconds())} s`;
   return 'Lift · Look at the wall button';
  }
  function target(){
@@ -885,16 +890,21 @@ export function createOpeningExperience(
    if(campaignStage==='to_lawn'||campaignStage==='lawn')void audio.loadAudioNames(LAWN_SOUNDS);
    if(campaignStage==='to_sports'||campaignStage==='sports')void audio.loadAudioNames(HALL_SOUNDS);
   }
-  audio.story?.update({stage:story.stage,dropout:story.stage==='return_b5'&&incidentQueued,dark:prologueActive?false:alert,chasing:prologueActive?false:r.chasing,music:prologueActive?'mus_prologue':freed?undefined:openingScore(story.stage,alert,r.chasing),player:g.body.position,dt,
+  const liftAround=liftContext(),travelingLift=LIFT.phase==='rising'||LIFT.phase==='descending';
+  const liftMotor=travelingLift&&liftAround?{aboard:liftAround.inside,position:{x:(L.x0+L.x1)*.5,y:LIFT.y+1.15,z:(L.z0+L.z1)*.5}}:undefined;
+  audio.story?.update({liftMotor,stage:story.stage,dropout:story.stage==='return_b5'&&incidentQueued,dark:prologueActive?false:alert,chasing:prologueActive?false:r.chasing,music:prologueActive?'mus_prologue':freed?undefined:openingScore(story.stage,alert,r.chasing),player:g.body.position,dt,
    robots:active&&alert&&hunting?fleet.units.map((unit,index)=>({id:'opening-robot-'+index,state:unit.state,position:unit.position})):[]});
   if(LIFT.phase!==lastLiftPhase){
-  if(active&&!g.paused&&liftContext()){
-   if(LIFT.phase==='arrived')audio.story?.cue('agent_status',undefined,true);
-   else if(LIFT.phase==='doors-closing')audio.story?.cue('bus_door');
+   if(active&&!g.paused&&liftAround){
+    const at=new T.Vector3(L.x1,LIFT.y+1.30,(L.z0+L.z1)*.5);
+    if(LIFT.phase==='arrived'&&(liftAround.inside||liftAround.floor===dockedLift())){
+     audio.play('agent_status','sfx',at,.48,1.1);
+     audio.play('bus_door','sfx',at,.25,1.12);
+    }else if(LIFT.phase==='doors-closing'&&(liftAround.inside||liftAround.floor===dockedLift()))audio.play('bus_door','sfx',at,.25,.94);
+   }
+   lastLiftPhase=LIFT.phase;
   }
-  lastLiftPhase=LIFT.phase;
- }
- const item=target();
+  const item=target();
  const campaignGoal=campaign()?.objective()??null;
   // The crowd stage's goal is the gathering, not the B5 staff: the students are what the
   // player can see from the spawn, and pointing the arrow and the readout at the staff put
