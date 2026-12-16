@@ -15,6 +15,7 @@
  * their own route (`crowdWalk.ts`). A restored run finds them standing at `crowd` and arrived at
  * every later stage.
  */
+import {guestCanStep,type Feet} from '../exploration/actorBodies';
 import {crowdWalkGate,crowdRestoredAt} from './crowdWalk';
 
 export interface CrowdSeat{x:number;z:number;yaw:number;scale:number;social?:{delay:number;phase:number;drift:number}}
@@ -54,7 +55,7 @@ export interface CrowdFrame{
 
 export interface CrowdDirector{
  students:CrowdStudent[];
- frame(stage:string,dt:number):CrowdFrame;
+ frame(stage:string,dt:number,player?:Feet):CrowdFrame;
  reset(stage:string):void;
  readonly walking:boolean;
  readonly baked:boolean;
@@ -84,7 +85,7 @@ export function createCrowdDirector(options:CrowdDirectorOptions):CrowdDirector{
   }
   baked=false;
  }
- function frame(stage:string,dt:number):CrowdFrame{
+ function frame(stage:string,dt:number,player?:Feet):CrowdFrame{
   const gate=crowdWalkGate(stage);
   if(gate.walking)walking=true;
   let moved=false;
@@ -100,10 +101,13 @@ export function createCrowdDirector(options:CrowdDirectorOptions):CrowdDirector{
     if(!walking||social&&departure<social.delay){
      if(!social)continue;
      const t=life*.54+social.phase,stroll=social.drift>.5;
-     const x=seat.x+social.drift*Math.sin(t),v=x-s.x;
+     const goal=seat.x+social.drift*Math.sin(t);
+     // After waiting, ease back toward the stroll rather than jumping over the player.
+     const v=Math.max(-1.4*dt,Math.min(1.4*dt,goal-s.x)),x=s.x+v;
      const want=stroll?-Math.PI/2*Math.tanh(Math.cos(t)*6):seat.yaw+.17*Math.sin(1.43*t)+.09*Math.sin(3.71*t);
      s.yaw+=Math.atan2(Math.sin(want-s.yaw),Math.cos(want-s.yaw))*Math.min(1,dt*4);
-     s.phase+=Math.abs(v)*.86;s.x=x;s.y=yOf(s.x,s.z);moved=true;
+     if(guestCanStep(s,x,s.y,s.z,s.scale,player)){s.phase+=Math.abs(v)*.86;s.x=x;s.y=yOf(s.x,s.z);}
+     moved=true;
      continue;
     }
     const route=routes[index]!;
@@ -115,6 +119,7 @@ export function createCrowdDirector(options:CrowdDirectorOptions):CrowdDirector{
      /* Snap to the waypoint before leaving it. Stopping up to .22 m short of the last one
       * would leave the student off the place the arrival check cleared — inside a chair or a
       * table edge, by exactly the tolerance. */
+     if(!guestCanStep(s,waypoint.x,s.y,waypoint.z,s.scale,player))continue;
      s.x=waypoint.x;s.z=waypoint.z;s.y=yOf(s.x,s.z);
      s.target++;if(s.target>=route.length)s.done=true;moved=true;continue;
     }
@@ -131,7 +136,9 @@ export function createCrowdDirector(options:CrowdDirectorOptions):CrowdDirector{
      }
     }
     const step=Math.min(d,speed*dt);
-    s.x+=dx/d*step;s.z+=dz/d*step;s.y=yOf(s.x,s.z);s.phase+=step*.9;
+    const x=s.x+dx/d*step,z=s.z+dz/d*step;
+    if(!guestCanStep(s,x,s.y,z,s.scale,player))continue;
+    s.x=x;s.z=z;s.y=yOf(x,z);s.phase+=step*.9;
     const want=Math.atan2(-dx,-dz),delta=Math.atan2(Math.sin(want-s.yaw),Math.cos(want-s.yaw));
     s.yaw+=delta*Math.min(1,dt*6);
     moved=true;

@@ -1,3 +1,4 @@
+import {createActorBodies} from './actorBodies';
 import {openingObstacles,openingSupport,openingFloor} from '../opening/navigation';
 import {LAWN_SIGN,LAWN_SIZE,OCULUS,oculusDeck} from '../model/videoFollowup';
 import {SOUTH_LAWN,lawnSupport,COURTS,GOAL,goalLine,monumentTrees,axisWalkSupport,courtBeds,stairLoops,STAIR_BACK,STAIR_FRONT,STAIR_EDGE,stairHeight,driveLayout,lawnWalkSupport,promenadeLayout,plantingBedLayout,contains,OPENING_STAIR_PASSAGE as SP} from '../model/groundLayout';
@@ -16,7 +17,7 @@ import {EXPLORATION as C,LANDSCAPE as L} from './config';
 export interface Obstacle {name:string;x:number;z:number;w:number;d:number;bottom:number;top:number;angle:number;radius?:number;open?:boolean}
 /** Stable cylinder against oriented boxes. No render-mesh ownership; works after geometry merging. */
 export function createNavigation(specs:BuildingSpec[],s:SiteParameters,opening=false){
- const obstacles:Obstacle[]=[];
+ const obstacles:Obstacle[]=[],actorBodies=createActorBodies();
  const drives=driveLayout(),promenades=promenadeLayout();
  const box=(name:string,x:number,z:number,w:number,d:number,top:number,bottom=0,angle=0)=>obstacles.push({name,x,z,w,d,bottom,top,angle});
  const circle=(name:string,x:number,z:number,r:number,top:number)=>obstacles.push({name,x,z,w:r*2,d:r*2,bottom:0,top,angle:0,radius:r});
@@ -196,6 +197,6 @@ export function createNavigation(specs:BuildingSpec[],s:SiteParameters,opening=f
  const bounds={minX:-(s.width/2-.75),maxX:s.width/2-.75,minZ:s.centerZ-(s.depth/2-.75),maxZ:s.centerZ+(s.depth/2-.75)};
  function setDoorOpen(name:string,open:boolean){for(const o of obstacles)if(o.name===name)o.open=open;}
  function doorOpen(name:string){return obstacles.some(o=>o.name===name&&o.open===true);}
- return{surface,obstacles,meshes,support,floorAt,blocked,contacts,overlaps,step,bounds,setDoorOpen,doorOpen,dispose(){meshes.forEach(m=>{m.geometry.dispose();(m.material as T.Material).dispose();});}};
+ return{surface,obstacles,actorBodies,meshes,support,floorAt,blocked,contacts,overlaps,step,bounds,setDoorOpen,doorOpen,dispose(){actorBodies.clear();meshes.forEach(m=>{m.geometry.dispose();(m.material as T.Material).dispose();});}};
 }
 export type Navigation=ReturnType<typeof createNavigation>;

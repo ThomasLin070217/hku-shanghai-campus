@@ -1,3 +1,5 @@
+import type {ActorBodyGroup} from '../exploration/actorBodies';
+import type {Navigation} from '../exploration/navigation';
 import {SPORTS_HALL_PUZZLE} from '../gameplay/sudokuPuzzle';
 import {createSportsDoorCore,nearSportsLock} from '../gameplay/sportsDoorCore';
 import {CROWD,createStudentCrowd} from '../gameplay/studentCrowd';
@@ -45,6 +47,16 @@ export function createSportsChapter():Chapter{
  let ctx:ChapterContext|null=null,doorRuntime:SportsDoorRuntime|null=null,opened=false;
  let outside=0,emitted=false,runTime=0,crowd:ReturnType<typeof createStudentCrowd>|null=null,runout:StudentRunout|null=null;
  let bed='';
+ let bodyWorld:Navigation|undefined,bodies:ActorBodyGroup|undefined;
+ function syncBodies(){
+  const world=ctx?.explorer.world;
+  if(world!==bodyWorld){
+   bodies?.remove();bodyWorld=world;
+   bodies=world?.actorBodies?.add(crowd?.count??0,i=>'sports-student-'+i);
+  }
+  if(bodies)runout?.syncBodies(bodies.bodies);
+ }
+
  const isOpen=()=>doorRuntime?.open??false;
  /** The rescue owns the score from the walk in until the last student is through the door. */
  function score(name:string|null){
@@ -78,6 +90,7 @@ export function createSportsChapter():Chapter{
   crowd.root.userData.dynamicGameplay=true;
   c.root().add(crowd.root);
   runout=createStudentRunout(crowd,c.explorer.world??HEADLESS_WORLD);
+  syncBodies();
   if(typeof document==='undefined'){
    doorRuntime=createSportsDoorCore({game:()=>c.explorer.game,notify:c.notify});
    restore(c);
@@ -108,7 +121,8 @@ export function createSportsChapter():Chapter{
    ctx.sound?.('power_switch',[door.x,1.25,door.z]);
    ctx.notify('The students are running for the gate.');
   }
-  runout?.update(dt);
+  runout?.update(dt,ctx?.explorer.game.body?.position);
+  syncBodies();
   // Hold `door_opened` until the crowd is through the doorway: the ending's
   // overlay would otherwise hide the whole run-out. The cap keeps a stuck student
   // from stranding the campaign.
@@ -120,6 +134,7 @@ export function createSportsChapter():Chapter{
    if(runTime>=RUNOUT_EMIT_CAP&&(counts.inside||counts.moving)){
     // Resolve a stranded runner at their assigned stop before enabling clearance.
     runout!.finish();
+    syncBodies();
     counts=runout!.counts();outside=counts.outside;
    }
    if(outside===CROWD.count&&!counts.moving&&!counts.inside){
@@ -167,7 +182,7 @@ export function createSportsChapter():Chapter{
    };
   },
   // Restart in the same tab: the next run's Chapter 3 starts at a locked door (the state is not saved).
-  detach(){if(bed)ctx?.stopMusic?.();bed="";runout?.dispose();runout=null;crowd?.dispose();crowd=null;doorRuntime?.lock(true);doorRuntime?.update(0);doorRuntime?.dispose();doorRuntime=null;ctx=null;opened=false;emitted=false;runTime=0;outside=0;},
+  detach(){if(bed)ctx?.stopMusic?.();bed="";bodies?.remove();bodies=undefined;bodyWorld=undefined;runout?.dispose();runout=null;crowd?.dispose();crowd=null;doorRuntime?.lock(true);doorRuntime?.update(0);doorRuntime?.dispose();doorRuntime=null;ctx=null;opened=false;emitted=false;runTime=0;outside=0;},
   debug:{
    open:openDoor,
    door(){const state=doorRuntime?.state;return{...(typeof state==='function'?state():state??{}),entry:SPORTS_ENTRY};},

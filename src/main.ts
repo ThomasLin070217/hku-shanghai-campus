@@ -1,3 +1,4 @@
+import {STUDENT_BODY} from './exploration/actorBodies';
 import {createOpeningExperience} from './opening/experience';
 import {createPrologue} from './opening/prologue';
 import {openingCheckpoint,checkpointCampaign,checkpointForStage,CHECKPOINT_LABELS,applyCheckpointThreat,type OpeningCheckpoint} from './opening/checkpoint';
@@ -26,7 +27,7 @@ import {sceneRegistry} from './scene/registry';
 import {prepareModelTextures,deferredTextureStats} from './model/deferredTextures';
 import {createExperience} from './gameplay/experience';
 import {createSportsDoor,createSportsRescueExperience} from './gameplay/sportsDoor';
-import {createStudentCrowd} from './gameplay/studentCrowd';
+import {CROWD,createStudentCrowd} from './gameplay/studentCrowd';
 import {CONTROL_GUIDE,KEYS,keyLabel} from './exploration/config';
 import {buildLounge} from './model/buildLounge';
 import {packStaticBuffers} from './model/staticBuffers';
@@ -110,7 +111,15 @@ let viewportWidth=host.clientWidth,viewportHeight=host.clientHeight;const viewpo
 const elements=new Map<string,HTMLElement>();const el=(id:string)=>{let node=elements.get(id);if(!node){node=document.getElementById(id)!;elements.set(id,node);}return node;};const checked=(id:string)=>(el(id) as HTMLInputElement).checked;let timer:ReturnType<typeof setTimeout>;
 function notify(message:string){el('toast').textContent=message;el('toast').classList.add('show');clearTimeout(timer);timer=setTimeout(()=>el('toast').classList.remove('show'),4500);}
 const crowd=openingMode?null:createStudentCrowd();
-if(crowd)viewer.scene.add(crowd.root);
+function registerSportsCrowd(){
+ if(!crowd)return;
+ const {bodies}=explorer.world.actorBodies.add(crowd.count,i=>'sports-student-'+i);
+ for(let i=0;i<bodies.length;i++){
+  const p=crowd.placements[i],b=bodies[i];
+  b.x=p.x;b.y=CROWD.floor;b.z=p.z;b.radius=STUDENT_BODY.radius*p.scale;b.height=STUDENT_BODY.height*p.scale;b.visible=true;
+ }
+}
+if(crowd){viewer.scene.add(crowd.root);registerSportsCrowd();}
 let door:ReturnType<typeof createSportsDoor>|null=null;
 const interactWithDoor=()=>door?.interact()??false;
 let campaign:CampaignHost|undefined;
@@ -248,7 +257,7 @@ function index(){el('building-list').innerHTML=specs.map(b=>`<button data-buildi
 function sync(){el('export-glb').textContent=loungeView?'Export 4F lounge GLB ↓':'Export GLB ↓';(el('export-scope') as HTMLSelectElement).disabled=loungeView;el('transparent').parentElement!.lastChild!.textContent=loungeView?'Transparent PNG · keep lounge structural floor':'Transparent PNG · hide ground and planting';const source=imported||asset.root;asset.root.visible=!imported&&!loungeView;if(imported)imported.visible=!loungeView;if(lounge)lounge.visible=loungeView;const isolated=checked('isolate');for(const id of ['environment','circulation','sports']){const name={environment:'Environment',circulation:'Circulation',sports:'Sports'}[id]!;const obj=source.getObjectByName(name);if(obj)obj.visible=checked(id)&&(id==='environment'||!isolated);}
  for(const b of specs){const obj=source.getObjectByName(b.id);if(obj)obj.visible=!isolated||b.id===selected;}el('labels-layer').style.display=checked('labels')&&!imported&&!loungeView?'block':'none';}
 function setView(v:CampusView){if(loungeView){loungeView=false;sync();lighting.set(nightRequested,imported||asset.root);stats();}viewer.view(v,(imported||asset.root).getObjectByName(selected),site);document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));el('mode-label').textContent='Orthographic · '+({iso:'Campus overview',top:'Site plan',north:'North sports zone',south:'South entrance',plaza:'Central courtyard',selected:specs.find(b=>b.id===selected)!.label}[v]);}
-function rebuild(next:BuildingSpec[]){const before=debugMemory();const a=buildPlayableSite(next);if(imported){viewer.scene.remove(imported);disposeAsset(imported);imported=null;}viewer.scene.remove(asset.root);disposeAsset(asset.root);asset=a;specs=next.map(s=>({...s}));viewer.scene.add(asset.root);explorer.rebuild(specs,site);experience.relocate();lighting.apply(asset.root);loadAssetTextures(asset.root);index();sync();stats();debugMemory('rebuild',before);}
+function rebuild(next:BuildingSpec[]){const before=debugMemory();const a=buildPlayableSite(next);if(imported){viewer.scene.remove(imported);disposeAsset(imported);imported=null;}viewer.scene.remove(asset.root);disposeAsset(asset.root);asset=a;specs=next.map(s=>({...s}));viewer.scene.add(asset.root);explorer.rebuild(specs,site);registerSportsCrowd();experience.relocate();lighting.apply(asset.root);loadAssetTextures(asset.root);index();sync();stats();debugMemory('rebuild',before);}
 /** Dev/review only: renderer resource counters before and after a rebuild. A repeated
  * rebuild that keeps growing these numbers is the leak signal; a flat line is the pass. */
 function debugMemory(label?:string,before?:{geometries:number;textures:number;programs:number}){const info=viewer.renderer.info,now={geometries:info.memory.geometries,textures:info.memory.textures,programs:info.programs?.length??0};if(label&&(import.meta.env.DEV||import.meta.env.MODE==='review'))console.debug('[campus] '+label,before,'->',now);return now;}

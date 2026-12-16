@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {guestCanStep,STUDENT_BODY,type ActorBody,type Feet} from '../exploration/actorBodies';
 import {SITE} from '../model/campusParameters';
 import {SPORTS_HALL} from '../model/sportsDoor';
 import {CROWD,type createStudentCrowd} from '../gameplay/studentCrowd';
@@ -48,7 +49,7 @@ type Waypoint={x:number;z:number;speed:number};
 interface Student{
  index:number;x:number;z:number;y:number;yaw:number;scale:number;
  releaseTime:number;released:boolean;speed:number;phase:number;
- goal:number;stopped:boolean;route:Waypoint[];
+ goal:number;stopped:boolean;route:Waypoint[];bypass:0|1|-1;
 }
 export interface RunoutCounts{inside:number;outside:number;moving:number}
 
@@ -68,7 +69,7 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
   return{
    index,x:placement.x,z:placement.z,y:SPORTS_HALL.floorTop,scale:placement.scale,
    yaw:placement.yaw,releaseTime:Infinity,released:false,speed:0,phase:next()*Math.PI*2,
-   goal:0,stopped:false,
+   goal:0,stopped:false,bypass:0,
    route:[
     {x:gateX,z:gateZ,speed:insideSpeed},
     {x:doorX,z:gateZ,speed:doorSpeed},
@@ -80,6 +81,7 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
  const matrices=students.map(()=>new T.Matrix4());
  const position=new T.Vector3(),quaternion=new T.Quaternion(),scale=new T.Vector3(),up=new T.Vector3(0,1,0);
  let elapsed=0,releasedAll=false;
+ let avoid:Feet|undefined;
 
  /** True while (x,z) is not inside an obstacle at the student's feet height. */
  function free(x:number,z:number,y:number){return !world.blocked||!world.blocked(x,z,y);}
@@ -87,17 +89,18 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
   *  (the two basketball-hoop poles sit in the hall) so nobody stops on a pole. */
  function tryStep(student:Student,ux:number,uz:number,length:number){
   const dx=ux*length,dz=uz*length;
-  if(free(student.x+dx,student.z+dz,student.y)){student.x+=dx;student.z+=dz;return length;}
+  const pass=(x:number,z:number)=>free(x,z,student.y)&&guestCanStep(student,x,student.y,z,student.scale,avoid);
+  if(pass(student.x+dx,student.z+dz)){student.x+=dx;student.z+=dz;return length;}
   if(Math.abs(ux)>=Math.abs(uz)){
-   if(free(student.x+dx,student.z,student.y)){student.x+=dx;return Math.abs(dx);}
-   if(free(student.x,student.z+dz,student.y)){student.z+=dz;return Math.abs(dz);}
+   if(pass(student.x+dx,student.z)){student.x+=dx;return Math.abs(dx);}
+   if(pass(student.x,student.z+dz)){student.z+=dz;return Math.abs(dz);}
   }else{
-   if(free(student.x,student.z+dz,student.y)){student.z+=dz;return Math.abs(dz);}
-   if(free(student.x+dx,student.z,student.y)){student.x+=dx;return Math.abs(dx);}
+   if(pass(student.x,student.z+dz)){student.z+=dz;return Math.abs(dz);}
+   if(pass(student.x+dx,student.z)){student.x+=dx;return Math.abs(dx);}
   }
   for(const turn of [Math.PI/2,-Math.PI/2,Math.PI/4,-Math.PI/4]){
    const cos=Math.cos(turn),sin=Math.sin(turn),tx=ux*cos-uz*sin,tz=ux*sin+uz*cos;
-   if(free(student.x+tx*length,student.z+tz*length,student.y)){student.x+=tx*length;student.z+=tz*length;return length;}
+   if(pass(student.x+tx*length,student.z+tz*length)){student.x+=tx*length;student.z+=tz*length;return length;}
   }
   return 0;
  }
@@ -117,15 +120,28 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
   }
   const waypoint=student.route[student.goal];
   if(!waypoint){student.stopped=true;student.speed=0;return true;}
-  const dx=waypoint.x-student.x,dz=waypoint.z-student.z,distance=Math.hypot(dx,dz);
+  let tx=waypoint.x,tz=waypoint.z;
+  // A person normally stands outside the east door watching the evacuation. Fan
+  // around them instead of oscillating at the cylinder or queuing for 30 s.
+  const detour=avoid&&Math.abs(student.y-avoid.y)<1&&waypoint.x>avoid.x+.12&&
+   student.x<avoid.x+.80&&student.x>avoid.x-1.75&&
+   (student.bypass!==0||Math.abs(student.z-avoid.z)<.88);
+  if(detour&&avoid){
+   if(!student.bypass)student.bypass=student.z===avoid.z?(student.index%2?1:-1):student.z>avoid.z?1:-1;
+   tx=avoid.x+.84;tz=avoid.z+student.bypass*1.02;
+   // First build lateral separation on the near side, then walk past.
+   if(student.x<avoid.x-.57&&Math.abs(student.z-avoid.z)<.82)tx=avoid.x-.73;
+  }else student.bypass=0;
+  const dx=tx-student.x,dz=tz-student.z,distance=Math.hypot(dx,dz);
   const last=student.goal===student.route.length-1;
   if(distance<1e-6){
+   if(detour)return false;
    student.goal++;if(student.goal>=student.route.length){student.stopped=true;student.speed=0;}
    return true;
   }
   // Ease out over the last 1.5 m so the crowd stops in the dispersal box.
   const speed=last?Math.min(waypoint.speed,waypoint.speed*distance/STUDENT_RUNOUT.decelerate):waypoint.speed;
-  if(last&&distance<=.06){
+  if(last&&!detour&&distance<=.06&&guestCanStep(student,waypoint.x,student.y,waypoint.z,student.scale,avoid)){
    student.x=waypoint.x;student.z=waypoint.z;student.goal++;student.stopped=true;student.speed=0;settle(student);return true;
   }
   const fromX=student.x,fromZ=student.z;
@@ -135,7 +151,7 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
   student.phase+=dt*(2.6+speed*1.7);
   const vx=student.x-fromX,vz=student.z-fromZ;
   if(Math.hypot(vx,vz)>1e-9)student.yaw=Math.atan2(-vx,-vz);
-  if(distance-moved<=1e-4){student.goal++;if(student.goal>=student.route.length){student.stopped=true;student.speed=0;}}
+  if(!detour&&distance-moved<=1e-4){student.goal++;if(student.goal>=student.route.length){student.stopped=true;student.speed=0;}}
   settle(student);
   return true;
  }
@@ -185,8 +201,9 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
   }
   writeMatrices();
  }
- function update(dt:number){
+ function update(dt:number,player?:Feet){
   if(!releasedAll||dt<=0)return;
+  avoid=player;
   let remaining=dt,changed=false;
   while(remaining>1e-9){
    const step=Math.min(remaining,STUDENT_RUNOUT.substep);
@@ -194,6 +211,7 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
    for(const student of students)if(advance(student,step))changed=true;
    remaining-=step;
   }
+  avoid=undefined;
   if(changed)writeMatrices();
  }
  function counts():RunoutCounts{
@@ -204,8 +222,15 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
   }
   return{inside,outside,moving};
  }
+ function syncBodies(bodies:ActorBody[]){
+  for(let i=0;i<students.length;i++){
+   const s=students[i],b=bodies[i];
+   b.x=s.x;b.y=s.y;b.z=s.z;b.radius=STUDENT_BODY.radius*s.scale;
+   b.height=STUDENT_BODY.height*s.scale;b.visible=crowd.root.visible;
+  }
+ }
  return{
-  counts,update,release,finish,
+  counts,update,release,finish,syncBodies,
   dispose(){students.length=0;releasedAll=false;},
  };
 }

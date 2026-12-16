@@ -22,7 +22,9 @@ import {createCrowdDirector} from './crowdDirector';
 import {createHallRouter,crowdArrivals,dinnerTables,crowdWorld} from './crowdArrivals';
 import {getGraphicsQuality} from '../viewer/graphicsQuality';
 import {createOpeningFleet} from './robots';
-import {createOpeningNPCs} from './npcs';
+import {createOpeningNPCs,OPENING_CAST} from './npcs';
+import {STUDENT_BODY,ROBOT_BODY,type ActorBodyGroup} from '../exploration/actorBodies';
+import type {Navigation} from '../exploration/navigation';
 import {createInvitation} from './letter';
 import {socialSeats,approachHall} from './socialWalk';
 import {createB6FlipWall} from './b6FlipWall';
@@ -120,6 +122,33 @@ export function createOpeningExperience(
   startTarget:()=>0,
   floorAt:(x,z)=>crowdGround.support(x,z,4),
  });
+ let actorWorld:Navigation|undefined,peopleBodies:ActorBodyGroup|undefined,plazaBodies:ActorBodyGroup|undefined,fleetBodies:ActorBodyGroup|undefined;
+ function syncFleetBodies(visible:boolean){
+  if(!fleetBodies)return;
+  for(let i=0;i<fleet.units.length;i++){
+   const p=fleet.units[i].position,b=fleetBodies.bodies[i];
+   b.x=p.x;b.y=p.y;b.z=p.z;b.radius=ROBOT_BODY.radius;b.height=ROBOT_BODY.height;b.visible=visible;
+  }
+ }
+ function syncActorBodies(visible:boolean){
+  if(actorWorld!==explorer.world){
+   removeActorBodies();actorWorld=explorer.world;
+   const actors=actorWorld.actorBodies;
+   peopleBodies=actors.add(OPENING_CAST.length,i=>OPENING_CAST[i].appearance.id);
+   plazaBodies=actors.add(crowdSeats.length,i=>'opening-plaza-student-'+i);
+   fleetBodies=actors.add(fleet.count,i=>'opening-robot-'+i);
+  }
+  npcs.syncBodies(peopleBodies!.bodies,visible);
+  const students=crowdDirector.students,shown=visible&&crowd.root.visible;
+  for(let i=0;i<students.length;i++){
+   const s=students[i],b=plazaBodies!.bodies[i];
+   b.x=s.x;b.y=s.y;b.z=s.z;b.radius=STUDENT_BODY.radius*s.scale;b.height=STUDENT_BODY.height*s.scale;b.visible=shown;
+  }
+  syncFleetBodies(visible&&fleet.root.visible);
+ }
+ function removeActorBodies(){
+  peopleBodies?.remove();plazaBodies?.remove();fleetBodies?.remove();actorWorld=undefined;
+ }
  const crowdMatrix=new T.Matrix4(),crowdQuat=new T.Quaternion(),crowdUp=new T.Vector3(0,1,0),crowdPos=new T.Vector3(),crowdScale=new T.Vector3();
  for(const mesh of crowd.meshes)mesh.frustumCulled=false;
  /**
@@ -131,7 +160,7 @@ export function createOpeningExperience(
   updateCrowd(0);
  }
  function updateCrowd(dt:number){
-  const {shown,bake}=crowdDirector.frame(story.stage,dt);
+  const {shown,bake}=crowdDirector.frame(story.stage,dt,g.body.position);
   crowd.root.visible=shown;
   if(!bake)return;
   const students=crowdDirector.students;
@@ -693,6 +722,7 @@ export function createOpeningExperience(
   if(active){
    if(respawnGrace>0)respawnGrace=Math.max(0,respawnGrace-dt);
    const result=fleet.update(dt,g.body.position,true,respawnGrace>0,hitGrace<=0);
+   syncFleetBodies(true);
    if(result.chasing&&!runtime.robot_chase_started)runtime={...runtime,robot_chase_started:true};
    if(result.caught&&!failed&&respawnGrace<=0)catchPlayer();
    if(runtime.hearts>0&&runtime.hearts<=4){heartbeatClock+=dt;if(heartbeatClock>1.15){heartbeatClock=0;audio.openingCue('heartbeat');}}
@@ -819,6 +849,7 @@ export function createOpeningExperience(
   flipWall.update(g.paused?0:dt,g.body.position);
   // Fixed-step actor simulation happens in tick(); this read never advances it.
   const r=alert&&hunting?fleet.update(0,g.body.position,active,true):fleet.standby(active&&fleetShown);robotState=r.state;robotWarning=r.warning;
+  syncActorBodies(active&&!prologueActive);
   // The shuttle stays parked. The invitation is a hand prop, not a bus pickup.
   getWorld()?.update({incident:alert,laptopAcquired:story.laptop_acquired,doorOpen:false,invitationRead:true},g.paused?0:dt,g.body.position);
   // The sky is owned by the persistent world state, not by the chapter flag.
@@ -907,5 +938,5 @@ export function createOpeningExperience(
  return{update,hearts,announceSave,respawnAtCheckpoint,relocate(){fleet.dispose();fleet=createOpeningFleet(explorer.world);scene.add(fleet.root);updateCrowd(0);safePose();},openComputer(page:ComputerPage='tasks'){const r=computer(page);if(!r.ok)notify(r.message);},openSettings(){open('settings');},
   // The pause card's inline settings (owner, 2026-11-25) write through the same
   // path as the settings dialog, so the card and the dialog can never disagree.
-  setSetting(key:keyof Settings,value:number|boolean){if(key==='muted'||key==='bob')settings[key]=Boolean(value);else settings[key]=Number(value);applySettings();persist(true);},persist,audio,debug:{office(){return officeDebug();},crowd(){return{places:crowdPlaces,students:crowdDirector.students.map(s=>({x:s.x,y:s.y,z:s.z,done:s.done,scale:s.scale}))};},openInvitation(){open('invitation');},readInvitation(){if(story.stage==='crowd'&&!story.invitation_read){transition('read_invitation');transition('exit_bus');if(modal==='invitation')close();}},openStaff(){open('staff');},acceptErrand(){if(story.stage==='to_b5'){if(transition('accept_errand')){if(modal==='staff')close();playAcceptanceVoices();}}},takeLaptop(){return collectLaptop();},setBusReady(){/* the shuttle is scenery: no door state to set */},exitBus(){if(story.stage==='crowd'&&story.invitation_read)transition('exit_bus');},triggerIncident(){beginIncident();},reachB5(){if(story.stage==='return_b5'){transition('return_b5');runtime={...runtime,curtain_deployed:true};atmo()?.startIncident();audio.openingAmbience('dark');}},readAlert(){action('read_alert');},openComputer(page:ComputerPage='tasks'){return computer(page);},arriveB4(){if(story.stage==='to_b4'){transition('reach_b4');handOff();}},catchNow(){catchPlayer();},recover(){recoverFromCatch(true);},setHearts(n:number){runtime={...runtime,hearts:Math.max(0,Math.min(OPENING_MAX_HEARTS,Math.round(n)))};},state(){return{story:structuredClone(story),runtime:structuredClone(runtime),worldThreat:cloneWorldThreat(worldThreat),modal,staffTalkStarted,staffTalkDone,staffTalkLine,staffVoiceStarted,acceptVoicePlayed,repeatVoiceBusy};},worldThreat(){return cloneWorldThreat(worldThreat);},sealWorld(){return beginIncident();},markLionDefeated(){worldThreat=markLionDefeated();return cloneWorldThreat(worldThreat);},markPowerCut(){worldThreat=markPowerCut();return cloneWorldThreat(worldThreat);},markLocalModelCleared(){worldThreat=markLocalModelCleared();return cloneWorldThreat(worldThreat);},purgeWorld(){const result=tryPurgeWorld();worldThreat=result.threat;if(result.purged){runtime={...runtime,curtain_deployed:false};atmo()?.release();audio.openingAmbience('day');}return result.purged;},resetWorld(){worldThreat=resetWorldThreat();runtime={...runtime,curtain_deployed:false};atmo()?.reset();return cloneWorldThreat(worldThreat);},tickAtmosphere(seconds:number){const sealed=worldThreat.phase==='sealed';for(let i=0;i<Math.max(0,Math.round(seconds*60));i++)atmo()?.update(1/60,{incident:sealed,curtain:sealed,paused:false});}},get settings(){return settings;},get saveStatus(){return{message:saveMessage,storageOkay,ownsSave};},get story(){return story;},get runtime(){return runtime;},dispose(){persist(true);disposed=true;events.abort();explorer.interactions.delete(humanInteract);explorer.computers.delete(humanComputer);g.scenario=null;invitation?.dispose();fleet.dispose();npcs.dispose();crowd.dispose();flipWall.dispose();ui.dispose();voice.dispose();audio.dispose();}};
+  setSetting(key:keyof Settings,value:number|boolean){if(key==='muted'||key==='bob')settings[key]=Boolean(value);else settings[key]=Number(value);applySettings();persist(true);},persist,audio,debug:{office(){return officeDebug();},crowd(){return{places:crowdPlaces,students:crowdDirector.students.map(s=>({x:s.x,y:s.y,z:s.z,done:s.done,scale:s.scale}))};},openInvitation(){open('invitation');},readInvitation(){if(story.stage==='crowd'&&!story.invitation_read){transition('read_invitation');transition('exit_bus');if(modal==='invitation')close();}},openStaff(){open('staff');},acceptErrand(){if(story.stage==='to_b5'){if(transition('accept_errand')){if(modal==='staff')close();playAcceptanceVoices();}}},takeLaptop(){return collectLaptop();},setBusReady(){/* the shuttle is scenery: no door state to set */},exitBus(){if(story.stage==='crowd'&&story.invitation_read)transition('exit_bus');},triggerIncident(){beginIncident();},reachB5(){if(story.stage==='return_b5'){transition('return_b5');runtime={...runtime,curtain_deployed:true};atmo()?.startIncident();audio.openingAmbience('dark');}},readAlert(){action('read_alert');},openComputer(page:ComputerPage='tasks'){return computer(page);},arriveB4(){if(story.stage==='to_b4'){transition('reach_b4');handOff();}},catchNow(){catchPlayer();},recover(){recoverFromCatch(true);},setHearts(n:number){runtime={...runtime,hearts:Math.max(0,Math.min(OPENING_MAX_HEARTS,Math.round(n)))};},state(){return{story:structuredClone(story),runtime:structuredClone(runtime),worldThreat:cloneWorldThreat(worldThreat),modal,staffTalkStarted,staffTalkDone,staffTalkLine,staffVoiceStarted,acceptVoicePlayed,repeatVoiceBusy};},worldThreat(){return cloneWorldThreat(worldThreat);},sealWorld(){return beginIncident();},markLionDefeated(){worldThreat=markLionDefeated();return cloneWorldThreat(worldThreat);},markPowerCut(){worldThreat=markPowerCut();return cloneWorldThreat(worldThreat);},markLocalModelCleared(){worldThreat=markLocalModelCleared();return cloneWorldThreat(worldThreat);},purgeWorld(){const result=tryPurgeWorld();worldThreat=result.threat;if(result.purged){runtime={...runtime,curtain_deployed:false};atmo()?.release();audio.openingAmbience('day');}return result.purged;},resetWorld(){worldThreat=resetWorldThreat();runtime={...runtime,curtain_deployed:false};atmo()?.reset();return cloneWorldThreat(worldThreat);},tickAtmosphere(seconds:number){const sealed=worldThreat.phase==='sealed';for(let i=0;i<Math.max(0,Math.round(seconds*60));i++)atmo()?.update(1/60,{incident:sealed,curtain:sealed,paused:false});}},get settings(){return settings;},get saveStatus(){return{message:saveMessage,storageOkay,ownsSave};},get story(){return story;},get runtime(){return runtime;},dispose(){persist(true);disposed=true;events.abort();explorer.interactions.delete(humanInteract);explorer.computers.delete(humanComputer);g.scenario=null;invitation?.dispose();removeActorBodies();fleet.dispose();npcs.dispose();crowd.dispose();flipWall.dispose();ui.dispose();voice.dispose();audio.dispose();}};
 }

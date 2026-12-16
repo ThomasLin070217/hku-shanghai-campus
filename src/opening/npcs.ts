@@ -1,3 +1,4 @@
+import {guestCanStep,STUDENT_BODY,type ActorBody} from '../exploration/actorBodies';
 import * as T from 'three';
 import {createCharacter} from '../characters/character';
 import {NPC_APPEARANCES,type Appearance} from '../characters/config';
@@ -167,7 +168,15 @@ export function createOpeningNPCs(){
   for(const index of seats.keys())sit(index);
   root.visible=true;
  };
- return{root,startStaffTalk,staffPosition:()=>new T.Vector3(staff.root.position.x,staff.root.position.y+1.55,staff.root.position.z),staffRootPosition:()=>staff.root.position,reset,update(dt:number,incident:boolean,paused:boolean,player:T.Vector3){
+ function syncBodies(bodies:ActorBody[],sceneVisible:boolean){
+  for(let i=0;i<actors.length;i++){
+   const actor=actors[i],p=actor.root.position,b=bodies[i],seated=!leaving&&seats.has(i);
+   b.x=p.x;b.y=p.y;b.z=p.z;b.radius=STUDENT_BODY.radius*(seated?.92:1);
+   b.height=actor.config.height-(seated?.45:0);
+   b.visible=sceneVisible&&root.visible&&actor.root.visible;
+  }
+ }
+ return{root,syncBodies,startStaffTalk,staffPosition:()=>new T.Vector3(staff.root.position.x,staff.root.position.y+1.55,staff.root.position.z),staffRootPosition:()=>staff.root.position,reset,update(dt:number,incident:boolean,paused:boolean,player:T.Vector3){
   if(incident&&!leaving)beginLeaving();
   if(leaving&&!paused&&dt>0){
    let anyVisible=false;
@@ -193,8 +202,11 @@ export function createOpeningNPCs(){
      setOpacity(index,opacity);
      if(distance<=DOOR.endReach){actor.root.visible=false;return;}
     }
-    const step=Math.min(distance,DOOR.speed*dt);
-    actor.root.position.x+=dx/distance*step;actor.root.position.z+=dz/distance*step;
+    const p=actor.root.position,step=Math.min(distance,DOOR.speed*dt);
+    anyVisible=true;
+    const x=p.x+dx/distance*step,z=p.z+dz/distance*step;
+    if(!guestCanStep(p,x,p.y,z,1,player)){actor.animate(dt,0,true,0,0);return;}
+    p.x=x;p.z=z;
     actor.root.rotation.y=Math.atan2(-dx,-dz);
     actor.animate(dt,step,true,0,DOOR.speed);
     anyVisible=true;
@@ -212,11 +224,13 @@ export function createOpeningNPCs(){
     const dz=(staffTarget.z-actor.root.position.z)*lateral,distance=Math.hypot(dx,dz);
     if(distance>.12){
      // Approach the guest, then use the idle facing below.
-     const step=Math.min(distance,1.15*dt);
-     actor.root.position.x+=dx/distance*step;actor.root.position.z+=dz/distance*step;
-     actor.root.rotation.y=Math.atan2(-dx,-dz);
-     actor.animate(dt,step,true,0,1.15);
-     continue;
+     const p=actor.root.position,step=Math.min(distance,1.15*dt);
+     const x=p.x+dx/distance*step,z=p.z+dz/distance*step;
+     if(guestCanStep(p,x,p.y,z,1,player)){
+      p.x=x;p.z=z;actor.root.rotation.y=Math.atan2(-dx,-dz);
+      actor.animate(dt,step,true,0,1.15);
+      continue;
+     }
     }
     staffTarget=null;
    }

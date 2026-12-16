@@ -1,13 +1,14 @@
 import * as T from 'three';
 import {EXPLORATION as C} from './config';
 import type {Navigation} from './navigation';
+import {cylinderBlocksStep,type ActorBody} from './actorBodies';
 export interface Intent {forward:number;right:number;sprint:boolean}
 export interface Contact {type:'wall'|'ceiling'|'landed'|'boundary';id:string}
 /** Fixed-step kinematic cylinder. Both input sources use this exact integrator. */
 export class CharacterPhysics {
  position=new T.Vector3();velocity=new T.Vector3();grounded=true;contacts:Contact[]=[];landed=false;distance=0;
- constructor(public world:Navigation){}
- step(dt:number,intent:Intent,yaw:number,jump:boolean){
+ constructor(public world:Navigation,private readonly collideWithActors=false){}
+ step(dt:number,intent:Intent,yaw:number,jump:boolean,keepClear?:ActorBody){
   this.contacts=[];this.landed=false;const p=this.position,old=p.clone();
   if(jump&&this.grounded){this.velocity.y=C.jumpSpeed;this.grounded=false;}
   const axis=new T.Vector2(intent.right,intent.forward);if(axis.length()>1)axis.normalize();const speed=intent.sprint?C.sprintSpeed:C.speed;
@@ -22,6 +23,13 @@ export class CharacterPhysics {
     const top=Math.max(...hits.map(o=>o.top));
     if(this.grounded&&top-p.y<=C.maxStep+.001&&!this.world.blocked(x,z,top+.003))y=top;
     else{this.contacts.push({type:'wall',id:hits[0].name});return false;}
+   }
+   if(x!==p.x||z!==p.z){
+    const contact=this.collideWithActors?this.world.actorBodies?.hit(p,x,y,z):null;
+    if(contact){this.contacts.push({type:'wall',id:contact.id});return false;}
+    if(keepClear&&cylinderBlocksStep(p,x,y,z,C.radius,C.height,keepClear,keepClear.radius,keepClear.height)){
+     this.contacts.push({type:'wall',id:keepClear.id});return false;
+    }
    }
    p.set(x,y,z);return true;
   };

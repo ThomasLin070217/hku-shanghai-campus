@@ -32,6 +32,7 @@
  */
 import * as T from 'three';
 import {CharacterPhysics} from '../exploration/physics';
+import type {ActorBody} from '../exploration/actorBodies';
 import {EXPLORATION as C} from '../exploration/config';
 import {OPENING as O} from './spatialLayout';
 import type {Navigation} from '../exploration/navigation';
@@ -627,6 +628,8 @@ export interface OpeningRobotOptions{
  initialYaw?:number;
  /** Opening presentation flag; does not alter the actor API or advance physics. */
  standby?:()=>boolean;
+ /** The fleet's moving shell stops at the player's body without suppressing capture. */
+ solidPlayer?:boolean;
  /** Stable fleet id for diagnostics and scene metadata. */
  id?:string;
  /** Optional cap for the expensive drawn-sector rebuilds, e.g. 8 for a fleet. */
@@ -940,11 +943,12 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
   return 'direct';
  };
 
+ const playerBody=options.solidPlayer?{id:'player',x:0,y:0,z:0,radius:C.radius,height:C.height,visible:true} satisfies ActorBody:undefined;
  const steer=(goal:{x:number;z:number},reach:number,speed:number,dt:number)=>{
   const dx=goal.x-body.position.x,dz=goal.z-body.position.z,distance=Math.hypot(dx,dz);
   if(distance<=reach)return true;
   moveYaw=turnToward(moveYaw,headingTo(dx,dz)+neighbourBias(),ROBOT.turnRate*dt);
-  body.step(dt,{forward:speed/C.speed,right:0,sprint:false},moveYaw,false);
+  body.step(dt,{forward:speed/C.speed,right:0,sprint:false},moveYaw,false,playerBody);
   return false;
  };
  /** Follows the current route. True on arrival, and also when the leg is abandoned after repeated stalls. */
@@ -1305,6 +1309,7 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
     budgetClock=Math.min(budgetClock-simDt,simDt);
    }else budgetClock=0;
    neighbours=others??null;
+   if(playerBody){playerBody.x=player.x;playerBody.y=player.y;playerBody.z=player.z;}
    advance(simDt,player,contactEnabled);
    neighbours=null;
    publish(simDt);

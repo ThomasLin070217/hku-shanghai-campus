@@ -54,7 +54,7 @@ export function createOpeningFleet(world:Navigation):OpeningFleet{
   const approach:[number,number,number][]=[post,[post[0],0,-46],[58,0,-46],[58,0,-48]];
   if(index===5)approach.push([24,0,-48],[18,0,-48],[18,0,-26]);
   if(index===7)approach.push([24,0,-48],[24,0,-26],[24,0,-6],[24,0,cds1Z(13)],[50,0,cds1Z(13)]);
-  const unit=createOpeningRobot(world,{route,approach,startIndex:0,initialYaw:Math.PI,standby:()=>peaceful,id:'opening-robot-'+index,visualHz:8,rangeScale:.82,angleScale:.9,confirmScale:1.2,speedScale:.95,assets,blackboard});
+  const unit=createOpeningRobot(world,{route,approach,startIndex:0,initialYaw:Math.PI,standby:()=>peaceful,solidPlayer:true,id:'opening-robot-'+index,visualHz:8,rangeScale:.82,angleScale:.9,confirmScale:1.2,speedScale:.95,assets,blackboard});
   root.add(unit.root);
   return unit;
  });
