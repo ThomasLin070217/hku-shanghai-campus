@@ -13,6 +13,8 @@ import {CROWD,type createStudentCrowd} from '../gameplay/studentCrowd';
  * door outward: the 12 nearest leave 0.14 s apart, the rest 0.05 s apart.
  */
 export interface StudentRunoutWorld{
+ /** Pure floor query when available; falls back to `support` for test stubs. */
+ floorAt?:(x:number,z:number,fromY:number)=>number|null;
  /** Terrain height under (x,z), or null when a step from `fromY` is not walkable. */
  support(x:number,z:number,fromY:number):number|null;
  /** Solid at feet height `y`; `exploration/navigation.blocked` supplies this in the game. */
@@ -106,7 +108,7 @@ export function createStudentRunout(crowd:Crowd,world:StudentRunoutWorld){
   *  across it and the terrain takes over east of the slab. */
  function settle(student:Student){
   if(student.x<=doorX+.13){student.y=SPORTS_HALL.floorTop;return;}
-  const ground=world.support(student.x,student.z,student.y+.6);
+  const ground=(world.floorAt??world.support)(student.x,student.z,student.y+.6);
   if(ground!==null)student.y=ground;
  }
  function advance(student:Student,dt:number):boolean{

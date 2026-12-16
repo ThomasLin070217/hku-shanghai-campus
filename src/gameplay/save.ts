@@ -15,7 +15,7 @@ export function parseSave(raw:unknown):SaveData|null{
  if(!raw||typeof raw!=='object')return null;const r=raw as SaveData;
  if(r.version!==1||!Array.isArray(r.slots)||r.slots.length!==36||!r.survey||!Array.isArray(r.survey.collected)||!Array.isArray(r.survey.discovered))return null;
  const ids=new Set<string>(),slots:(ItemStack|null)[]=[];
- for(const item of r.slots){if(item===null){slots.push(null);continue;}const def=item&&ITEMS[item.itemId];if(!def||typeof item.instanceId!=='string'||!item.instanceId||ids.has(item.instanceId)||!Number.isInteger(item.count)||item.count<1||item.count>def.maxStack)return null;ids.add(item.instanceId);slots.push({...item});}
+ for(const item of r.slots){if(item===null){slots.push(null);continue;}const def=item&&typeof item.itemId==='string'&&Object.prototype.hasOwnProperty.call(ITEMS,item.itemId)?ITEMS[item.itemId]:undefined;if(!def||typeof item.instanceId!=='string'||!item.instanceId||ids.has(item.instanceId)||!Number.isInteger(item.count)||item.count<1||item.count>def.maxStack)return null;ids.add(item.instanceId);slots.push({...item});}
  // A required, non-droppable terminal must survive malformed or old saves.
  if(!slots.some(s=>s?.itemId==='macbook-air-13-silver'))return null;
  const collected=[...new Set(r.survey.collected.filter(id=>(CLUE_IDS as readonly string[]).includes(id)))];

@@ -334,6 +334,14 @@ export function tickOffice(x: number, z: number, y: number): void {
 /* Door, guard, lamps                                                  */
 /* ------------------------------------------------------------------ */
 
+export function openOfficeDoorInstant(): void {
+ state.doorOpen = true;
+ state.doorAngle = DOOR_SWING;
+ state.doorSwing = null;
+ syncDoorObstacle();
+ syncDoorVisual();
+}
+
 /** Open the office door. Returns false when it is already open. */
 export function openOfficeDoor(): boolean {
  if (state.doorOpen) return false;
@@ -367,6 +375,21 @@ export function resetOffice(): void {
 
 type MutableBox = {name: string; x: number; z: number; w: number; d: number; bottom: number; top: number};
 let doorObstacles: {obstacles: MutableBox[]; door: MutableBox | null; guard: MutableBox | null; groundGuard: MutableBox | null} | null = null;
+let syncMesh: ((o: any) => void) | null = null;
+
+export function bindOfficeMeshSync(sync: (o: any) => void): void {
+ syncMesh = sync;
+ if (doorObstacles?.door) sync(doorObstacles.door);
+ if (doorObstacles?.guard) sync(doorObstacles.guard);
+ if (doorObstacles?.groundGuard) sync(doorObstacles.groundGuard);
+}
+
+export function detachOffice(): void {
+ visual = {};
+ doorObstacles = null;
+ syncMesh = null;
+ cue = null;
+}
 
 /**
  * Capture the three obstacles the office animates, after `navigation.ts` has mounted them.
@@ -393,6 +416,7 @@ function syncDoorObstacle(): void {
  if (!o) return;
  if (doorClear()) { o.bottom = floorTop; o.top = floorTop; }     // no height, no collision
  else { o.bottom = floorTop; o.top = floorTop + L.officeDoor.height; }
+ syncMesh?.(o);
 }
 
 function syncShaftGuard(): void {
@@ -402,6 +426,7 @@ function syncShaftGuard(): void {
  const carAtTop = Math.abs(LIFT.y - floorTop) <= .30;
  o.bottom = floorTop;
  o.top = carAtTop ? floorTop : ceilBottom;
+ syncMesh?.(o);
 }
 
 /**
@@ -415,6 +440,7 @@ function syncGroundGuard(): void {
  const carAtGround = Math.abs(LIFT.y - L.ground) <= .30;
  o.bottom = L.ground;
  o.top = carAtGround ? L.ground : B4_OFFICE.groundGuard.top;
+ syncMesh?.(o);
 }
 
 /** The hinge sits on the north jamb; stow the leaf inside the room. */

@@ -51,7 +51,7 @@ const cards=CHAPTERS.map((name,i)=>{
     <img src="${photos[i]}" alt="">
     <small>${i===3?'Epilogue':'Chapter 0'+(i+1)}</small>
     <b>${name}</b>
-    ${i===0?'<span>5 checkpoints ＋</span>':''}
+    ${i===0?`<span>${checkpoints.length+1} checkpoints ＋</span>`:''}
   </${tag}>`;
 }).join('');
 
@@ -120,6 +120,7 @@ lowGraphics.addEventListener('change', () => {
 // and the campaign save.
 document.querySelector<HTMLButtonElement>('#reset-progress')!.addEventListener('click', () => {
   if (!confirm('Reset all local progress for HKU: Barrier 2030 on this device? The opening, chapter and mission saves are cleared.')) return;
-  clearProgress(localStorage);
+  try { clearProgress(localStorage); } catch { /* storage unavailable */ }
+  try { sessionStorage.removeItem('hku.campus.prologue.v1'); } catch {}
   location.reload();
 });

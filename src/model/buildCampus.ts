@@ -71,7 +71,7 @@ export function mergeTaggedChildren(g:THREE.Group,include?:(mesh:THREE.Mesh)=>bo
     if(!geometry)throw new Error(`Cannot merge ${g.name}`);
     geometry.computeBoundingSphere();
     const combined=new THREE.Mesh(geometry,material);combined.name=`${g.name}__${material.name}`;
-    combined.castShadow=material.userData.surfaceRole!=='glass';combined.receiveShadow=material.userData.surfaceRole!=='glass';combined.userData={...g.userData,...meshes[0].userData,primitiveCount:meshes.reduce((n,m)=>n+(m.userData.primitiveCount??1),0),authorParts:mergedTraces(meshes)};
+    combined.castShadow=material.userData.surfaceRole!=='glass'&&meshes.some(m=>m.castShadow);combined.receiveShadow=material.userData.surfaceRole!=='glass'&&meshes.some(m=>m.receiveShadow);combined.userData={...g.userData,...meshes[0].userData,primitiveCount:meshes.reduce((n,m)=>n+(m.userData.primitiveCount??1),0),authorParts:mergedTraces(meshes)};
     meshes.forEach(m=>{g.remove(m);m.geometry.dispose();});g.add(combined);
   }
   // Enclosed scenic recesses (backing, floor, ceiling, sides, posts, seating silhouettes)
@@ -278,6 +278,7 @@ export function disposeAsset(asset:THREE.Object3D, retained?:THREE.Object3D){
   }
   const owned=resources(asset),keep=retained?resources(retained):null;
   for(const kind of ['textures','geometries','materials'] as const)for(const value of owned[kind])if(!(keep?.[kind] as Set<unknown>|undefined)?.has(value))value.dispose();
+  asset.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose();});
 }
 export function modelStats(root:THREE.Object3D){
   let triangles=0,meshes=0;root.traverse(o=>{if(o instanceof THREE.Mesh){meshes++;triangles+=(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count)/3;}});

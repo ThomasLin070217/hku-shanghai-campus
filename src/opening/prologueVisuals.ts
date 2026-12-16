@@ -56,7 +56,8 @@ export function createPrologueVisuals():PrologueVisuals{
    vec3 sunDir=normalize(vec3(-0.75,0.18,0.64));
    float sun=pow(max(dot(normalize(vDir),sunDir),0.0),26.0);
    col+=vec3(1.0,0.55,0.25)*sun*0.6;
-   gl_FragColor=vec4(col,1.0);}`,
+   gl_FragColor=vec4(col,1.0);
+   #include <colorspace_fragment>}`,
  }));
  const sky=new T.Mesh(geo(new T.SphereGeometry(600,32,20)),skyMaterial);
  sky.name='Prologue_magic_hour_sky';sky.renderOrder=-1;sky.frustumCulled=false;
@@ -171,7 +172,7 @@ export function createPrologueVisuals():PrologueVisuals{
   vertexShader:`attribute float aSeed;varying float vSeed;uniform float uSize;
    void main(){vSeed=aSeed;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=clamp(uSize*(220.0/max(1.0,-mv.z)),1.0,4.0);gl_Position=projectionMatrix*mv;}`,
   fragmentShader:`uniform float uReveal;uniform float uTime;uniform float uOpacity;uniform vec3 uColor;varying float vSeed;
-   void main(){if(vSeed>uReveal)discard;float tw=0.74+0.26*sin(vSeed*90.0+uTime*1.7);gl_FragColor=vec4(uColor,uOpacity*tw);}`,
+   void main(){if(vSeed>uReveal)discard;float tw=0.74+0.26*sin(vSeed*90.0+uTime*1.7);gl_FragColor=vec4(uColor,uOpacity*tw);#include <colorspace_fragment>}`,
  }));
  const windowPoints=new T.Points(windowGeometry,windowMaterial);
  windowPoints.name='Prologue_window_lights';

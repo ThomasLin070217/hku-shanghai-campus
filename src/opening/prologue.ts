@@ -426,6 +426,15 @@ export function createPrologue(options: PrologueOptions): Prologue {
       endcard = null;
     }
     document.body.classList.remove('prologue-active');
+    try {
+      if (typeof location !== 'undefined' && typeof history !== 'undefined') {
+        const url = new URL(location.href);
+        if (url.searchParams.get('intro') === '1') {
+          url.searchParams.delete('intro');
+          history.replaceState(history.state, '', url);
+        }
+      }
+    } catch { /* cosmetic URL cleanup */ }
     noticeUntil = -1;
     const resolve = resolvePlay;
     resolvePlay = null;

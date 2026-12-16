@@ -38,7 +38,7 @@ export function perceive(game:CampusGame):Perception{
  const eye=new T.Vector3(body.x,body.y+C.eyeHeight,body.z);
  const ray=new T.Raycaster();
  const floorAt=(x:number,z:number,y:number):number|null=>{
-  let h=world.support(x,z,y+C.maxStep);
+  let h=world.floorAt(x,z,y+C.maxStep);
   for(const o of world.obstacles)if(world.overlaps(o,x,z)&&o.top<=y+C.maxStep+.01&&(h===null||o.top>h))h=o.top;
   return h;
  };

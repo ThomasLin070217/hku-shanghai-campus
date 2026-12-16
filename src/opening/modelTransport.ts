@@ -53,7 +53,7 @@ function readMessage(body:unknown):string | null {
 }
 
 export async function requestCampusModelReply(config:ModelConfig,messages:ModelTurn[],signal:AbortSignal,schema?:Record<string,unknown>):Promise<ModelReply> {
-  if(config.offline)throw new ModelUnavailable('没有启用 MacBook 模型连接');
+  if(config.offline)throw new ModelUnavailable('MacBook model connection is disabled.');
   // Ollama's native API takes `options` / `format`. The loopback bridge also serves
   // `/api/chat` but speaks the OpenAI shape, so match Ollama by port or name only.
   const ollama=/11434|ollama/i.test(config.endpoint);
@@ -62,16 +62,16 @@ export async function requestCampusModelReply(config:ModelConfig,messages:ModelT
   const format=ollama?{format:schema}:{response_format:{type:'json_schema',json_schema:{name:'campus_skill',strict:true,schema}}};
   const post=async(payload:unknown)=>{
     try{return await fetch(config.endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload),signal});}
-    catch(error){if(signal.aborted)throw error;throw new ModelUnavailable('模型服务连接失败');}
+    catch(error){if(signal.aborted)throw error;throw new ModelUnavailable('Could not connect to the model service.');}
   };
   let response=await post(schema?{...base,...format}:base);
   // Some OpenAI-compatible adapters support text completions but do not implement response_format.
   if(schema&&[400,415,422,501].includes(response.status))response=await post(base);
-  if(!response.ok)throw new ModelUnavailable('模型接口返回 HTTP '+response.status,response.status);
+  if(!response.ok)throw new ModelUnavailable('Model endpoint returned HTTP '+response.status,response.status);
   let body:unknown;
-  try{body=await response.json();}catch{throw new InvalidModelResponse('模型响应不是有效 JSON');}
+  try{body=await response.json();}catch{throw new InvalidModelResponse('Model response is not valid JSON.');}
   const reply=readMessage(body);
-  if(!reply)throw new InvalidModelResponse('模型没有返回可读取的消息');
+  if(!reply)throw new InvalidModelResponse('Model returned no readable message.');
   const model=(body as {model?:unknown}).model;
   return {text:reply,model:typeof model==='string'&&model?model:undefined};
 }

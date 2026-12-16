@@ -7,7 +7,7 @@ export interface SkillRule {
   maxRange?:number;
 }
 export interface SkillContext {phase:string; distance:number; cooldown:number; helperReady:boolean}
-const controllable=new Set(['patrol','alert','chase','ready','chargeWarn','swipeWarn','chargeRecover','swipeRecover','return']);
+const controllable=new Set(['patrol','alert','chase','ready','chargeWarn','swipeWarn','pulseWarn','chargeRecover','swipeRecover','pulseRecover','return']);
 /** The simulator and the encounter consult the same stage, target and cooldown rules. */
 export function evaluateSkill(rule:SkillRule,context:SkillContext):{ok:boolean;message:string} {
   const reject=(message:string)=>({ok:false,message});

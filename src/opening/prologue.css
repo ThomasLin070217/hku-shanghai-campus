@@ -64,13 +64,13 @@
   background: #030605;
   pointer-events: none;
 }
-.prologue-bar.top { top: 0; height: calc(8.5vh + env(safe-area-inset-top)); }
-.prologue-bar.bottom { bottom: 0; height: calc(8.5vh + env(safe-area-inset-bottom)); }
+.prologue-bar.top { top: 0; height: calc(8.5dvh + env(safe-area-inset-top)); }
+.prologue-bar.bottom { bottom: 0; height: calc(8.5dvh + env(safe-area-inset-bottom)); }
 
 .prologue-subtitle {
   position: fixed;
   left: 50%;
-  bottom: calc(12vh + env(safe-area-inset-bottom));
+  bottom: calc(12dvh + env(safe-area-inset-bottom));
   z-index: 3;
   width: max-content;
   max-width: min(760px, 88vw);
@@ -96,7 +96,7 @@
 .prologue-skip {
   position: fixed;
   right: calc(18px + env(safe-area-inset-right));
-  top: calc(8.5vh + 12px + env(safe-area-inset-top));
+  top: calc(8.5dvh + 12px + env(safe-area-inset-top));
   z-index: 4;
   min-width: 48px;
   min-height: 48px;
@@ -139,7 +139,7 @@
 .prologue-endcard p + p { color: #c8a85e; font-size: clamp(16px, 3vw, 34px); }
 
 body.prologue-active #pause-panel { display: none !important; }
-body.prologue-active :is(.opening-hud,.opening-mapcard,.opening-prompt,.opening-warning,.opening-hearts,#inventory-hud,.stage-bottom,#crosshair,#control-badge,.touch-controls,#reset,.shell-chapters,.shell-hint,.fullscreen-toggle,.story-guide) { visibility: hidden; }
+body.prologue-active :is(.opening-hud,.opening-mapcard,.opening-prompt,.opening-warning,.opening-hearts,#inventory-hud,.stage-bottom,#crosshair,#control-badge,.touch-controls,#reset,.shell-chapters,.shell-hint,.fullscreen-toggle,.story-guide,.story-radio,.opening-modal-root) { visibility: hidden; }
 body.prologue-active .header,
 body.prologue-active .sidebar { visibility: hidden; }
 

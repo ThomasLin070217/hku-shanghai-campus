@@ -50,8 +50,8 @@ body.game-shell.opening-mode .story-guide{color:var(--amber);font:700 11px/1 mon
 body.game-shell.opening-mode .story-guide::before{width:10px;height:10px;background:#3028198c;border-color:var(--amber);box-shadow:0 1px 4px #0007}
 body.game-shell .story-guide span{background:#0e141cbd;color:var(--ink)}
 body.game-shell .shell-chapters,body.game-shell .fullscreen-toggle,body.game-shell .shell-hint{background:var(--slate);color:var(--ink);border-color:#ffe5ac33}
-body.game-shell.opening-mode:has(.opening-modal-root:not([hidden])[data-kind]) :is(.opening-hearts,.opening-mapcard,.story-guide,.opening-hud,.opening-prompt){visibility:hidden}
-body.game-shell.opening-mode[data-campaign-focus] :is(.opening-hearts,.opening-hud,.opening-prompt,.story-guide,.shell-hint,.shell-chapters){visibility:hidden}
+body.game-shell.opening-mode:has(.opening-modal-root:not([hidden])[data-kind]) :is(.opening-hearts,.opening-mapcard,.story-guide,.opening-hud,.opening-prompt,.story-radio){visibility:hidden}
+body.game-shell.opening-mode[data-campaign-focus] :is(.opening-hearts,.opening-hud,.opening-prompt,.story-guide,.shell-hint,.shell-chapters,.story-radio){visibility:hidden}
 @media(pointer:fine) and (min-width:901px){
  body.game-shell.opening-mode .opening-prompt{bottom:calc(var(--nav-base) + 88px)}
 }

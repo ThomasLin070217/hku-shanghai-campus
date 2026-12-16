@@ -1,4 +1,4 @@
-import {openingObstacles,openingSupport,openingFloor} from '../opening/navigation';
+import {openingBindMeshes,openingObstacles,openingSupport,openingFloor} from '../opening/navigation';
 import {LAWN_SIGN,LAWN_SIZE,OCULUS,oculusDeck} from '../model/videoFollowup';
 import {SOUTH_LAWN,lawnSupport,COURTS,GOAL,goalLine,monumentTrees,axisWalkSupport,courtBeds,stairLoops,STAIR_BACK,STAIR_FRONT,STAIR_EDGE,stairHeight,driveLayout,centralWalkLayout,promenadeLayout,plantingBedLayout,contains,OPENING_STAIR_PASSAGE as SP} from '../model/groundLayout';
 import {linkLayout} from '../model/nov14Details';
@@ -118,7 +118,28 @@ export function createNavigation(specs:BuildingSpec[],s:SiteParameters,opening=f
  const link=linkLayout(specs);
  for(const side of [-1,1]){box('side-passage-planter',link.x+side*(link.width/2+1.6),link.planterZ,3.4,1.2,.65);for(const z of [-20,-6])circle('north-green-link-tree',side*10.5,z,.12,4.2);}
  if(opening){openingObstacles(obstacles);box('opening-stair-passage-ceiling',SP.x,SP.z,SP.width,SP.depth,4.2,SP.clearHeight);}
- const meshes=obstacles.map(o=>{const mesh=new T.Mesh(new T.BoxGeometry(o.w,o.top-o.bottom,o.d));mesh.name=o.name;mesh.position.set(o.x,(o.top+o.bottom)/2,o.z);mesh.rotation.y=o.angle;mesh.updateMatrixWorld();return mesh;});
+ const meshByObstacle=new WeakMap<Obstacle,T.Mesh>();
+ function syncObstacleMesh(o:Obstacle){
+  const mesh=meshByObstacle.get(o);if(!mesh)return;
+  const h=o.top-o.bottom;
+  if(o.open||h<=1e-4||o.w<=1e-4||o.d<=1e-4){
+   mesh.scale.set(0,0,0);mesh.position.set(0,-1e6,0);mesh.updateMatrixWorld();return;
+  }
+  const init=mesh.userData as {w:number;h:number;d:number};
+  mesh.scale.set(o.w/init.w,h/init.h,o.d/init.d);
+  mesh.position.set(o.x,(o.top+o.bottom)/2,o.z);
+  mesh.rotation.y=o.angle;
+  mesh.updateMatrixWorld();
+ }
+ const meshes=obstacles.map(o=>{
+  const initW=Math.max(1e-3,o.w),initH=o.top-o.bottom>1e-4?o.top-o.bottom:1,initD=Math.max(1e-3,o.d);
+  const mesh=new T.Mesh(new T.BoxGeometry(initW,initH,initD));
+  mesh.name=o.name;mesh.userData={w:initW,h:initH,d:initD};
+  meshByObstacle.set(o,mesh);
+  syncObstacleMesh(o);
+  return mesh;
+ });
+ if(opening)openingBindMeshes(syncObstacleMesh);
  /** The campus height BEFORE the opening's floors are added, and with no side effects. */
  function ground(x:number,z:number,y:number):number|null{
   if(Math.abs(x)>s.width/2-.75||Math.abs(z-s.centerZ)>s.depth/2-.75)return null;
@@ -194,7 +215,7 @@ export function createNavigation(specs:BuildingSpec[],s:SiteParameters,opening=f
  function surface(x:number,z:number,y:number):'grass'|'paving'{return (lawnSupport(x,z)===SOUTH_LAWN.top&&Math.abs(y-SOUTH_LAWN.top)<.12)||(Math.abs(y-.09)<.01&&beds.some(b=>contains(b,x,z)))?'grass':'paving';}
  // Coarse walkable rectangle for grid pathfinding; same margins as support().
  const bounds={minX:-(s.width/2-.75),maxX:s.width/2-.75,minZ:s.centerZ-(s.depth/2-.75),maxZ:s.centerZ+(s.depth/2-.75)};
- function setDoorOpen(name:string,open:boolean){for(const o of obstacles)if(o.name===name)o.open=open;}
+ function setDoorOpen(name:string,open:boolean){for(const o of obstacles)if(o.name===name){o.open=open;syncObstacleMesh(o);}}
  function doorOpen(name:string){return obstacles.some(o=>o.name===name&&o.open===true);}
  return{surface,obstacles,meshes,support,floorAt,blocked,contacts,overlaps,step,bounds,setDoorOpen,doorOpen,dispose(){meshes.forEach(m=>{m.geometry.dispose();(m.material as T.Material).dispose();});}};
 }

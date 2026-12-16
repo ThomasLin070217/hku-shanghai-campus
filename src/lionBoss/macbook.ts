@@ -50,7 +50,7 @@ export function createBossMacBook(options:BossMacOptions) {
       remainingSeconds:active?combat.remaining:undefined,lastResult:lastHelperResult,
       commands:[{id:'telemetry',label:'Read telemetry',enabled:true},
         {id:'distract',label:'Distract',enabled:canAct&&check.ok,reason:rule&&!canAct?'After entering the lawn, press '+(localVibe.slots().equipped.lure??'the skill key')+' to take over Ashu.':check.ok?'':check.message}]},
-      {id:'L001',name:'Lawn defense unit',status:combat.repaired===3?'Shut down':'Defense protocol active',permission:'Observation telemetry only.',commands:[]}];
+      {id:'L001',name:'Lawn defense unit',status:combat.repaired===NODES.length?'Shut down':'Defense protocol active',permission:'Observation telemetry only.',commands:[]}];
   }
   const localSession:CampusComputeSession={vibe:localVibe,energy:()=>{const b=localVibe.slots().budget;return b?'B4 · '+b.available+' / '+b.total+' compute':'B4 backup power';},robotics:{devices,async execute(id,cmd){
     const device=devices().find(d=>d.id===id),command=device?.commands.find(c=>c.id===cmd);
@@ -82,7 +82,7 @@ export function createBossMacBook(options:BossMacOptions) {
     greeting:()=>'Connected to the lawn maintenance terminal. '+objective()+'. '+instruction(),
     suggestions:['What do I do now?','How do I deploy a skill?','What is my health?'],
     reply(text,ctx){
-      if(/心|体力|heart|health/i.test(text))return 'Health '+ctx.runtime.hearts+'/'+ctx.runtime.maxHearts+', repairs submitted '+options.status().repaired+'/3.';
+      if(/心|体力|heart|health/i.test(text))return 'Health '+ctx.runtime.hearts+'/'+ctx.runtime.maxHearts+', repairs submitted '+options.status().repaired+'/'+NODES.length+'.';
       if(/技能|部署|deploy|skill/i.test(text))return 'Open the skill workbench from the dock and state the cast condition and effect in one sentence. Generate the rule, test the valid timing and failure cases, then deploy it to the matching skill slot.';
       return objective()+'。'+instruction();
     },
@@ -107,7 +107,7 @@ export function createBossMacBook(options:BossMacOptions) {
       terminal:()=>[
         'HKU-SHANGHAI-MACBOOK — lawn recovery shell',
         'external network .... offline', 'local maintenance ... connected',
-        '', 'L001  '+objective(),'Repair progress  '+options.status().repaired+' / 3',
+        '', 'L001  '+objective(),'Repair progress  '+options.status().repaired+' / '+NODES.length,
         'L001 status  '+options.status().combat.phase,'Health  '+options.status().runtime.hearts+' / '+options.status().runtime.maxHearts,
         ...Object.entries(session().vibe.slots().equipped).map(([project,key])=>key+'  '+project),
         '', 'recovery@macbook ~ %',

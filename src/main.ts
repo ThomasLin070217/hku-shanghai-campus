@@ -1,4 +1,5 @@
 import {createOpeningExperience} from './opening/experience';
+import {page} from './opening/entryHref';
 import {createPrologue} from './opening/prologue';
 import {openingCheckpoint,checkpointCampaign,checkpointForStage,CHECKPOINT_LABELS,applyCheckpointThreat,type OpeningCheckpoint} from './opening/checkpoint';
 import {OPENING_SAVE_KEY} from './opening/persistence';
@@ -12,6 +13,8 @@ import type {CampaignEvent} from './campaign/state';
 import {markRelayRestored,relayRestored} from './opening/backupRelay';
 import {recordCorePowerCut} from './lionBoss/mission';
 import {createOpeningAtmosphere,type OpeningAtmosphere} from './opening/atmosphere';
+import {detachLift} from './opening/lift';
+import {detachOffice} from './opening/b4Office';
 import {loadWorldThreat,sealWorld} from './gameplay/worldThreat';
 import {BUILD_VERSION,BUILD_STAMP} from './version';
 const route=new URLSearchParams(location.search).get('experience');
@@ -171,7 +174,7 @@ if(openingMode){
  let dragControls=false;
  const host=createCampaignHost({context:{
   scene:viewer.scene,root:()=>asset.root,explorer,notify,atmosphere:()=>atmosphere,
-  openPanel:id=>{dragControls=document.pointerLockElement!==viewer.renderer.domElement;explorer.openPanel(id==='computer'||id==='settings'?id:'door');},
+  openPanel:id=>{dragControls=explorer.state.compat;explorer.openPanel(id==='computer'||id==='settings'?id:'door');},
   closePanel:()=>explorer.closePanel(),resume:()=>dragControls?explorer.enterCompat():explorer.enter(),
   onRelease:()=>experience.audio.story?.ending(),
   sound:(id,[x,y,z])=>{
@@ -202,7 +205,7 @@ if(openingMode){
   if(checkpoint)applyCheckpointThreat(checkpoint);
   host.start(mac,resume.stage);
  }else if((experience as {story?:{stage:string}}).story?.stage!=='complete'||checkpoint)host.reset();
- else if(!host.active&&mac)host.start(mac,relayRestored(mac)?'to_lawn':'b4_enter'); // a Chapter 1 save from before the campaign existed
+ else if(mac&&(!host.active||host.state()?.deviceId!==mac))host.start(mac,relayRestored(mac)?'to_lawn':'b4_enter'); // reconcile Chapter 1 save or stale checkpoint campaign UUID
  viewer.beforeRender.add(dt=>host.update(dt));
  // F reaches the campaign through the opening's one interact handler (campaign first).
 }
@@ -210,7 +213,7 @@ if(!openingMode){
  let dragControls=false;
  door=createSportsDoor({
   root:()=>asset.root,game:()=>explorer.game,notify,
-  openPanel:()=>{dragControls=document.pointerLockElement!==viewer.renderer.domElement;explorer.openPanel('door');},
+  openPanel:()=>{dragControls=explorer.state.compat;explorer.openPanel('door');},
   closePanel:()=>explorer.closePanel(),resume:()=>dragControls?explorer.enterCompat():explorer.enter(),
   persist:()=>experience.persist(true),standalone:sportsMode
  });
@@ -229,7 +232,7 @@ function loadAssetTextures(root:T.Object3D){
 loadAssetTextures(asset.root);
 const graphicsControls=['export-png','walk-photo','enter-game','enter-compat','enable-ai'];
 viewer.renderer.domElement.addEventListener('webglcontextlost',()=>{graphicsControls.forEach(id=>(el(id) as HTMLButtonElement).disabled=true);experience.persist(true);explorer.pause('graphics_context_lost');experience.audio.setActive(false);experience.audio.stopPreviews();notify('The graphics context was lost and the game is paused. Continue once it recovers.');});
-viewer.renderer.domElement.addEventListener('webglcontextrestored',()=>{graphicsControls.forEach(id=>(el(id) as HTMLButtonElement).disabled=false);explorer.pause('graphics_context_restored');glassEnvironment.invalidate();lighting.set(loungeView?false:nightRequested,loungeView?ensureLounge():imported||asset.root);notify('Graphics restored. Click to continue.');});
+viewer.renderer.domElement.addEventListener('webglcontextrestored',()=>{graphicsControls.forEach(id=>(el(id) as HTMLButtonElement).disabled=false);explorer.pause('graphics_context_restored');glassEnvironment.invalidate();lighting.set(loungeView?false:nightRequested,loungeView?ensureLounge():imported||asset.root);if(openingMode&&!loungeView){atmosphere?.reapply();if(atmosphere?.phase==='night'){glassEnvironment.invalidate();glassEnvironment.refresh(imported||asset.root,true);}}notify('Graphics restored. Click to continue.');});
 viewer.beforeRender.add(dt=>experience.update(dt));
 // The sealed AI curtain encloses the entire site. In the standalone 4F lounge view its
 // near-black skin and red cage composite straight over the interior, which reads as a
@@ -239,7 +242,13 @@ viewer.beforeRender.add(dt=>experience.update(dt));
 let loungeBoundary:T.Object3D|null|undefined;
 viewer.beforeRender.add(()=>{if(!loungeView)return;if(loungeBoundary===undefined)loungeBoundary=viewer.scene.getObjectByName('Opening_AI_curtain_boundary')??null;if(loungeBoundary)loungeBoundary.visible=false;});
 // First-person shadow footprint: 64 m box on the player instead of the 400 m campus one.
-if(openingMode)viewer.beforeRender.add(()=>{const p=explorer.game.body.position;viewer.followSunShadow({x:p.x,y:p.y??0,z:p.z});});
+let lastAtmosphereNight=false;
+if(openingMode)viewer.beforeRender.add(()=>{
+ if(exploring&&!loungeView){const p=explorer.game.body.position;viewer.followSunShadow({x:p.x,y:p.y??0,z:p.z});}
+ else viewer.releaseSunShadow();
+ const isNight=atmosphere?.phase==='night';
+ if(isNight!==lastAtmosphereNight&&!loungeView){lastAtmosphereNight=isNight;glassEnvironment.invalidate();glassEnvironment.refresh(imported||asset.root,isNight);}
+});
 function stats(){const s=modelStats(loungeView?ensureLounge():imported||asset.root);el('stats').textContent=`${s.triangles.toLocaleString()} triangles · ${s.meshes} meshes`;return s;}
 function select(id:string){if(loungeView)setView('iso');selected=id;document.querySelectorAll<HTMLElement>('[data-building]').forEach(e=>e.classList.toggle('active',e.dataset.building===id));const s=specs.find(b=>b.id===id)!;el('building-note').textContent=`${s.confidence}. ${s.usage}. Source: ${s.source}`;document.querySelectorAll<HTMLInputElement>('.param-grid input').forEach(i=>i.value=String(s[i.name as keyof BuildingSpec]));sync();if(checked('isolate'))setView('selected');}
 const escapeHTML=(value:string)=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -248,7 +257,7 @@ function index(){el('building-list').innerHTML=specs.map(b=>`<button data-buildi
 function sync(){el('export-glb').textContent=loungeView?'Export 4F lounge GLB ↓':'Export GLB ↓';(el('export-scope') as HTMLSelectElement).disabled=loungeView;el('transparent').parentElement!.lastChild!.textContent=loungeView?'Transparent PNG · keep lounge structural floor':'Transparent PNG · hide ground and planting';const source=imported||asset.root;asset.root.visible=!imported&&!loungeView;if(imported)imported.visible=!loungeView;if(lounge)lounge.visible=loungeView;const isolated=checked('isolate');for(const id of ['environment','circulation','sports']){const name={environment:'Environment',circulation:'Circulation',sports:'Sports'}[id]!;const obj=source.getObjectByName(name);if(obj)obj.visible=checked(id)&&(id==='environment'||!isolated);}
  for(const b of specs){const obj=source.getObjectByName(b.id);if(obj)obj.visible=!isolated||b.id===selected;}el('labels-layer').style.display=checked('labels')&&!imported&&!loungeView?'block':'none';}
 function setView(v:CampusView){if(loungeView){loungeView=false;sync();lighting.set(nightRequested,imported||asset.root);stats();}viewer.view(v,(imported||asset.root).getObjectByName(selected),site);document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));el('mode-label').textContent='Orthographic · '+({iso:'Campus overview',top:'Site plan',north:'North sports zone',south:'South entrance',plaza:'Central courtyard',selected:specs.find(b=>b.id===selected)!.label}[v]);}
-function rebuild(next:BuildingSpec[]){const before=debugMemory();const a=buildPlayableSite(next);if(imported){viewer.scene.remove(imported);disposeAsset(imported);imported=null;}viewer.scene.remove(asset.root);disposeAsset(asset.root);asset=a;specs=next.map(s=>({...s}));viewer.scene.add(asset.root);explorer.rebuild(specs,site);experience.relocate();lighting.apply(asset.root);loadAssetTextures(asset.root);index();sync();stats();debugMemory('rebuild',before);}
+function rebuild(next:BuildingSpec[]){const before=debugMemory();const a=buildPlayableSite(next);if(imported){viewer.scene.remove(imported);disposeAsset(imported);imported=null;}viewer.scene.remove(asset.root);disposeAsset(asset.root,a.root);loungeBoundary=undefined;asset=a;specs=next.map(s=>({...s}));viewer.scene.add(asset.root);explorer.rebuild(specs,site);experience.relocate();lighting.apply(asset.root);if(openingMode&&!loungeView)atmosphere?.reapply();loadAssetTextures(asset.root);index();sync();stats();debugMemory('rebuild',before);}
 /** Dev/review only: renderer resource counters before and after a rebuild. A repeated
  * rebuild that keeps growing these numbers is the leak signal; a flat line is the pass. */
 function debugMemory(label?:string,before?:{geometries:number;textures:number;programs:number}){const info=viewer.renderer.info,now={geometries:info.memory.geometries,textures:info.memory.textures,programs:info.programs?.length??0};if(label&&(import.meta.env.DEV||import.meta.env.MODE==='review'))console.debug('[campus] '+label,before,'->',now);return now;}
@@ -277,7 +286,7 @@ function mode(walk:boolean){
  document.body.classList.toggle('exploring',walk);viewer.controls.enabled=!walk;viewer.setActiveCamera(walk?explorer.camera:viewer.camera);
  if(walk){for(const id of ['environment','circulation','sports'])(el(id) as HTMLInputElement).checked=true;(el('isolate') as HTMLInputElement).checked=false;sync();el('labels-layer').style.display='none';el('mode-label').textContent=openingMode?'Building 4 · Shanghai Campus':sportsMode?'Sports Hall · East door':'CDS-1 · Outdoor exploration';el('reset').textContent=openingMode?'Return to checkpoint':sportsMode?'↺ Return to east door':'↺ Return to safe spot';document.querySelector('.stage-bottom>span')!.textContent=CONTROL_GUIDE(openingMode);}
  else{sync();setView('iso');el('reset').textContent='↺ Reset overview';document.querySelector('.stage-bottom>span')!.textContent='Drag to rotate · scroll to zoom · right-drag to pan';}
- explorer.setEnabled(walk);stats();el('mode-toggle').textContent=openingMode?(walk?'Campus model tools':'Return to opening'):(walk?'Model view &amp; export':'Return to outdoor exploration');
+ explorer.setEnabled(walk);stats();el('mode-toggle').textContent=openingMode?(walk?'Campus model tools':'Return to opening'):(walk?'Model view & export':'Return to outdoor exploration');
 }
 el('mode-toggle').onclick=()=>mode(!exploring);
 /** Moves the body through the opening's own checkpoint spawn path (floor settle for a
@@ -311,7 +320,7 @@ let nightRequested=false;
 el('night-toggle').onclick=()=>{if(loungeView){notify('The lounge uses indoor lighting. Return to campus to switch night mode.');return;}nightRequested=!nightRequested;lighting.set(nightRequested,imported||asset.root);el('night-toggle').textContent=openingMode?(nightRequested?'Day mode':'Night mode'):(nightRequested?'Switch to day':'Switch to night');};
 function showLounge(){mode(false);const room=ensureLounge();loungeView=true;sync();lighting.set(false,room);viewer.renderer.toneMappingExposure=loungeDayExposure;viewer.scene.fog=null;viewer.view('selected',room);el('mode-label').textContent='Building 5 · 4F stepped lounge / standalone section · estimated dimensions';stats();notify('Building and floor confirmed. This is a standalone reference asset; use Return to outdoor exploration to go back to campus.');}
 el('lounge-toggle').onclick=()=>showLounge();
-index();stats();mode(true);if(openingMode){atmosphere=createOpeningAtmosphere(viewer.scene,viewer.renderer,viewer.lights);let threat=loadWorldThreat();if(threat.phase==='clear'&&(experience as {runtime?:{curtain_deployed:boolean}}).runtime?.curtain_deployed)threat=sealWorld();if(threat.phase==='sealed')atmosphere.restoreSealed();document.getElementById('night-toggle')?.style.setProperty('display','none');}if(import.meta.env.DEV||import.meta.env.MODE==='review')Object.assign(window,{__CAMPUS:{viewer,explorer,experience,door,crowd,touchControls,fullscreen,openingDebug:(experience as {debug?:unknown}).debug,campaign:campaign&&{state:()=>campaign!.state(),emit:(event:CampaignEvent)=>campaign!.emit(event),start:(deviceId:string)=>campaign!.start(deviceId),chapter:()=>campaign!.chapter(),chapterEntry:()=>campaign!.chapterEntry(),get active(){return campaign!.active;},objective:()=>campaign!.objective(),get debug(){return campaign!.debug;}},mode,showLounge,lighting,atmosphere,get lounge(){return ensureLounge();},worldThreat:()=>loadWorldThreat(),get asset(){return asset;},get imported(){return imported;},stats,select,setView,rebuild,exportTarget,version:BUILD_VERSION,perf:()=>viewer.perf(),memory:()=>debugMemory(),resources:()=>resourceReport(viewer.scene),deferred:()=>deferredTextureStats(),ready:true}});
+index();stats();mode(true);if(openingMode){atmosphere=createOpeningAtmosphere(viewer.scene,viewer.renderer,viewer.lights,explorer.camera.position);let threat=loadWorldThreat();if(threat.phase==='clear'&&(experience as {runtime?:{curtain_deployed:boolean}}).runtime?.curtain_deployed)threat=sealWorld();if(threat.phase==='sealed'){atmosphere.restoreSealed();lastAtmosphereNight=true;glassEnvironment.invalidate();glassEnvironment.refresh(asset.root,true);}document.getElementById('night-toggle')?.style.setProperty('display','none');}if(import.meta.env.DEV||import.meta.env.MODE==='review')Object.assign(window,{__CAMPUS:{viewer,explorer,experience,door,crowd,touchControls,fullscreen,openingDebug:(experience as {debug?:unknown}).debug,campaign:campaign&&{state:()=>campaign!.state(),emit:(event:CampaignEvent)=>campaign!.emit(event),start:(deviceId:string)=>campaign!.start(deviceId),chapter:()=>campaign!.chapter(),chapterEntry:()=>campaign!.chapterEntry(),get active(){return campaign!.active;},objective:()=>campaign!.objective(),get debug(){return campaign!.debug;}},mode,showLounge,lighting,atmosphere,get lounge(){return ensureLounge();},worldThreat:()=>loadWorldThreat(),get asset(){return asset;},get imported(){return imported;},stats,select,setView,rebuild,exportTarget,version:BUILD_VERSION,perf:()=>viewer.perf(),memory:()=>debugMemory(),resources:()=>resourceReport(viewer.scene),deferred:()=>deferredTextureStats(),ready:true}});
 const prologue=openingMode?createPrologue({viewer,explorer,scene:viewer.scene,audio:experience.audio,bounds:()=>{const box=new T.Box3();for(const object of asset.byId.values())box.expandByObject(object);return box;},atmosphere}):undefined;
 // ?intro=1 forces a replay past the session flag and the crowd stage, but never
 // over a checkpoint; the button is hidden wherever no prologue can play (review M1/N6).
@@ -328,7 +337,7 @@ if(import.meta.env.DEV||import.meta.env.MODE==='review')Object.assign((window as
 // Both are real taps, so they are the gesture the Fullscreen API needs; entering
 // the game takes the whole screen on a phone until the player leaves it by hand.
 el('enter-game').onclick=()=>{void fullscreen.autoEnter();explorer.enter();};
-el('replay-intro').onclick=()=>{const prologue=(window as unknown as {__CAMPUS?:{prologue?:{play():Promise<void>}}}).__CAMPUS?.prologue;if(prologue){void prologue.play().catch(()=>{});return;}const url=new URL(location.href);try{sessionStorage.removeItem('hku.campus.prologue.v1');}catch{}url.searchParams.set('intro', '1');location.assign(url.toString());};
+el('replay-intro').onclick=()=>{if(prologue){void prologue.play().catch(()=>{});return;}const url=new URL(location.href);try{sessionStorage.removeItem('hku.campus.prologue.v1');}catch{}url.searchParams.set('intro', '1');location.assign(url.toString());};
 el('takeover').onclick=()=>{void fullscreen.autoEnter();explorer.takeover();};
 el('enable-ai').onclick=()=>{if(agentBridge){agentBridge.claim();explorer.enableAI();}};
 
@@ -378,10 +387,12 @@ document.addEventListener('keydown',trapPauseCardFocus);
 // for a while (the bug hunt measured under 1 fps), so the first focus cannot wait for
 // the render callback. The prologue/dialog guard keeps the gate's own screen in charge.
 if(exploring&&explorer.game.paused)enterPauseCard();
+let cachedShellHint:HTMLElement|null=null;
 viewer.callbacks.add(()=>{const g=explorer.game;const pauseHidden=!exploring||!g.paused||g.inventoryOpen||!!g.panel;setHidden(el('pause-panel'),pauseHidden);
  // "Esc · menu" is only true while the menu is closed; the overlay is translucent and
  // used to leave the hint legible under it (D-02).
- const shellHint=document.querySelector<HTMLElement>('.shell-hint');if(shellHint){const hideHint=!pauseHidden;if(shellHint.hidden!==hideHint)shellHint.hidden=hideHint;}
+ if(!cachedShellHint||!cachedShellHint.isConnected)cachedShellHint=document.querySelector<HTMLElement>('.shell-hint');
+ if(cachedShellHint){const hideHint=!pauseHidden;if(cachedShellHint.hidden!==hideHint)cachedShellHint.hidden=hideHint;}
  if(pauseHidden!==pauseWasHidden){pauseWasHidden=pauseHidden;
   // The canvas is only reachable in play, never behind the pause dialog.
   const canvas=viewer.renderer.domElement;canvas.tabIndex=pauseHidden?0:-1;
@@ -399,19 +410,19 @@ const help=document.createElement('button');help.textContent='Help';help.onclick
 const advanced=document.createElement('details');advanced.className='pause-options';advanced.innerHTML='<summary>Restart / AI control</summary>';el('session-save').after(advanced);advanced.append(el('new-game'),el('enable-ai'),el('bridge-status'));
 {const buildVersion=document.getElementById('build-version');if(buildVersion)buildVersion.textContent=`HKU: Barrier 2030 · ${BUILD_STAMP}`;}
 if(!localAiControls){el('enable-ai').hidden=true;el('bridge-status').hidden=true;advanced.querySelector('summary')!.textContent='Restart';}
-const levelsLink=document.createElement('a');levelsLink.href='?experience=levels';levelsLink.textContent=openingMode?'Chapters':'Chapters';document.querySelector('.header-right')!.prepend(levelsLink);
+const levelsLink=document.createElement('a');levelsLink.href=page('levels');levelsLink.textContent='Chapters';document.querySelector('.header-right')!.prepend(levelsLink);
 const desktopNote=document.createElement('p');desktopNote.className='desktop-note';desktopNote.textContent='Keyboard and mouse are supported. On a phone, the left stick walks, drag to look, and the buttons act.';el('enter-game').before(desktopNote);
 const inspector=createSceneInspector({host,scene:viewer.scene,camera:()=>viewer.activeCamera,root:()=>asset.root,ready:()=>!imported&&!loungeView,openModel:()=>{mode(false);(el('isolate') as HTMLInputElement).checked=false;for(const id of ['environment','circulation','sports'])(el(id) as HTMLInputElement).checked=true;sync();},frame:box=>{const center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3()),span=Math.max(size.x,size.y,size.z,2)*1.65;viewer.controls.target.copy(center);viewer.camera.position.copy(center).add(new T.Vector3(.8,.65,1).normalize().multiplyScalar(Math.max(15,span*1.5)));const aspect=host.clientWidth/host.clientHeight;const height=Math.max(span,span/aspect);Object.assign(viewer.camera,{left:-height*aspect/2,right:height*aspect/2,top:height/2,bottom:-height/2,zoom:1});viewer.camera.updateProjectionMatrix();viewer.camera.lookAt(center);viewer.controls.update();},notify});
 viewer.callbacks.add(inspector.update);
 const numberButton=document.createElement('button');numberButton.id='scene-index-toggle';numberButton.textContent='Scene index';numberButton.onclick=()=>inspector.setOpen(!inspector.opened);document.querySelector('.header-right')!.prepend(numberButton);
 const sceneService=createSceneService(()=>asset.root,()=>explorer.game,id=>{inspector.show(id);});
-const agentBridge=localAiControls?connectAgent(()=>explorer.game,()=>viewer.screenshot(),s=>el('bridge-status').textContent=openingMode?(s.includes('此窗口已连接')?'Local AI control service connected.':'Local AI control service unavailable or owned by another window.'):s,sceneService,viewer.perf):null;
+const agentBridge=localAiControls?connectAgent(()=>explorer.game,()=>viewer.screenshot(),s=>el('bridge-status').textContent=openingMode?(s.includes('此窗口已连接')||s.toLowerCase().includes('this window is connected')?'Local AI control service connected.':'Local AI control service unavailable or owned by another window.'):s,sceneService,viewer.perf):null;
 // Any stable scene ID (S001, R005, B04-P-...) can be a walkTo/lookAt target, resolved from the same registry the inspector uses.
 explorer.game.entityResolver=id=>{const entity=sceneRegistry(asset.root).get(id);return entity?[entity.center[0],entity.center[1],entity.center[2]]:null;};
 if(import.meta.env.DEV||import.meta.env.MODE==='review')Object.assign((window as unknown as {__CAMPUS:object}).__CAMPUS,{inspector});
 
 // pagehide with BFCache keeps a paused, resumable page; only final unload disposes resources.
-window.addEventListener('pagehide',event=>{experience.persist(true);explorer.pause('page_hidden');if(event.persisted)return;clearTimeout(timer);viewportObserver.disconnect();touchControls?.dispose();fullscreen.dispose();agentBridge?.dispose();inspector.dispose();door?.dispose();crowd?.dispose();experience.dispose();prologue?.dispose();atmosphere?.dispose();explorer.dispose();lighting.dispose();glassEnvironment.dispose();disposeAsset(asset.root);if(lounge)disposeAsset(lounge);if(imported)disposeAsset(imported);viewer.dispose();});
+window.addEventListener('pagehide',event=>{experience.persist(true);explorer.pause('page_hidden');if(event.persisted)return;clearTimeout(timer);viewportObserver.disconnect();touchControls?.dispose();fullscreen.dispose();agentBridge?.dispose();inspector.dispose();campaign?.dispose();door?.dispose();crowd?.dispose();experience.dispose();prologue?.dispose();atmosphere?.dispose();detachLift();detachOffice();explorer.dispose();lighting.dispose();glassEnvironment.dispose();disposeAsset(asset.root);if(lounge)disposeAsset(lounge);if(imported)disposeAsset(imported);viewer.dispose();});
 
 if(!import.meta.env.DEV&&import.meta.env.MODE!=='review'){document.querySelectorAll('a[href*="evidence/"],.evidence-note').forEach(n=>n.remove());dialog.remove();}
 

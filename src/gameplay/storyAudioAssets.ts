@@ -62,7 +62,7 @@ export const STORY_AUDIO_URLS:Record<string,URL>={
  'mus_chase':new URL('../../assets/audio/story/music/mus_chase.mp3',import.meta.url),
  'mus_boss':new URL('../../assets/audio/story/synth/music/mus_boss.wav',import.meta.url),
  'mus_hope':new URL('../../assets/audio/story/synth/music/mus_hope.wav',import.meta.url),
- 'bus_door':new URL('../../assets/audio/story/cc0/processed/bus_door.ogg',import.meta.url),
+ 'bus_door':new URL('../../assets/audio/story/cc0/processed/bus_door.mp3',import.meta.url),
  'mus_title':new URL('../../assets/audio/story/music/mus_title.mp3',import.meta.url),
  'mus_prologue':new URL('../../assets/audio/story/music/mus_prologue.mp3',import.meta.url),
  'mus_invitation':new URL('../../assets/audio/story/music/mus_invitation.mp3',import.meta.url),

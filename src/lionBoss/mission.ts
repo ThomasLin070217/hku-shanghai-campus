@@ -2,6 +2,7 @@
 export const CORE_EVENT='ai_core_power_cut';
 const prefix='hku.missions.core-power.v1.';
 const memory=new Set<string>();
+export function clearCorePowerCache(){memory.clear();}
 
 export function hasCorePowerCut(instanceId:string){
   if(!instanceId)return false;

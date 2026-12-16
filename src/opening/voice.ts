@@ -202,7 +202,7 @@ class VoiceSequencePlayer {
         if (ticket !== this.epoch) return false;
         this.current = null;
         if (index < items.length - 1) {
-          await this.wait(gapSeconds);
+          await this.wait(Math.round(gapSeconds * 1000));
           if (ticket !== this.epoch) return false;
         }
       }

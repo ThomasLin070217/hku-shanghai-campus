@@ -1,4 +1,5 @@
 import {campusSignature,setWordmark} from '../campaign/identity';
+import {page} from './entryHref';
 /**
  * Runtime half of the player shell (see game-shell.css).
  *
@@ -16,7 +17,6 @@ import {campusSignature,setWordmark} from '../campaign/identity';
  */
 
 const MENU_HINT = 'Esc · menu';
-const CHAPTERS_HREF = '?experience=levels';
 
 export function applyOpeningShell(): void {
   const stage = document.querySelector<HTMLElement>('.stage');
@@ -27,7 +27,7 @@ export function applyOpeningShell(): void {
     // clickable under the pause overlay.
     const chapters = document.createElement('a');
     chapters.className = 'shell-chapters';
-    chapters.href = CHAPTERS_HREF;
+    chapters.href = page('levels');
     chapters.textContent = 'Chapters';
     stage.append(chapters);
     const card=document.querySelector<HTMLElement>('#pause-panel .pause-card')??document.querySelector<HTMLElement>('#pause-panel');

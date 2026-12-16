@@ -128,6 +128,7 @@ function domeMaterial(){
     float alpha=(0.56+0.24*uProgress)*(0.35+0.65*smoothstep(0.0,0.22,h));
     alpha*=smoothstep(0.0,0.035,h);
     gl_FragColor=vec4(col,alpha);
+    #include <colorspace_fragment>
    }
   `,
  });
@@ -168,6 +169,8 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
  const paths=pathLighting(scene,root);
  const baseBackground=(scene.background as T.Color|null)?.clone?.()??DAY_BG.clone();
  const baseHemi=lights.hemi.intensity,baseSun=lights.sun.intensity,baseFill=lights.fill.intensity;
+ const baseHemiColor=(lights.hemi as T.HemisphereLight).color.clone();
+ const baseHemiGround=(lights.hemi as T.HemisphereLight).groundColor.clone();
  const baseExposure=renderer.toneMappingExposure;
  const baseEnvironment=scene.environmentIntensity;
  const baseFog=scene.fog??null;
@@ -249,13 +252,16 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
   * lighting alone; endDusk() restores the saved day/sealed state. */
  let dusk=false;
  let savedSunPosition:T.Vector3|null=null;
+ let savedPreDusk:{progress:number;target:number;curtain:boolean;releasing:boolean}|null=null;
 
  function apply(p:number,dt:number){
   const dark=smooth(p);
   bg.copy(baseBackground).lerp(NIGHT_BG,dark);
   scene.background=bg;
   scene.environmentIntensity=lerp(baseEnvironment,.03,dark);
-  lights.hemi.intensity=lerp(baseHemi,.46,dark);
+  const hemi=lights.hemi as T.HemisphereLight;
+  hemi.color.copy(baseHemiColor);hemi.groundColor.copy(baseHemiGround);
+  hemi.intensity=lerp(baseHemi,.46,dark);
   lights.sun.intensity=lerp(baseSun,.08,dark);
   lights.fill.intensity=lerp(baseFill,.32,dark);
   (lights.sun as T.DirectionalLight).color.setHex(0xffefd6).lerp(nightSun,dark);
@@ -286,6 +292,7 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
   * `endDusk()` replays the current day/sealed state through apply(). */
  function enterDusk(){
   if(dusk)return;
+  savedPreDusk={progress,target,curtain,releasing};
   dusk=true;releasing=false;curtain=false;target=0;progress=0;
   if(!savedSunPosition)savedSunPosition=(lights.sun as T.DirectionalLight).position.clone();
   root.visible=false;
@@ -307,6 +314,7 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
  function endDusk(){
   if(!dusk)return;
   dusk=false;
+  if(savedPreDusk){({progress,target,curtain,releasing}=savedPreDusk);savedPreDusk=null;}
   if(savedSunPosition)(lights.sun as T.DirectionalLight).position.copy(savedSunPosition);
   phase=progress>=1?'night':progress>0?'disturbance':'day';
   apply(progress,0);
@@ -384,12 +392,14 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
 
  function reset(){
   progress=0;target=0;curtain=false;releasing=false;phase='day';clock=0;pulse=0;lastAt=0;
-  dusk=false;
+  dusk=false;savedPreDusk=null;
   if(savedSunPosition)(lights.sun as T.DirectionalLight).position.copy(savedSunPosition);
   streets.update(0,0);paths.update(0);visuals.visible=false;curtainRoot.position.y=dropFor(0);
   scene.background=baseBackground.clone();
   scene.environmentIntensity=baseEnvironment;
-  lights.hemi.intensity=baseHemi;lights.sun.intensity=baseSun;lights.fill.intensity=baseFill;
+  const hemi=lights.hemi as T.HemisphereLight;
+  hemi.color.copy(baseHemiColor);hemi.groundColor.copy(baseHemiGround);
+  hemi.intensity=baseHemi;lights.sun.intensity=baseSun;lights.fill.intensity=baseFill;
   (lights.sun as T.DirectionalLight).color.setHex(0xffefd6);
   (lights.fill as T.DirectionalLight).color.setHex(0xc1d8e0);
   renderer.toneMappingExposure=baseExposure;
@@ -430,6 +440,7 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
   get curtainProgress(){return progress;},
   get releasing(){return releasing;},
   get dusk(){return dusk;},
+  reapply(){if(dusk){dusk=false;enterDusk();}else apply(progress,0);},
   dispose(){
    streets.dispose();paths.dispose();
    root.traverse(o=>{
@@ -440,8 +451,13 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
    });
    root.removeFromParent();
    scene.background=baseBackground.clone();
+   scene.environmentIntensity=baseEnvironment;
    scene.fog=baseFog;
-   lights.hemi.intensity=baseHemi;lights.sun.intensity=baseSun;lights.fill.intensity=baseFill;
+   const hemi=lights.hemi as T.HemisphereLight;
+   hemi.color.copy(baseHemiColor);hemi.groundColor.copy(baseHemiGround);
+   hemi.intensity=baseHemi;lights.sun.intensity=baseSun;lights.fill.intensity=baseFill;
+   (lights.sun as T.DirectionalLight).color.setHex(0xffefd6);
+   (lights.fill as T.DirectionalLight).color.setHex(0xc1d8e0);
    if(savedSunPosition)(lights.sun as T.DirectionalLight).position.copy(savedSunPosition);
    renderer.toneMappingExposure=baseExposure;
   },

@@ -12,7 +12,7 @@ import {createInventoryUI} from '../items/inventoryUI';
 import {CampusGame} from './game';
 import type {BuildingSpec,SiteParameters} from '../model/campusParameters';
 export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:BuildingSpec[],site:SiteParameters,opening=false){
- let world=createNavigation(specs,site,opening),game=new CampusGame(world,specs,site),enabled=false,accumulator=0,turn=0,compat=false,dragging=false,lastX=0,lastY=0;
+ let world=createNavigation(specs,site,opening),game=new CampusGame(world,specs,site),enabled=false,accumulator=0,turn=0,compat=false,dragPointerId:number|null=null,lastX=0,lastY=0;
  /** The mode the pause menu was opened from, so Esc puts the same one back (D-02). */
  let wasCompat=false;
  /** An Esc-driven lock request is in flight; a refusal falls back to drag controls. */
@@ -30,6 +30,7 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
  const firstPerson=createFirstPersonArms();const arms=firstPerson.root;camera.add(arms);
  const deviceView=createDeviceView(camera,arms);
  const keys=new Set<string>(),ray=new T.Raycaster();let bob=false;let distance=Number(C.cameraDistance),actualDistance=distance,sensitivity=Number(C.mouseSensitivity);
+ const camTarget=new T.Vector3(),camDir=new T.Vector3(),camOrigin=new T.Vector3(),beforePos=new T.Vector3(),deltaPos=new T.Vector3();
  /** Milliseconds left in which a queued jump may still fire on landing. */
  let jumpBuffer=0,storyCamera=false;
  let skipStoryCamera:(()=>void)|undefined;
@@ -41,11 +42,11 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
  const editable=(t:EventTarget|null)=>t instanceof HTMLElement&&!!t.closest('input,select,textarea,[contenteditable="true"],dialog');
  const locked=()=>document.pointerLockElement===canvas;
  const controlled=()=>locked()||compat;
- const clear=()=>{dragging=false;keys.clear();game.human={forward:0,right:0,sprint:false};game.humanJump=false;jumpBuffer=0;accumulator=0;touchForward=0;touchRight=0;touchSprint=false;};
- function openInventory(){if(!enabled||game.panel)return;clear();compat=false;game.openInventory();if(locked())document.exitPointerLock();}
+ const clear=()=>{dragPointerId=null;keys.clear();game.human={forward:0,right:0,sprint:false};game.humanJump=false;jumpBuffer=0;accumulator=0;touchForward=0;touchRight=0;touchSprint=false;};
+ function openInventory(){if(!enabled||game.panel)return;if(!game.paused)wasCompat=compat;clear();compat=false;game.openInventory();if(locked())document.exitPointerLock();}
  function closeInventory(){clear();game.closeInventory();}
  const inventoryUI=createInventoryUI(()=>game,openInventory,closeInventory,opening);
- function pause(reason:string){wasCompat=compat;clear();compat=false;game.pause(reason);if(locked())document.exitPointerLock();}
+ function pause(reason:string){if(!game.paused)wasCompat=compat;clear();compat=false;game.pause(reason);if(locked())document.exitPointerLock();}
  listenWindow('blur',()=>pause('window_blur'));
  listenDocument('visibilitychange',()=>{if(document.hidden)pause('page_hidden');});
  listenDocument('focusin',e=>{if(editable(e.target))clear();});
@@ -57,7 +58,7 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
  // already resumed through drag controls (one Continue click issues two requests: the
  // button's enter() and the campaign's resume()). Drag mode is an explicit choice, so a
  // stale failure must not pause the game again — measured 2026-11-26 on the epilogue.
- listenDocument('pointerlockerror',()=>{if(compat)return;pause('pointer_lock_failed');document.dispatchEvent(new CustomEvent('game-notice',{detail:opening?'Pointer lock unavailable. Use drag mode to continue.':'此浏览器无法锁定鼠标。请用 Chrome 打开，或选择拖动兼容模式。'}));
+ listenDocument('pointerlockerror',()=>{if(compat)return;pause('pointer_lock_failed');document.dispatchEvent(new CustomEvent('game-notice',{detail:'Pointer lock unavailable. Use drag mode to continue.'}));
   // Esc is a "close the menu" command: when the browser refuses the lock it asked
   // for, close the menu in drag mode rather than leaving the card up (D-02).
   settleEscapeResume();
@@ -95,10 +96,11 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
  });
  listenWindow('keyup',e=>keys.delete(e.code));
  listenDocument('mousemove',e=>{if(enabled&&!storyCamera&&locked()&&!game.paused){game.yaw-=e.movementX*sensitivity;game.pitch=T.MathUtils.clamp(game.pitch+e.movementY*sensitivity,C.minPitch,C.maxPitch);}});
- listenCanvas('pointerdown',e=>{if(!enabled||storyCamera||!compat||game.paused||e.button!==0)return;canvas.focus();dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);});
- listenCanvas('pointermove',e=>{if(storyCamera||!compat||!dragging||game.paused)return;const touchScale=e.pointerType === 'touch'?2.4:1;game.yaw-=(e.clientX-lastX)*sensitivity*touchScale;game.pitch=T.MathUtils.clamp(game.pitch+(e.clientY-lastY)*sensitivity*touchScale,C.minPitch,C.maxPitch);lastX=e.clientX;lastY=e.clientY;});
- listenCanvas('pointerup',()=>dragging=false);listenCanvas('pointercancel',()=>dragging=false);
- listenCanvas('wheel',e=>{if(enabled&&!game.inventoryOpen&&!game.panel){e.preventDefault();game.takeover('human_hotbar_wheel');game.selectHotbar((game.inventory.selectedHotbar+(e.deltaY>0?1:8))%9);if(!controlled())game.paused=true;}},{passive:false});canvas.tabIndex=0;
+ listenCanvas('pointerdown',e=>{if(!enabled||storyCamera||!compat||game.paused||e.button!==0||dragPointerId!==null)return;canvas.focus();dragPointerId=e.pointerId;lastX=e.clientX;lastY=e.clientY;try{canvas.setPointerCapture(e.pointerId);}catch{}});
+ listenCanvas('pointermove',e=>{if(storyCamera||!compat||dragPointerId!==e.pointerId||game.paused)return;const touchScale=e.pointerType === 'touch'?2.4:1;game.yaw-=(e.clientX-lastX)*sensitivity*touchScale;game.pitch=T.MathUtils.clamp(game.pitch+(e.clientY-lastY)*sensitivity*touchScale,C.minPitch,C.maxPitch);lastX=e.clientX;lastY=e.clientY;});
+ const endDrag=(e:PointerEvent)=>{if(dragPointerId===e.pointerId)dragPointerId=null;};
+ listenCanvas('pointerup',endDrag);listenCanvas('pointercancel',endDrag);listenCanvas('lostpointercapture',endDrag);
+ listenCanvas('wheel',e=>{if(enabled&&!game.paused&&!storyCamera&&!game.inventoryOpen&&!game.panel){e.preventDefault();game.takeover('human_hotbar_wheel');game.selectHotbar((game.inventory.selectedHotbar+(e.deltaY>0?1:8))%9);if(!controlled())game.paused=true;}},{passive:false});canvas.tabIndex=0;
  /** Drag-to-look entry, shared by the compat button and the touch path. */
  function enterCompat(){if(game.inventoryOpen||game.panel)return;game.takeover('human_compat');compat=true;game.paused=false;clear();canvas.focus();}
  function enter(){if(!enabled||game.inventoryOpen||game.panel)return;if(touchPreferred()){enterCompat();return;}compat=false;canvas.focus();void canvas.requestPointerLock()?.catch(()=>pause('pointer_lock_failed'));}
@@ -119,7 +121,7 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
  }
  /** Analog stick input in [-1, 1] per axis; a moved stick claims control only while the game is running, never from pause. */
  function touchMove(forward:number,right:number){
-  if(!enabled||game.paused||game.inventoryOpen||game.panel)return;
+  if(!enabled||storyCamera||game.paused||game.inventoryOpen||game.panel)return;
   touchForward=T.MathUtils.clamp(Number.isFinite(forward)?forward:0,-1,1);touchRight=T.MathUtils.clamp(Number.isFinite(right)?right:0,-1,1);
   if(touchForward===0&&touchRight===0)return;
   if(!controlled()){game.takeover('human_compat');compat=true;game.paused=false;canvas.focus();}
@@ -135,11 +137,12 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
   if(game.view==='first'||scripted){
    camera.position.copy(p).y+=C.eyeHeight+game.cameraLift+(bob&&!game.paused&&game.body.grounded&&Math.hypot(game.body.velocity.x,game.body.velocity.z)>.1?Math.sin(game.timeMs*.012)*.018:0);camera.rotation.set(-game.pitch,game.yaw,0,'YXZ');actualDistance=0;
   }else{
-   const target=p.clone().add(new T.Vector3(0,C.targetHeight,0));
-   const a=T.MathUtils.clamp(game.pitch+.22,-.18,1.36),dir=new T.Vector3(Math.sin(game.yaw)*Math.cos(a),Math.sin(a),Math.cos(game.yaw)*Math.cos(a));let allowed=distance;
-   for(const [x,y] of [[0,0],[.18,.15],[-.18,.15],[.18,-.15],[-.18,-.15]]){const origin=target.clone().add(new T.Vector3(Math.cos(game.yaw)*x,y,-Math.sin(game.yaw)*x));ray.set(origin,dir);ray.far=distance+.22;const hit=ray.intersectObjects(world.meshes,false)[0];if(hit)allowed=Math.min(allowed,Math.max(.10,hit.distance-.22));}
+   camTarget.set(p.x,p.y+C.targetHeight,p.z);
+   const a=T.MathUtils.clamp(game.pitch+.22,-.18,1.36),cy=Math.cos(game.yaw),sy=Math.sin(game.yaw),ca=Math.cos(a);
+   camDir.set(sy*ca,Math.sin(a),cy*ca);let allowed=distance;
+   for(const [x,y] of [[0,0],[.18,.15],[-.18,.15],[.18,-.15],[-.18,-.15]]){camOrigin.set(camTarget.x+cy*x,camTarget.y+y,camTarget.z-sy*x);ray.set(camOrigin,camDir);ray.far=distance+.22;const hit=ray.intersectObjects(world.meshes,false)[0];if(hit)allowed=Math.min(allowed,Math.max(.10,hit.distance-.22));}
    actualDistance=allowed<actualDistance?allowed:T.MathUtils.damp(actualDistance,allowed,16,dt);
-   camera.position.copy(target).addScaledVector(dir,actualDistance);const ground=world.support(camera.position.x,camera.position.z,camera.position.y);if(ground!==null)camera.position.y=Math.max(ground+.16,camera.position.y);camera.lookAt(target);
+   camera.position.copy(camTarget).addScaledVector(camDir,actualDistance);const ground=world.floorAt(camera.position.x,camera.position.z,camera.position.y);if(ground!==null)camera.position.y=Math.max(ground+.16,camera.position.y);camera.lookAt(camTarget);
    // If fully backed into a corner, hide the avatar rather than put its face across the lens.
    student.root.visible=actualDistance>.65;
   }
@@ -151,9 +154,9 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
   }
   camera.updateMatrixWorld();
  }
- function update(dt:number){inventoryUI.refresh();if(viewLock)game.view=viewLock;if(!enabled)return;const held=game.inventory.equipped?.itemId??null;student.equip(held);firstPerson.equip(held);dt=Math.min(dt,.1);const before=game.body.position.clone();
+ function update(dt:number){inventoryUI.refresh();if(viewLock)game.view=viewLock;if(!enabled)return;const held=game.inventory.equipped?.itemId??null;student.equip(held);firstPerson.equip(held);dt=Math.min(dt,.1);beforePos.copy(game.body.position);
   if(!game.paused)impactLeft=Math.max(0,impactLeft-dt);
-  const shocked=impactLeft>0;
+  const shocked=impactLeft>0||storyCamera;
   game.human=shocked?{forward:0,right:0,sprint:false}:{forward:Number(keys.has(KEYS.forward))-Number(keys.has(KEYS.back))+touchForward,right:Number(keys.has(KEYS.right))-Number(keys.has(KEYS.left))+touchRight,sprint:keys.has(KEYS.sprint)||keys.has('ShiftRight')||touchSprint};
   if(!game.paused){
    // A jump pressed a moment before landing is re-armed on the first grounded step.
@@ -164,15 +167,15 @@ export function createExplorer(canvas:HTMLCanvasElement,scene:T.Scene,specs:Buil
    }
    accumulator+=dt;while(accumulator>=C.fixedStep){game.step(C.fixedStep);accumulator-=C.fixedStep;}
   }
-  const d=game.body.position.clone().sub(before),travel=Math.hypot(d.x,d.z);
-  if(travel>.00001){const desired=Math.atan2(-d.x,-d.z);turn+=Math.atan2(Math.sin(desired-turn),Math.cos(desired-turn))*(1-Math.exp(-C.turnSharpness*dt));}
+  deltaPos.subVectors(game.body.position,beforePos);const travel=Math.hypot(deltaPos.x,deltaPos.z);
+  if(travel>.00001){const desired=Math.atan2(-deltaPos.x,-deltaPos.z);turn+=Math.atan2(Math.sin(desired-turn),Math.cos(desired-turn))*(1-Math.exp(-C.turnSharpness*dt));}
   student.root.position.copy(game.body.position);student.root.rotation.y=turn;student.animate(game.paused?0:dt,travel,game.body.grounded,game.body.velocity.y,Math.hypot(game.body.velocity.x,game.body.velocity.z));updateCamera(dt);
   const first=game.view==='first';
   deviceView.update(dt,first,first?firstPerson.held:student.held);
  }
  function reset(){impactLeft=0;pause('reset');game.spawn();student.gait.reset();student.animate(.02,0,true,0);turn=game.yaw;actualDistance=distance;updateCamera(1);}
  reset();student.root.visible=false;
- return{camera,student,interactions,computers,enter,enterCompat,touchMove,touchRun,touchPreferred,update,reset,pause,openInventory,closeInventory,firstPerson,openPanel(panel:'computer'|'settings'|'door',physicalScreen=false){deviceOpen=physicalScreen&&panel==='computer';deviceView.show(deviceOpen);clear();compat=false;game.openPanel(panel);showViewModel();if(locked())document.exitPointerLock();},closePanel(){deviceOpen=false;deviceView.show(false);clear();game.closePanel();showViewModel();},
+ return{camera,student,interactions,computers,enter,enterCompat,touchMove,touchRun,touchPreferred,update,reset,pause,openInventory,closeInventory,firstPerson,openPanel(panel:'computer'|'settings'|'door',physicalScreen=false){if(!game.paused)wasCompat=compat;deviceOpen=physicalScreen&&panel==='computer';deviceView.show(deviceOpen);clear();compat=false;game.openPanel(panel);showViewModel();if(locked())document.exitPointerLock();},closePanel(){deviceOpen=false;deviceView.show(false);clear();game.closePanel();showViewModel();},
   /** Lock motion for a chapter briefing. Only its explicit skip may use F. */
   setStoryCamera(active:boolean,onSkip?:()=>void){skipStoryCamera=active?onSkip:undefined;if(storyCamera===active)return;storyCamera=active;clear();if(!active)updateCamera(0);},
   applyImpact(seconds:number,side:number,strength:number){impactLeft=impactTotal=seconds;impactSide=side<0?-1:1;impactStrength=strength;game.humanJump=false;jumpBuffer=0;},

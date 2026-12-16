@@ -30,7 +30,7 @@ const HINTS: Record<OpeningCheckpoint, string> = {
   'b4-inside': 'Inside B4, restore the backup supercomputer.',
   lawn: 'Start at Building 4, on the walk to the lawn guardian.',
   sports: 'Start on the lawn, on the walk to the sports hall east door.',
-  roll_call: 'Confirm the evacuation on the MacBook.',
+  roll_call: 'Count the rescued students and press F to confirm the headcount.',
   ending: 'The students are free. Watch the barrier come down.',
 };
 

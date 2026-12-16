@@ -2,6 +2,7 @@ import {CROWD} from '../gameplay/studentCrowd';
 import {markLocalModelCleared,resetWorldThreat,tryPurgeWorld,type WorldThreatStorage} from '../gameplay/worldThreat';
 import {clearProgress,type ProgressStorage} from '../levels/resetProgress';
 import {BUILD_STAMP} from '../version';
+import {page} from '../opening/entryHref';
 import {createFinaleLightShow,type FinaleShow} from './finaleLightShow';
 import type {Chapter,ChapterContext} from './types';
 
@@ -76,7 +77,7 @@ export function creditsMarkup():string{
   +'<p class="ending-team">Thomas · Harry · Frost · WHL</p>'
   +'<p class="ending-place">HKU Shanghai · CDS</p>'
   +'<p class="ending-build">'+BUILD_STAMP+'</p>'
-  +'<div class="ending-actions"><button type="button" id="ending-play-again">Play again</button><a id="ending-chapters" href="?experience=levels">Chapters</a></div>'
+  +'<div class="ending-actions"><button type="button" id="ending-play-again">Play again</button><a id="ending-chapters" href="'+page('levels')+'">Chapters</a></div>'
   +'</section>';
 }
 
@@ -260,7 +261,7 @@ export function createEndingChapter():Chapter{
    if(restoring)card.classList.add('show');
    document.body.append(card);
    if(!restoring)requestAnimationFrame(()=>card.classList.add('show'));
-   credits.querySelector('#ending-play-again')?.addEventListener('click',()=>playAgain(localStorage,location));
+   credits.querySelector('#ending-play-again')?.addEventListener('click',()=>{try{playAgain(localStorage,location);}catch{location.assign(playAgainUrl(location.search));}});
    // The story is over: pause and release pointer lock so the two buttons are clickable.
    try{ctx?.explorer.pause('ending');}catch(error){console.error('ending: could not pause the explorer for the credits',error);}
   }
@@ -289,9 +290,9 @@ export function createEndingChapter():Chapter{
   // The run ends north of the campus at the sports hall, facing away from the four
   // towers. The epilogue card is about to cover the screen, so the view is turned
   // here — under the card — and the card lifts onto the campus as it lights.
-  const game=(c.explorer as unknown as {game?:{body?:{position?:{x:number;z:number}};yaw?:number;cameraLift?:number}}).game;
+  const game=(c.explorer as unknown as {game?:{body?:{position?:{x:number;z:number}};yaw?:number;pitch?:number;cameraLift?:number}}).game;
   const at=game?.body?.position;
-  if(game&&at&&typeof game.yaw==='number'&&Math.hypot(at.x,at.z-36)>80)game.yaw=Math.atan2(at.x,at.z-36);
+  if(game&&at&&typeof game.yaw==='number'&&Math.hypot(at.x,at.z-36)>80){game.yaw=Math.atan2(at.x,at.z-36);if(typeof game.pitch==='number')game.pitch=0;}
   // A fresh ending starts on the ground; a re-attach must not inherit a raised view.
   if(game)game.cameraLift=0;
  }
@@ -357,6 +358,8 @@ export function createEndingChapter():Chapter{
  }
 
  function detach(){
+  const game=(ctx?.explorer as unknown as {game?:{cameraLift?:number}}|null)?.game;
+  if(game)game.cameraLift=0;
   overlay?.remove();credits?.remove();
   overlay=null;credits=null;creditsStarted=false;lines=null;barrier=null;
   finale?.dispose();finale=null;

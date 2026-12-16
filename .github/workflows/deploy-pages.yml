@@ -27,10 +27,14 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
-      - name: Game checks (campaign + opening + prologue)
-        run: npm run check:opening && npm run check:campaign && npm run check:prologue
-      - name: Build (typecheck + vite build)
-        run: npm run build
+      - name: Ensure ffmpeg is available for strict audio compression
+        run: which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Game checks (campaign + opening + prologue + audio + interior surfaces)
+        run: npm run check:opening && npm run check:campaign && npm run check:prologue && npm run check:audio-review && npm run check:interior-surfaces
+      - name: Build (typecheck + strict audio vite build)
+        run: npm run build:strict
+      - name: Verify shipped audio payload gate
+        run: npx tsx scripts/check-payload.ts dist
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

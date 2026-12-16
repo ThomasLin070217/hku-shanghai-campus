@@ -16,19 +16,31 @@ function toolPath(explicit,fallback,name){
  return name;
 }
 
-async function commandExists(command){
- try{await access(command);return true;}catch{return false;}
+async function binaryRunnable(command){
+ if(!command)return false;
+ try{await run(command,['-version'],{maxBuffer:256*1024});return true;}catch{return false;}
 }
 
-async function resolveTools(){
- const ffmpeg=process.env.FFMPEG_PATH||DEFAULT_FFMPEG;
- const ffprobe=process.env.FFPROBE_PATH||toolPath(undefined,ffmpeg,'ffprobe');
- if(!await commandExists(ffmpeg)){
-  if(await commandExists('ffmpeg'))return {ffmpeg:'ffmpeg',ffprobe:process.env.FFPROBE_PATH||'ffprobe'};
-  throw new Error(`ffmpeg not found at ${ffmpeg}. Install ffmpeg or set FFMPEG_PATH.`);
+async function resolveBinary(explicit,name,fallbacks){
+ const candidates=[explicit,name,...fallbacks].filter(Boolean);
+ for(const candidate of candidates){
+  if(await binaryRunnable(candidate))return candidate;
  }
- if(!await commandExists(ffprobe))throw new Error(`ffprobe not found at ${ffprobe}. Install ffprobe or set FFPROBE_PATH.`);
- return {ffmpeg,ffprobe};
+ return null;
+}
+
+let cachedTools=null;
+async function resolveTools(){
+ if(cachedTools)return cachedTools;
+ const explicitFfmpeg=process.env.FFMPEG_PATH;
+ const explicitFfprobe=process.env.FFPROBE_PATH;
+ const ffmpeg=await resolveBinary(explicitFfmpeg,'ffmpeg',[DEFAULT_FFMPEG,'/usr/bin/ffmpeg','/usr/local/bin/ffmpeg']);
+ if(!ffmpeg)throw new Error(`ffmpeg not found on PATH or at ${explicitFfmpeg||DEFAULT_FFMPEG}. Install ffmpeg or set FFMPEG_PATH.`);
+ const siblingProbe=ffmpeg!=='ffmpeg'?toolPath(undefined,ffmpeg,'ffprobe'):null;
+ const ffprobe=await resolveBinary(explicitFfprobe,'ffprobe',[siblingProbe,DEFAULT_FFPROBE,'/usr/bin/ffprobe','/usr/local/bin/ffprobe']);
+ if(!ffprobe)throw new Error(`ffprobe not found on PATH or at ${explicitFfprobe||DEFAULT_FFPROBE}. Install ffprobe or set FFPROBE_PATH.`);
+ cachedTools={ffmpeg,ffprobe};
+ return cachedTools;
 }
 
 export function encodingRole(sourcePath){

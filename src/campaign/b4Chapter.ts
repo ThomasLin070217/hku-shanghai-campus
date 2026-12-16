@@ -5,6 +5,7 @@ import {keyboardRecovery,LOOSE_KEYS} from './keyboardRecovery';
 import {createKeyboardPanel} from './keyboardPanel';
 import * as T from 'three';
 import {buildObservedFeatureRoom,flipWallTiles,keyboardKeycaps} from '../model/observedFeatureRooms';
+import {disposeAsset} from '../model/buildCampus';
 import {markRelayRestored} from '../opening/backupRelay';
 import {readKeyboardProgress,saveKeyboardProgress} from '../opening/keyboardProgress';
 import {OPENING} from '../opening/spatialLayout';
@@ -47,6 +48,7 @@ type World={obstacles:Parameters<typeof setB4FlipPanel>[0]['obstacles'];meshes:T
  */
 export function createB4Chapter():Chapter{
  let ctx:ChapterContext|null=null,group:T.Group|null=null,lights:T.Group|null=null,powered:T.Group|null=null;
+ let appliedWorld:World|null=null;
  let thought=0,thoughtSeen=false,chargeAge=Infinity,charge:HTMLElement|undefined;
  const pools:{label:string;halo:T.Mesh;material:T.MeshBasicMaterial}[]=[];
  const wash:T.MeshStandardMaterial[]=[];
@@ -112,6 +114,7 @@ export function createB4Chapter():Chapter{
   // surround's own material, in the builder's local frame (kbRoot is at the room origin).
   const surround=(requirePart(kb,'Keyboard_timber_wall') as T.Mesh).material as T.MeshStandardMaterial;
   for(const name of ['Keyboard_timber_wall','Keyboard_wall']){const o=requirePart(kb,name);o.removeFromParent();kbRoot.add(o);}
+  disposeAsset(kb,kbRoot);
   kbRoot.traverse(o=>{
    if(o instanceof T.Mesh&&o.material instanceof T.MeshStandardMaterial&&o.material.name==='Ivory backlit cream keyboard backing'){
     const m=own(o.material.clone());o.material=m;wash.push(m);
@@ -123,7 +126,7 @@ export function createB4Chapter():Chapter{
   caps=keyboardKeycaps(kbRoot);if(caps.length!==52)throw new Error(`Keyboard Wall has ${caps.length} caps, expected 52`);
   for(const cap of caps){
    if(cap.userData.phrase)phraseCaps.push(cap);if(cap.userData.enter)enterCap=cap;
-   cap.traverse(o=>{if(o instanceof T.Mesh&&o.name.startsWith('Key_')&&!capGlow.has(cap)){const m=own((o.material as T.MeshStandardMaterial).clone());o.material=m;capGlow.set(cap,m);}});
+   cap.traverse(o=>{if(o instanceof T.Mesh&&o.name.startsWith('Key_')&&!capGlow.has(cap)){const prev=o.material as T.MeshStandardMaterial;const m=own(prev.clone());prev.dispose();o.material=m;capGlow.set(cap,m);}});
   }
   // Aux power closet against the north wall. The HKU flip wall stands in the Building 5 lobby
   // (`b6FlipWall.ts`), so B4 asks the observed-room builder for the closet part only: building
@@ -134,6 +137,7 @@ export function createB4Chapter():Chapter{
   flipTilesBuilt=flipWallTiles(fw).length;
   fwRoot.position.fromArray(B4_LAYOUT.closetOrigin);g.add(fwRoot);
   const closet=requirePart(fw,'Aux_power_closet');closet.removeFromParent();fwRoot.add(closet);
+  disposeAsset(fw,fwRoot);
   lever=requirePart(fwRoot,'Aux_breaker_lever') as T.Mesh;lever.material=own((lever.material as T.MeshStandardMaterial).clone());
   // The service shutter: our own slab over the closet mouth, solid until CPU 01 lifts it.
   const S=B4_LAYOUT.shutter,sw=S.x1-S.x0,sh=S.top-S.bottom,sd=S.z1-S.z0;
@@ -150,7 +154,8 @@ export function createB4Chapter():Chapter{
   // Gold outlines around each station's interactable, shown when it is in reach.
   const goldLine=own(new T.LineBasicMaterial({color:GOLD,transparent:true,opacity:.9,depthTest:true}));
   for(const s of Object.values(B4_STATIONS)){const b=s.box,pad=.04;
-   const line=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(b.x1-b.x0+pad,b.y1-b.y0+pad,b.z1-b.z0+pad)),goldLine);tag(line,'B4_highlight_'+s.id);
+   const boxGeom=new T.BoxGeometry(b.x1-b.x0+pad,b.y1-b.y0+pad,b.z1-b.z0+pad);
+   const line=new T.LineSegments(new T.EdgesGeometry(boxGeom),goldLine);boxGeom.dispose();tag(line,'B4_highlight_'+s.id);
    line.position.set((b.x0+b.x1)/2,(b.y0+b.y1)/2,(b.z0+b.z1)/2);line.visible=false;g.add(line);outlines.set(s.id,line);}
   g.updateMatrixWorld(true);c.root().add(g);
   return g;
@@ -443,7 +448,7 @@ export function createB4Chapter():Chapter{
    if(!recovery.flying)controls?.settled();
   }
   if(bootQueued&&!recovery?.flying){bootQueued=false;press('Enter');}
-  if(focus){const g=ctx.explorer.game;g.yaw+=(baseYaw-g.yaw)*k;g.pitch+=(basePitch-g.pitch)*k;applyFocus();}
+  if(focus){const g=ctx.explorer.game;const dyaw=Math.atan2(Math.sin(baseYaw-g.yaw),Math.cos(baseYaw-g.yaw));g.yaw+=dyaw*k;g.pitch+=(basePitch-g.pitch)*k;applyFocus();}
   updatePresence();
  }
  /** Gold highlight on the in-reach station, and the held MacBook hidden inside B4 and in focus. */
@@ -472,8 +477,10 @@ export function createB4Chapter():Chapter{
   if(typeof window!=='undefined'){window.removeEventListener('keydown',onKey,true);window.removeEventListener('pointerdown',onDown);window.removeEventListener('pointerup',onUp);}
   const w=world();if(w){w.setDoorOpen(B4_DOOR_OBSTACLE,false);setB4FlipPanel(w,false);}
   setB4DoorLeaves(leaves,0);leaves=[];hideViewModel(false);
-  removeLights();powered?.removeFromParent();powered=null;group?.removeFromParent();group?.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.LineSegments)o.geometry.dispose();});
+  removeLights();powered?.removeFromParent();powered=null;
+  if(group){group.removeFromParent();disposeAsset(group,ctx?.root());}
   for(const m of owned)m.dispose();owned.length=0;
+  appliedWorld=null;
   group=null;ctx=null;recovery=undefined;bootQueued=false;caps=[];phraseCaps=[];enterCap=null;capGlow.clear();rackMaterials.length=0;
   // The shell's materials are shared with the opening world: only drop the glow, never the colour,
   // so a second chapter instance detaching cannot blank a room the first one still owns.
@@ -520,13 +527,20 @@ export function createB4Chapter():Chapter{
     document.getElementById('enter-game')!.before(useWall);
    }
    // The entrance doors unlock when the campaign reaches B4 (the leaves slide in animate()).
-   world()?.setDoorOpen(B4_DOOR_OBSTACLE,true);
+   const w=world();if(w){appliedWorld=w;w.setDoorOpen(B4_DOOR_OBSTACLE,true);}
    if(typeof window!=='undefined'){window.addEventListener('keydown',onKey,true);window.addEventListener('pointerdown',onDown);window.addEventListener('pointerup',onUp);}
    applyStage(c.stage());
    paintCaps();
   },
   update(dt){
-   if(!ctx||!group)return;applyStage(ctx.stage());
+   if(!ctx||!group)return;
+   if(focus&&!ctx.explorer.game.panel)leaveFocus();
+   const w=world();
+   if(w&&w!==appliedWorld){
+    appliedWorld=w;w.setDoorOpen(B4_DOOR_OBSTACLE,true);setB4FlipPanel(w,!reached('b4_breaker'));
+    leaves=findB4DoorLeaves(ctx.root());setB4DoorLeaves(leaves,doorOpen);
+   }
+   applyStage(ctx.stage());
    score(campaignChapterOf(ctx.stage())==='b4'&&ctx.stage()!=='b4_enter'?'mus_puzzle':null);
    if(useWall){
     const hide=!!focus||nearest()!=='keyboard';

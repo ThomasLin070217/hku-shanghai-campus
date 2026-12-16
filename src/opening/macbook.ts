@@ -203,7 +203,7 @@ export function createMacBookExperience(options:MacOptions){
       }
       case 'documents':{
         const rows:FinderEntry[]=[
-          {id:'invitation',name:'High Table Invitation.pdf',kind:'PDF Document',meta:'11月21日',icon:'pdf',open:()=>showApp('invitation')},
+          {id:'invitation',name:'High Table Invitation.pdf',kind:'PDF Document',meta:'Nov 21',icon:'pdf',open:()=>showApp('invitation')},
           {id:'map',name:'Campus Map.pdf',kind:'PDF Document',meta:'Today',icon:'pdf',open:()=>showApp('map')},
           {id:'logs',name:'Mission Logs.md',kind:'Markdown',meta:'Today',icon:'text',open:()=>showApp('logs')},
           {id:'about',name:'Device Information.txt',kind:'Plain Text',meta:'Today',icon:'text',open:()=>showApp('about')},
@@ -212,7 +212,7 @@ export function createMacBookExperience(options:MacOptions){
         return rows;
       }
       case 'desktop':return [
-        {id:'invitation',name:'High Table Invitation.pdf',kind:'PDF Document',meta:'11月21日',icon:'pdf',open:()=>showApp('invitation')},
+        {id:'invitation',name:'High Table Invitation.pdf',kind:'PDF Document',meta:'Nov 21',icon:'pdf',open:()=>showApp('invitation')},
         {id:'map',name:'Campus Map.pdf',kind:'PDF Document',meta:'Today',icon:'pdf',open:()=>showApp('map')},
       ];
       case 'downloads':return [
@@ -220,7 +220,7 @@ export function createMacBookExperience(options:MacOptions){
         {id:'readme',name:'Read Me.txt',kind:'Plain Text',meta:'Today',icon:'text',open:()=>showApp('about')},
       ];
       default:return [
-        {id:'invitation',name:'High Table Invitation.pdf',kind:'PDF Document',meta:'11月21日',icon:'pdf',open:()=>showApp('invitation')},
+        {id:'invitation',name:'High Table Invitation.pdf',kind:'PDF Document',meta:'Nov 21',icon:'pdf',open:()=>showApp('invitation')},
         {id:'logs',name:'Mission Logs.md',kind:'Markdown',meta:'Today',icon:'text',open:()=>showApp('logs')},
         {id:'map',name:'Campus Map.pdf',kind:'PDF Document',meta:'Today',icon:'pdf',open:()=>showApp('map')},
         {id:'agent',name:'Harness','kind':'Application',meta:'Local AI',icon:'agent',app:'agent'},
@@ -258,20 +258,21 @@ export function createMacBookExperience(options:MacOptions){
   function openCustomFiles(){
     if(!options.files)return;
     finderCustomMode=true;
-    finderMain.replaceChildren(finderToolbar,el('div','mac-finder-document'));
-    const doc=finderMain.querySelector<HTMLElement>('.mac-finder-document')!;
+    finderMain.querySelector('.mac-finder-document')?.remove();
+    finderHead.hidden=true;finderList.hidden=true;
+    const doc=el('div','mac-finder-document');
     doc.append(options.files.body);
+    finderToolbar.after(doc);
     finderTitle.textContent='Campus Records';
     finderStatus.textContent='Survey archive · opening this file reads the collected campus records.';
-    finderHead.hidden=true;
     options.files.activate();
     finderBack.disabled=finderHistoryIndex<=0;
     finderForward.disabled=true;
   }
   function renderFinder(){
     finderSidebarGroups();
-    finderMain.replaceChildren(finderToolbar,finderHead,finderList,finderStatus);
-    finderHead.hidden=false;
+    finderMain.querySelector('.mac-finder-document')?.remove();
+    finderHead.hidden=false;finderList.hidden=false;
     const all=folderEntries(finderPath);
     const entries=finderQuery?all.filter(entry=>entry.name.toLowerCase().includes(finderQuery.toLowerCase())):all;
     finderTitle.textContent=finderPath==='home'?'Macintosh HD':finderPath.charAt(0).toUpperCase()+finderPath.slice(1);
@@ -281,16 +282,21 @@ export function createMacBookExperience(options:MacOptions){
     if(!entries.length){
       finderList.append(el('p','mac-finder-empty','No items'));
     }
+    const touchDevice=typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches;
     for(const entry of entries){
       const row=el('button','mac-finder-row');row.type='button';row.dataset.entry=entry.id;
-      row.append(glyph(entry.icon),el('span','mac-finder-name',entry.name),el('span','mac-finder-kind',entry.kind),el('span','mac-finder-date',entry.meta),el('span','mac-finder-size',entry.app?'—':'—'));
+      row.append(glyph(entry.icon),el('span','mac-finder-name',entry.name),el('span','mac-finder-kind',entry.kind),el('span','mac-finder-date',entry.meta),el('span','mac-finder-size','—'));
       row.classList.toggle('is-selected',finderSelection===entry.id);
       const open=()=>{
         if(entry.folder)finderGo(entry.folder);
         else if(entry.app)openApp(entry.app);
         else entry.open?.();
       };
-      row.addEventListener('click',()=>{finderSelection=entry.id;for(const item of Array.from(finderList.querySelectorAll('.mac-finder-row')))item.classList.toggle('is-selected',item===row);});
+      row.addEventListener('click',()=>{
+        finderSelection=entry.id;
+        for(const item of Array.from(finderList.querySelectorAll('.mac-finder-row')))item.classList.toggle('is-selected',item===row);
+        if(touchDevice)open();
+      });
       row.addEventListener('dblclick',open);
       row.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();open();}});
       finderList.append(row);

@@ -30,7 +30,7 @@ const walk=(o:T.Object3D,insideInterior:boolean)=>{
 };
 walk(site.root,false);
 
-for(const name of ['Opening_b5_dinner','Opening_b6_office','B04_lift_car','B04_lift_landing','B04_principal_office','B04_room_shell'])
+for(const name of ['Opening_b5_dinner','Opening_b6_hall','B04_lift_car','B04_lift_landing','B04_principal_office','B04_room_shell'])
  assert.ok(exemptRoots.has(name),`${name} must opt out of the pixel tile`);
 
 const tiledInterior=interior.filter(o=>tileKind(o)!=='');
@@ -54,9 +54,10 @@ const grainName=(o:T.Mesh)=>{
  return '';
 };
 const grainedInterior=interior.filter(o=>grainName(o)!='');
-assert.ok(grainedInterior.length>200,
- `only ${grainedInterior.length} interior meshes carry the finish grain - interiors read as flat CG`);
-console.log(`PASS ${grainedInterior.length} of ${interior.length} interior meshes carry the finish grain (${[...new Set(grainedInterior.map(grainName))].sort().join(', ')})`);
+const grainedPrimitives=grainedInterior.reduce((n,o)=>n+(typeof o.userData.primitiveCount==='number'?o.userData.primitiveCount:1),0);
+assert.ok(grainedInterior.length>=60&&grainedPrimitives>200,
+ `only ${grainedInterior.length} interior meshes (${grainedPrimitives} primitives) carry the finish grain - interiors read as flat CG`);
+console.log(`PASS ${grainedInterior.length} of ${interior.length} interior meshes (${grainedPrimitives} primitives) carry the finish grain (${[...new Set(grainedInterior.map(grainName))].sort().join(', ')})`);
 
 console.log(`PASS ${interior.length} interior meshes carry no exterior tile; ${tiledExterior.length} of ${exterior.length} exterior meshes still do (${[...new Set(tiledExterior.map(tileKind))].sort().join(', ')})`);
 console.log(`PASS ${exemptRoots.size} interior roots opt out: ${[...exemptRoots].sort().join(', ')}`);

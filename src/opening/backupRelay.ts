@@ -8,6 +8,7 @@ const labels:Record<string,string>={
   'power-on':'Start backup power','isolate-external-network':'Isolate external network','restore-local-control':'Enable local control',
 };
 const granted=new Set<string>();
+export function clearRelayCache(){granted.clear();}
 export function relayRestored(id:string){
   if(!id)return false;
   if(granted.has(id))return true;

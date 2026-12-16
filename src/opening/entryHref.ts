@@ -1,5 +1,5 @@
-export function page(experience: 'opening' | 'survey', options: {checkpoint?: string; fresh?: boolean} = {}): string {
-  const next = new URLSearchParams(location.search);
+export function page(experience: 'opening' | 'survey' | 'levels', options: {checkpoint?: string; fresh?: boolean} = {}): string {
+  const next = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
   next.set('experience', experience);
   next.delete('fresh');
   if (options.checkpoint) next.set('checkpoint', options.checkpoint);

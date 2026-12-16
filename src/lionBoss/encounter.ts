@@ -30,8 +30,8 @@ export function lawnHint(state:CombatState,range:number){
 export const distanceToNode=(p:Point)=>Math.hypot(p.x-NODES[0].x,p.z-NODES[0].z);
 
 /** Stand the player on the maintenance pad (or `at`), at rest, facing L001. */
-export function placeAtShelter(world:Pick<Navigation,'support'>,game:Pick<CampusGame,'body'|'yaw'|'pitch'>,at:Point=SAFE){
- const floor=world.support(at.x,at.z,.3)??0;
+export function placeAtShelter(world:Pick<Navigation,'support'>&Partial<Pick<Navigation,'floorAt'>>,game:Pick<CampusGame,'body'|'yaw'|'pitch'>,at:Point=SAFE){
+ const floor=(world.floorAt??world.support)(at.x,at.z,.3)??0;
  game.body.position.set(at.x,floor,at.z);
  game.body.velocity.set(0,0,0);
  game.body.grounded=true;

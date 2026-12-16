@@ -12,10 +12,10 @@ body.game-shell.opening-mode #pause-panel:has(.story-new){
  linear-gradient(0deg,#070a0ee8,transparent 44%,transparent 75%,#0d182526),
  url('./forecourt.jpg') 84% center / cover no-repeat,#101416
 }
-body.game-shell:has(#pause-panel:not([hidden])) :is(.opening-hud,.opening-hearts,.opening-mapcard,.shell-hint,.opening-prompt,.opening-warning,#inventory-hud,.stage-bottom,.opening-cinema,.opening-save-toast){visibility:hidden}
+body.game-shell:has(#pause-panel:not([hidden])) :is(.opening-hud,.opening-hearts,.opening-mapcard,.shell-hint,.opening-prompt,.opening-warning,#inventory-hud,.stage-bottom,.opening-cinema,.opening-save-toast,.story-radio){visibility:hidden}
 body.game-shell.opening-mode #pause-panel .pause-card{
  display:flex;flex-direction:column;align-items:flex-start;width:min(510px,100%);min-width:0;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
- padding:10px 6px;max-height:calc(100dvh - 28px);border:0;box-shadow:none;background:none;
+ padding:10px 6px;max-height:calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));border:0;box-shadow:none;background:none;
  font-family:Arial,system-ui,sans-serif;text-align:left;color:#fff;
  --gold:#f3c76d;--jade:#7de1bd
 }
@@ -63,12 +63,13 @@ body.game-shell.opening-mode #pause-panel .pause-card #session-save{margin:20px 
  body.game-shell.opening-mode #pause-panel .pause-card.story-new h2{width:min(100%,52vh);margin-bottom:16px}
  body.game-shell.opening-mode #pause-panel .pause-card.story-new{background:linear-gradient(0deg,#070b10bb,transparent)}
 }
-@media(max-height:800px){
- .pause-card .campus-signature{margin-bottom:10px}
- body.game-shell.opening-mode #pause-panel .pause-card:not(.story-new) h2{width:min(100%,48vh);margin-bottom:9px}
- body.game-shell.opening-mode #pause-panel .pause-card h3+p{margin:5px 0 10px;max-width:min(100%,420px)}
- body.game-shell.opening-mode #pause-panel .pause-card #session-save{margin:9px 0 2px}
- body.game-shell.opening-mode #pause-panel .pause-card .key-guide{margin-top:6px;max-width:100%}
+@media(max-height:820px){
+ .pause-card .campus-signature{margin-bottom:8px}
+ body.game-shell.opening-mode #pause-panel .pause-card:not(.story-new) h2{width:min(100%,42dvh);margin:2px 0 8px}
+ body.game-shell.opening-mode #pause-panel .pause-card h3+p{margin:4px 0 8px;max-width:min(100%,420px)}
+ body.game-shell.opening-mode #pause-panel .pause-card :is(button,.shell-chapters){padding:7px 14px;min-height:44px}
+ body.game-shell.opening-mode #pause-panel .pause-card #session-save{margin:8px 0 2px}
+ body.game-shell.opening-mode #pause-panel .pause-card .key-guide{margin-top:5px;max-width:100%}
 }
 @media(max-height:610px){
  body.game-shell.opening-mode #pause-panel .pause-card{padding-block:2px}
@@ -81,7 +82,7 @@ body.game-shell.opening-mode #pause-panel .pause-card #session-save{margin:20px 
  body.game-shell.opening-mode #pause-panel .pause-card #session-save{margin-top:8px}
 }
 .story-radio{
- position:absolute;z-index:7;bottom:24px;left:24px;width:min(332px,32vw);
+ position:absolute;z-index:7;bottom:calc(74px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));width:min(332px,32vw);
  background:#0c1115dc;color:#e8f4ee;pointer-events:none;padding:13px 16px;
  border-left:2px solid #ffbc5d;
 }

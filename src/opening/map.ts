@@ -26,7 +26,7 @@ interface CampusMapOverlay {
 const MAP_THEMES={
  light:{ground:'#e6e9dc',road:'#b0bbab',building:'#bcc4b7',b04:'#87a38e',label:'#173f32',route:'#2e7962',marker:'#34564b',target:'#ad7031',player:'#254b91',font:'system-ui'},
  // Dark ground, ink buildings, the green current target, the gold player (opening.css tokens).
- dark:{ground:'#111820',road:'#38424c',building:'rgba(232,235,238,.28)',b04:'rgba(244,203,130,.30)',label:'#f6f0df',route:'#ffbc62',marker:'#cad0d7',target:'#ffca79',player:'#ffffff',font:'Inter, system-ui'},
+ dark:{ground:'#111820',road:'#38424c',building:'rgba(232,235,238,.28)',b04:'rgba(244,203,130,.30)',label:'#f6f0df',route:'#ffbc62',marker:'#cad0d7',target:'#74e6b4',player:'#ffca79',font:'Inter, system-ui'},
 } as const;
 export function drawCampusMap(canvas:HTMLCanvasElement,g:CampusGame,overlay:CampusMapOverlay,large=false){
  const focus=overlay.focus??(!large&&overlay.theme==='dark'?{x:g.body.position.x,z:g.body.position.z,width:86,depth:104}:{x:0,z:-14,width:220,depth:270});

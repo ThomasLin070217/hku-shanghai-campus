@@ -27,6 +27,7 @@ const ORIGINS = new Set([
   'http://localhost:5184', 'http://127.0.0.1:5184',
   'http://localhost:5174', 'http://127.0.0.1:5174',
   'http://localhost:4174', 'http://127.0.0.1:4174',
+  'http://localhost:4173', 'http://127.0.0.1:4173',
 ]);
 const MAX_BODY = 64 * 1024;
 const MAX_MESSAGES = 24;
@@ -68,10 +69,12 @@ function primaryProvider() {
 function fallbackProvider(primary) {
   try {
     const auto = activeProvider();
-    return auto !== primary && configured(auto) ? auto : null;
-  } catch {
-    return null;
+    if (auto !== primary && configured(auto)) return auto;
+  } catch { /* fall through to configured provider scan */ }
+  for (const candidate of PROVIDERS) {
+    if (candidate !== primary && configured(candidate)) return candidate;
   }
+  return null;
 }
 function cors(origin) {
   const headers = {
@@ -150,15 +153,23 @@ const server = http.createServer(async (req, res) => {
   if (!String(req.headers['content-type'] || '').startsWith('application/json')) {
     return send(res, 415, { ok: false, error: 'json_required' }, origin);
   }
-  let raw = '';
+  const chunks = [];
+  let bytes = 0;
   try {
     for await (const chunk of req) {
-      raw += chunk;
-      if (raw.length > MAX_BODY) return send(res, 413, { ok: false, error: 'body_too_large' }, origin);
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      bytes += buf.length;
+      if (bytes > MAX_BODY) {
+        send(res, 413, { ok: false, error: 'body_too_large' }, origin);
+        req.destroy();
+        return;
+      }
+      chunks.push(buf);
     }
   } catch {
     return send(res, 400, { ok: false, error: 'bad_request' }, origin);
   }
+  const raw = Buffer.concat(chunks).toString('utf8');
   let body;
   try { body = JSON.parse(raw || '{}'); } catch { return send(res, 400, { ok: false, error: 'invalid_json' }, origin); }
   const messages = validMessages(body?.messages);

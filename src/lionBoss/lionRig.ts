@@ -798,6 +798,7 @@ export function createLionRig(body: T.Object3D): LionRig {
   function dispose() {
     mixer.stopAllAction();
     mixer.uncacheRoot(body);
+    skeleton.dispose();
     for (const mesh of addedMeshes) mesh.removeFromParent();
     for (const geometry of legGeometries) geometry.dispose();
     for (const material of createdMaterials) material.dispose();

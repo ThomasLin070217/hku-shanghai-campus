@@ -4,7 +4,7 @@ import http from 'node:http';
 import {WebSocketServer,WebSocket} from 'ws';
 import {randomUUID} from 'node:crypto';
 const port=Number(process.env.HKU_AGENT_PORT||8788),pending=new Map();let game=null,lastSeen=0;
-const allowed=new Set(['http://localhost:5184','http://127.0.0.1:5184','http://localhost:5174','http://127.0.0.1:5174','http://localhost:4174','http://127.0.0.1:4174']);
+const allowed=new Set(['http://localhost:5184','http://127.0.0.1:5184','http://localhost:5174','http://127.0.0.1:5174','http://localhost:4174','http://127.0.0.1:4174','http://localhost:4173','http://127.0.0.1:4173']);
 const ready=()=>game?.readyState===WebSocket.OPEN&&Date.now()-lastSeen<2000;
 const send=(res,status,data)=>{res.writeHead(status,{'content-type':'application/json','cache-control':'no-store','x-content-type-options':'nosniff'});res.end(JSON.stringify(data));};
 function rpc(method,args){return new Promise(resolve=>{if(!ready())return resolve({ok:false,error:'not_ready'});const id=randomUUID(),timer=setTimeout(()=>{pending.delete(id);resolve({ok:false,error:'game_timeout'});},2500);pending.set(id,{resolve,timer});game.send(JSON.stringify({type:'rpc',id,method,args,expiresAt:Date.now()+2000}));});}
@@ -73,7 +73,7 @@ const server=http.createServer(async(req,res)=>{
  else if(req.method==='GET'&&path.startsWith('/commands/')){method='command';try{args={commandId:decodeURIComponent(path.slice(10))};}catch{return send(res,400,{ok:false,error:'invalid_command_id'});}}
  else if(req.method==='POST'&&['/acquireControl','/act','/stop','/releaseControl','/screenshot','/scene/select'].includes(path)){
   if(!req.headers['content-type']?.startsWith('application/json'))return send(res,415,{ok:false,error:'json_required'});
-  let body='';try{for await(const chunk of req){body+=chunk;if(body.length>16384)return send(res,413,{ok:false,error:'body_too_large'});}args=JSON.parse(body||'{}');if(!args||typeof args!=='object'||Array.isArray(args))throw Error();}catch{return send(res,400,{ok:false,error:'invalid_json'});}method=path==='/scene/select'?'selectEntity':path.slice(1);
+  const chunks=[];let bytes=0;try{for await(const chunk of req){const buf=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);bytes+=buf.length;if(bytes>16384){send(res,413,{ok:false,error:'body_too_large'});req.destroy();return;}chunks.push(buf);}args=JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');if(!args||typeof args!=='object'||Array.isArray(args))throw Error();}catch{return send(res,400,{ok:false,error:'invalid_json'});}method=path==='/scene/select'?'selectEntity':path.slice(1);
  }else return send(res,404,{ok:false,error:'not_found'});
  const result=await rpc(method,args);send(res,statusFor(result),result);
 });
