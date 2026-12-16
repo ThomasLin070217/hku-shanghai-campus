@@ -16,5 +16,15 @@
 .guardian-impact strong{position:absolute;top:20%;left:50%;transform:translateX(-50%);font:700 13px ui-monospace,monospace;letter-spacing:.1em;color:#ffe2d7;text-shadow:0 2px 9px #200;white-space:nowrap}
 .guardian-impact.firing{animation:guardian-impact .85s ease-out both}
 @keyframes guardian-impact{0%{opacity:.92}100%{opacity:0}}
-@media(pointer:coarse){.live-decoder{right:max(10px,env(safe-area-inset-right));top:max(98px,calc(env(safe-area-inset-top) + 70px));bottom:auto;width:min(238px,61vw);padding:7px 9px}.live-decoder button,.live-decoder .decoder-close{min-height:44px}.live-decoder strong{letter-spacing:0}}
+/* Coarse pointers have no free corner: the old top-right card sat over the
+   fullscreen toggle on a tablet and, at 844x390, over RUN/MENU and half of
+   BAG/JUMP. Park it under the top-centre field banner instead (the banner is
+   79 px tall there), and clear of the bottom banner below 820 px, where the
+   banner moves to the bottom edge. */
+@media(pointer:coarse){.live-decoder{left:50%;right:auto;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + clamp(10px,3vh,35px) + 78px);bottom:auto;width:min(238px,61vw);padding:7px 9px}.live-decoder button,.live-decoder .decoder-close{min-height:44px}.live-decoder strong{letter-spacing:0}}
+@media(pointer:coarse) and (max-width:820px){.live-decoder{top:calc(env(safe-area-inset-top) + 44px)}}
+/* 568x320 has ~162 px between the top edge and the bottom banner: a short
+   landscape phone gets the same card with tighter leading so it still fits. */
+@media(pointer:coarse) and (orientation:landscape) and (max-height:500px){.live-decoder{padding:4px 8px;font-size:11px;line-height:1.2}.live-decoder .decoder-label{margin-top:0}.live-decoder .decoder-progress{margin:3px 0 4px}.live-decoder .decoder-timing{margin:3px 0 4px}.live-decoder p{min-height:0;margin:2px 0 3px}}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:500px) and (max-width:820px){.live-decoder{top:calc(env(safe-area-inset-top) + 40px)}}
 @media(prefers-reduced-motion:reduce){.guardian-impact.firing{animation:none;opacity:.34}}

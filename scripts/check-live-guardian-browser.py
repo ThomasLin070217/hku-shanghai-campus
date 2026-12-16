@@ -5,6 +5,17 @@ import os
 URL=os.environ.get('CAMPUS_URL','http://127.0.0.1:5268/').rstrip('/')+'/?experience=opening&intro=0&checkpoint=lawn&quality=low'
 P="""([x,z])=>{const c=__CAMPUS,g=c.explorer.game;g.body.position.set(x,c.explorer.world.support(x,z,2)??0,z);g.body.velocity.set(0,0,0);g.body.grounded=true;}"""
 R="""()=>{const c=__CAMPUS,d=c.campaign.debug.lawn,g=c.explorer.game;return {s:d.state(),hearts:d.hearts(),decoder:d.decoder(),paused:g.paused,pose:g.body.position.toArray(),camera:c.viewer.activeCamera.rotation.z};}"""
+# The phone top-right corner is not free: at 844x390 the old decoder rect covered
+# RUN/MENU/BAG/JUMP and the fullscreen toggle. Landscape is how a phone plays the
+# lawn, so the open decoder must intersect neither the action pad nor the banner.
+L="""()=>{const panel=document.querySelector('.live-decoder'),p=panel.getBoundingClientRect();const bad=[];
+ for(const s of ['[data-touch=run]','[data-touch=menu]','[data-touch=bag]','[data-touch=jump]','[data-touch=computer]','[data-touch=interact]','.fullscreen-toggle','.lawn-feed','.touch-stick','#inventory-hud']){
+  const e=document.querySelector(s);if(!e)continue;const cs=getComputedStyle(e);if(cs.display==='none'||cs.visibility==='hidden')continue;
+  const r=e.getBoundingClientRect();if(r.width<2||r.height<2)continue;
+  if(!(r.right<=p.left||r.left>=p.right||r.bottom<=p.top||r.top>=p.bottom)){bad.push(s+' intersects');continue;}
+  if(e.matches('button')){const t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);if(t&&(t===panel||panel.contains(t)))bad.push(s+' covered');}
+ }
+ return {bad,rect:[p.x,p.y,p.width,p.height],viewport:[innerWidth,innerHeight]};}"""
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.environ.get('CHROME_PATH','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'),headless=True,args=['--enable-webgl'])
  try:
@@ -33,6 +44,10 @@ with sync_playwright() as p:
     page.wait_for_function("()=>{const d=__CAMPUS.campaign.debug.lawn.decoder();return d.move&&d.at>=d.from+.02}",timeout=8000,polling=15)
     calibration.tap(force=True,timeout=1000)
     assert page.evaluate(R)['decoder']['progress']>=20
+    page.set_viewport_size({'width':844,'height':390})
+    page.wait_for_function("()=>!document.querySelector('.live-decoder').hidden")
+    layout=page.evaluate(L);assert not layout['bad'],layout
+    assert layout['rect'][0]>=0 and layout['rect'][1]>=0 and layout['rect'][0]+layout['rect'][2]<=layout['viewport'][0] and layout['rect'][1]+layout['rect'][3]<=layout['viewport'][1],layout
     assert not errors,errors
     print('PASS touch: active viewport, real SKIP, MAC, and recovery calibration taps',flush=True)
     ctx.close();continue
