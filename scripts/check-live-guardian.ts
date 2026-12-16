@@ -20,6 +20,19 @@ for(const [move,window] of Object.entries(SIGNAL_WINDOW) as [keyof typeof SIGNAL
  const test=createLiveDecoder('test-'+move),duration=window.duration;
  assert.ok(Math.abs((window.to-window.from)*duration-.72)<1e-8);
  assert.ok(CALIBRATION_LEAD+window.from*duration>=.899);
+ const cue=createLiveDecoder('cue-'+move);
+ cue.windowFor(move);
+ const enters=CALIBRATION_LEAD+window.from*duration;
+ assert.equal(cue.tick(enters-.01),undefined,'no tone during lead or pre-zone sweep');
+ assert.equal(cue.state.inZone,false);
+ assert.equal(cue.tick(.01),'hit-zone');
+ assert.equal(cue.state.inZone,true,'tone matches first accepted input');
+ assert.equal(cue.tick(.02),undefined,'never repeat during the same check');
+ cue.interrupt('Stowed');
+ assert.equal(cue.tick(.8),undefined,'no tone after interrupt');
+ cue.windowFor(move);
+ assert.equal(cue.tick(CALIBRATION_LEAD+(window.to+.01)*duration),undefined,'no late tone if the zone was skipped');
+ assert.equal(cue.tick(duration),'missed');
  for(const boundary of [window.from,window.to]){
   assert.equal(test.windowFor(move),true);
   test.tick(CALIBRATION_LEAD+boundary*duration);

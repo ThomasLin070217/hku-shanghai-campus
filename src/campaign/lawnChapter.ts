@@ -244,7 +244,8 @@ export function createLawnChapter():Chapter{
    if(running()){
     grace=Math.max(0,grace-dt);stagger=Math.max(0,stagger-dt);
     if(live?.state.move&&atMaintenance(game().body.position))live.interrupt('Sheltered · progress kept');
-    if(live?.tick(dt)==='missed')decoderSound('decrypt_fail');
+    const signalEvent=live?.tick(dt);
+    if(signalEvent==='missed')decoderSound('decrypt_fail');
     const {x,z}=combat.state.lion,phase=combat.state.phase;
     // A held interaction belongs to its live epoch. A stop, replacement or
     // takeover immediately ends the hold just as releasing F would.
@@ -272,6 +273,7 @@ export function createLawnChapter():Chapter{
     if(stride>=2.65){stride%=2.65;lionSound('boss_footstep');}
     if(event==='hit')capture(phase);
     else if(event==='repair')finish();
+    else if(signalEvent==='hit-zone'&&terminalOpen&&stagger<=0&&live?.state.inZone)decoderSound('guardian_calibration_now');
    }else holding=false;
    visuals?.render(combat.state,dt,!!powerReady());
    if(live){

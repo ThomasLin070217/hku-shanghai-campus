@@ -4,6 +4,8 @@ export type SignalWindow='chargeRecover'|'swipeRecover'|'pulseRecover';
 export const CALIBRATION_LEAD=.45;
 export const SWEEP_SECONDS=1.8;
 export const PERFECT_HALF_WIDTH=.07;
+export const CALIBRATION_NOW_TONE_HZ=988;
+const HIT_EPS=1e-8;
 export const SIGNAL_WINDOW:Record<SignalWindow,{duration:number;from:number;to:number;caption:string}>={
  chargeRecover:{duration:SWEEP_SECONDS,from:.28,to:.68,caption:'Charge motor exposed'},
  swipeRecover:{duration:SWEEP_SECONDS,from:.25,to:.65,caption:'Sweep servo exposed'},
@@ -22,17 +24,20 @@ export function createLiveDecoder(deviceId:string){
  function interrupt(message=''){current=null;elapsed=0;verdict=message;}
  function tick(dt:number){
   if(!current)return;
+  const w=SIGNAL_WINDOW[current],before=(elapsed-CALIBRATION_LEAD)/w.duration;
   elapsed+=Math.max(0,dt);
-  if(elapsed+1e-8>=CALIBRATION_LEAD+SIGNAL_WINDOW[current].duration){
+  if(elapsed+HIT_EPS>=CALIBRATION_LEAD+w.duration){
    interrupt('Missed · progress kept');return 'missed' as const;
   }
+  const at=(elapsed-CALIBRATION_LEAD)/w.duration;
+  if(before<w.from-HIT_EPS&&at>=w.from-HIT_EPS&&at<=w.to+HIT_EPS)return 'hit-zone' as const;
  }
  function calibrate(){
   if(!current||elapsed<CALIBRATION_LEAD)return false;
   const w=SIGNAL_WINDOW[current];
   const at=(elapsed-CALIBRATION_LEAD)/w.duration,center=(w.from+w.to)/2;
-  if(at<w.from-1e-8||at>w.to+1e-8){interrupt(at<w.from?'Too early · progress kept':'Too late · progress kept');return false;}
-  const perfect=Math.abs(at-center)<=PERFECT_HALF_WIDTH+1e-8;
+  if(at<w.from-HIT_EPS||at>w.to+HIT_EPS){interrupt(at<w.from?'Too early · progress kept':'Too late · progress kept');return false;}
+  const perfect=Math.abs(at-center)<=PERFECT_HALF_WIDTH+HIT_EPS;
   progress=Math.min(100,progress+(perfect?25:20));store();
   interrupt(progress===100?'Override ready · deploy your Agent':perfect?'Perfect · +25%':'Signal locked · +20%');return true;
  }
@@ -41,8 +46,8 @@ export function createLiveDecoder(deviceId:string){
   get state(){
    const w=current?SIGNAL_WINDOW[current]:null,ready=!!w&&elapsed<CALIBRATION_LEAD;
    const at=w?Math.max(0,(elapsed-CALIBRATION_LEAD)/w.duration):0,center=w?(w.from+w.to)/2:0;
-   const inZone=!!w&&!ready&&at>=w.from-1e-8&&at<=w.to+1e-8;
-   const perfect=inZone&&Math.abs(at-center)<=PERFECT_HALF_WIDTH+1e-8;
+   const inZone=!!w&&!ready&&at>=w.from-HIT_EPS&&at<=w.to+HIT_EPS;
+   const perfect=inZone&&Math.abs(at-center)<=PERFECT_HALF_WIDTH+HIT_EPS;
    return{progress,verdict,move:current,ready,inZone,perfect,
     caption:ready?'Get ready · wait for the needle':perfect?'Perfect zone · press R':inZone?'Calibrate now · press R':w&&at>w.to?'Too late · wait for next opening':w?.caption??'',
     at,from:w?.from??0,to:w?.to??0,perfectFrom:w?center-PERFECT_HALF_WIDTH:0,perfectTo:w?center+PERFECT_HALF_WIDTH:0};

@@ -6,6 +6,7 @@ import {OPENING_SAVE_KEY} from './opening/persistence';
 import {createChapterList} from './opening/chapterMenu';
 import {DEFAULT_SETTINGS} from './gameplay/save';
 import {createCampaignHost,type CampaignHost} from './campaign/host';
+import {CALIBRATION_NOW_TONE_HZ} from './campaign/liveGuardian';
 import {showChapterCard} from './campaign/chapterCard';
 import {CAMPAIGN_CHAPTERS} from './campaign/chapters';
 import type {HeartsChannel} from './opening/heartsChannel';
@@ -184,7 +185,9 @@ if(openingMode){
   closePanel:()=>explorer.closePanel(),resume:()=>dragControls?explorer.enterCompat():explorer.enter(),
   onRelease:()=>experience.audio.story?.ending(),
   sound:(id,[x,y,z])=>{
-   if(id==='guardian_chime_3'||id==='guardian_chime_2'||id==='guardian_chime_1'){
+   if(id==='guardian_calibration_now'){
+    experience.audio.beep(CALIBRATION_NOW_TONE_HZ,.12,.16,'sine');
+   }else if(id==='guardian_chime_3'||id==='guardian_chime_2'||id==='guardian_chime_1'){
     experience.audio.beep(id.endsWith('3')?659.26:id.endsWith('2')?493.88:392,.78,.12,'sine');
    }else experience.audio.story?.cue(id,{x,y,z});
   },
