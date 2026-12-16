@@ -15,7 +15,7 @@ import {B4_OFFICE,FEED_CANVAS,b4OfficeBoxes,attachOfficeVisual} from './b4Office
  * entrance door, and the observed keyboard lounge mounted square-on to the
  * entrance. Every structural box is a `B4_OBSTACLES` rect, so the scenery and the
  * collision come from one parameter object; the lounge geometry comes from
- * `buildObservedFeatureRoom('keyboard')` at `B4_LOUNGE.origin`, and its collision
+ * `buildObservedFeatureRoom('keyboard',{keyboardParts:['presentation']})` at `B4_LOUNGE.origin`, and its collision
  * rects are the same numbers. The Keyboard Wall itself belongs to the chapter
  * (it owns the keycap puzzle), so the shell drops the builder's timber surround
  * and the chapter mounts the wall with the panel at the same origin. World
@@ -507,7 +507,7 @@ export function buildB4Shell(){
  // photographed room's own structure, curved timber plinth, lounge furniture and cutaway
  // ceiling, mounted face-on to the entrance. `Keyboard_timber_wall` is dropped here because
  // the chapter mounts it with the Keyboard Wall at the same origin (it owns the keycaps).
- const lounge=buildObservedFeatureRoom('keyboard');
+ const lounge=buildObservedFeatureRoom('keyboard',{keyboardParts:['presentation']});
  const loungeRoot=group(root,'B04_keyboard_lounge');
  loungeRoot.position.set(B4_LOUNGE.origin[0],B4_LOUNGE.origin[1]+B4_LOUNGE.lift,B4_LOUNGE.origin[2]);
  for(const name of ['Lounge_structure','Curved_timber_seating_tiers','Lounge_furniture','Ceiling_cutaway']){

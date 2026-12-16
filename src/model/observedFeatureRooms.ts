@@ -5,6 +5,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {glassMaterial, pane} from './glazing';
 import {compact} from './buildCampus';
 import {campusFont} from './fonts';
+import {loungeFloorGeometry} from './loungeFloor';
 
 type RowKey = [label: string, width?: number, tone?: 'navy' | 'amber' | 'silver' | 'blue'];
 const keyboardRows: RowKey[][] = [
@@ -80,7 +81,7 @@ function keyLabel(parent: T.Group, label: string, mat: T.Material, width: number
   mesh(parent, 'Legend_' + label, geometry, mat, x, y, z);
 }
 
-function buildKeyboardRoom() {
+function buildKeyboardRoom(parts?: readonly KeyboardRoomPart[]) {
   const root = new T.Group();
   root.name = 'Observed_Keyboard_Wall_Lounge';
   root.userData = {
@@ -130,46 +131,14 @@ function buildKeyboardRoom() {
   const floorSheen = new T.MeshBasicMaterial({name: 'Lounge polished stone sheen', color: 0xfff8e8, transparent: true, opacity: .055, depthWrite: false});
   const glass = new T.MeshStandardMaterial({name: 'Lounge clear glazing', color: 0xbcd6e4, transparent: true, opacity: .10, roughness: .12, depthWrite: false});
 
+  if (!parts || parts.includes('presentation')) {
   const floorCentreZ=keyboardBackZ+roomDepth/2;
   box(shell, 'Lounge_floor', floor, wallWidth, .158, roomDepth, 0, -.081, floorCentreZ);
-  // The rug is part of the floor's top surface, not a separate coplanar mesh. This
-  // keeps its blue-grey triangles in the same draw pass as the stone and avoids the
-  // preview composer dropping the thin rug against the floor depth buffer.
-  const floorGrid=new T.PlaneGeometry(wallWidth,roomDepth,160,160);
-  floorGrid.rotateX(-Math.PI/2);
-  const flat=floorGrid.toNonIndexed(),fp=flat.attributes.position,fn=flat.attributes.normal,fu=flat.attributes.uv;
-  const buckets=Array.from({length:4},()=>({position:[] as number[],normal:[] as number[],uv:[] as number[]}));
-  for(let tri=0;tri<fp.count;tri+=3){
-    const x=(fp.getX(tri)+fp.getX(tri+1)+fp.getX(tri+2))/3,z=(fp.getZ(tri)+fp.getZ(tri+1)+fp.getZ(tri+2))/3+floorCentreZ;
-    const dx=(x-.2)*.67,dz=(z-1.96)*1.91,distance=Math.hypot(dx,dz);
-    let surface=0;
-    if(distance<3.15){
-      surface=1;
-      if(distance>2.76&&distance<3.08)surface=2;
-      else if(Math.abs(distance-1.72)<.075)surface=3;
-    }
-    const bucket=buckets[surface];
-    for(let vertex=tri;vertex<tri+3;vertex++){
-      bucket.position.push(fp.getX(vertex),fp.getY(vertex),fp.getZ(vertex));
-      bucket.normal.push(fn.getX(vertex),fn.getY(vertex),fn.getZ(vertex));
-      bucket.uv.push(fu.getX(vertex),fu.getY(vertex));
-    }
-  }
-  const floorSurfaceGeometry=new T.BufferGeometry();
-  const floorPositions:number[]=[],floorNormals:number[]=[],floorUvs:number[]=[];
-  for(const [index,bucket] of buckets.entries()){
-    const start=floorPositions.length/3;
-    for(const value of bucket.position)floorPositions.push(value);
-    for(const value of bucket.normal)floorNormals.push(value);
-    for(const value of bucket.uv)floorUvs.push(value);
-    floorSurfaceGeometry.addGroup(start,bucket.position.length/3,index);
-  }
-  floorSurfaceGeometry.setAttribute('position',new T.Float32BufferAttribute(floorPositions,3));
-  floorSurfaceGeometry.setAttribute('normal',new T.Float32BufferAttribute(floorNormals,3));
-  floorSurfaceGeometry.setAttribute('uv',new T.Float32BufferAttribute(floorUvs,2));
+  // Stone and rug share one top surface. An indexed grid keeps the same
+  // triangles and material order without allocating three vertices per face.
+  const floorSurfaceGeometry=loungeFloorGeometry(wallWidth,roomDepth,floorCentreZ);
   const floorSurface=new T.Mesh(floorSurfaceGeometry,[floor,carpet,rugInset,rugAccent]);
   floorSurface.name='Lounge_stone_and_rug_surface';floorSurface.position.z=floorCentreZ;floorSurface.receiveShadow=true;floorSurface.userData={...root.userData};shell.add(floorSurface);
-  flat.dispose();floorGrid.dispose();
   const sheen = new T.Mesh(new T.PlaneGeometry(3.1, 7.4), floorSheen);
   sheen.name = 'Lounge_polished_floor_sheen';
   sheen.rotation.x = -Math.PI/2;
@@ -318,6 +287,11 @@ function buildKeyboardRoom() {
   exitText.computeBoundingBox();const exitBounds=exitText.boundingBox!;
   exitText.translate(-(exitBounds.min.x+exitBounds.max.x)/2,-(exitBounds.min.y+exitBounds.max.y)/2,0);
   mesh(corridor,'Exit_sign_lettering',exitText,ceilingLight,centre,2.72,openingZ+.168);
+
+  } else {
+  box(shell, 'Keyboard_timber_wall', surround, 8.7, 2.90, .20, .48, 1.62, -3.91);
+  }
+  if (parts && !parts.includes('panel')) return root;
 
   const navy = material('Ivory-series pale blue-grey modifier keycaps', 0xb8c4cc);
   const amber = material('Ivory-series warm gold keycaps', 0xd2ab73);
@@ -645,10 +619,11 @@ export type FeatureRoom = 'keyboard' | 'flipWall' | 'ringDisplay';
  * default for the preview and GLB exports. B4 takes `['closet']` (its aux power cabinet only);
  * B5 takes `['wall']` (the HKU flip wall it mounts in the lobby). */
 export type FeatureRoomPart = 'shell' | 'wall' | 'closet';
+export type KeyboardRoomPart = 'presentation' | 'panel';
 
-export function buildObservedFeatureRoom(kind: FeatureRoom, options: {parts?: readonly FeatureRoomPart[]} = {}) {
+export function buildObservedFeatureRoom(kind: FeatureRoom, options: {parts?: readonly FeatureRoomPart[]; keyboardParts?: readonly KeyboardRoomPart[]} = {}) {
   const builders = {
-    keyboard: () => buildKeyboardRoom(),
+    keyboard: () => buildKeyboardRoom(options.keyboardParts),
     flipWall: () => buildFlipWallRoom(options.parts),
     ringDisplay: () => buildRingDisplayRoom(),
   };
