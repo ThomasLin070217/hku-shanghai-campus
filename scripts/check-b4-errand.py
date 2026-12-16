@@ -924,6 +924,8 @@ def main():
         page.screenshot(path=os.path.join(SHOTS, 'office-escort-visible.png'), timeout=60000)
         ret['walk'] = leg(page, ret, 'walking', 'office exit → car',
                           G + '([[3.60, -56.90], [0.30, -56.90]])')
+        check('the escort leaves a clear walking lane back to the elevator',
+              ret['walk']['arrived'] == ret['walk']['legs'], ret['walk'])
         ret['aimFloor'] = leg(page, ret, 'interaction', 'aim at the 1F cabin button',
                               'window.__errand.aim(-0.622, 22.19, -57.42)')
         check('the 1F button is offered after collecting the MacBook',

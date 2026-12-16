@@ -35,7 +35,7 @@ export function atOfficeExit(p:{x:number;y:number;z:number},doorX:number,doorZ:n
 
 type Key=readonly [t:number,x:number,z:number,yaw?:number];
 type Track=readonly Key[];
-const H=-56.11, G=-56.65, Z=E.z0;
+const H=-56.11, G=-56.29, Z=E.z0;
 export const ESCORT_END=8.80;
 /** Two civilian silhouettes and two security silhouettes, each with an explicit route.
  * Stay on the south side of the corridor; the path to the lift remains on the north side. */

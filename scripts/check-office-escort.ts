@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {B4_OFFICE} from '../src/opening/b4Office';
+import {ROBOT_BODY,STUDENT_BODY} from '../src/exploration/actorBodies';
+import {EXPLORATION} from '../src/exploration/config';
 import {createNavigation} from '../src/exploration/navigation';
 import {BUILDINGS,SITE} from '../src/model/campusParameters';
 import {ESCORT_BAY as E,ESCORT_END,ESCORT_TRACKS,escortPose,bayDoorProgress,atOfficeExit} from '../src/opening/officeEscortPlan';
@@ -19,13 +21,14 @@ assert.equal(world.blocked(E.doorX,E.z0+.23,E.floor),true,'players cannot be tra
 assert.equal(bayDoorProgress(0),0);
 assert.equal(bayDoorProgress(.75),1);
 assert.equal(bayDoorProgress(ESCORT_END),0);
-for(const track of [...ESCORT_TRACKS.students,...ESCORT_TRACKS.guards]){
+for(const [index,track] of [...ESCORT_TRACKS.students,...ESCORT_TRACKS.guards].entries()){
+ const body=index<2?STUDENT_BODY:ROBOT_BODY;
  const pose={x:0,z:0,yaw:0};let previous=undefined;
  for(let i=0;i<=Math.ceil(ESCORT_END*60);i++){
   const t=i/60;escortPose(track,t,pose);
   if(previous)assert.ok(Math.hypot(pose.x-previous.x,pose.z-previous.z)<.05,'the escort cannot teleport any actor');
-  // No stationary film body blocks the normal centre line to the elevator.
-  assert.ok(pose.z>d.centre+.20&&pose.z<E.z1,'the escort uses the side lane and stays inside its built bay');
+  // Include both collision radii, not just the actor centre.
+  assert.ok(pose.z>d.centre+EXPLORATION.radius+body.radius+.025&&pose.z<E.z1,'the escort leaves the elevator path clear even while moving');
   if(previous&&(previous.z<E.z0)!==(pose.z<E.z0)){
    assert.ok(Math.abs(pose.x-E.doorX)<E.width/2-.24,'every crossing uses the doorway');
    assert.ok(bayDoorProgress(t)>.92,'nobody crosses the closed shutter');
