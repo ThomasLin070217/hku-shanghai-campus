@@ -10,7 +10,7 @@ with sync_playwright() as p:
     for width, height in [(1440,900), (390,844), (844,390), (320,568)]:
         page = browser.new_page(viewport={'width':width,'height':height},reduced_motion='reduce')
         # Simulate the entry chunk still downloading on first paint.
-        page.route(re.compile(r'.*/assets/index-[\w-]+\.js$'),lambda route: route.abort())
+        page.route(re.compile(r'.*/assets/main-[\w-]+\.js$'),lambda route: route.abort())
         page.goto(URL,wait_until='domcontentloaded')
         page.wait_for_function("() => document.querySelector('.boot-art').naturalWidth>0")
         metrics=page.evaluate('''() => {
