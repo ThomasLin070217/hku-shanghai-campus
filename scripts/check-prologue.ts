@@ -11,6 +11,8 @@ import {existsSync,readFileSync,statSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {PROLOGUE_GAP,prologueTimeline,type PrologueClip} from '../src/opening/prologueTimeline';
 import {PROLOGUE_CLIPS,PROLOGUE_EDIT,PROLOGUE_LINES,PROLOGUE_TOTAL,PROLOGUE_URLS} from '../src/opening/prologueVoice';
+import {createPrologueVisuals} from '../src/opening/prologueVisuals';
+import {Mesh,Points,ShaderMaterial} from 'three';
 
 let passed=0;const failures:string[]=[];
 function check(name:string,fn:()=>void){
@@ -18,6 +20,18 @@ function check(name:string,fn:()=>void){
  catch(error){failures.push(name);console.log('  FAIL',name,'\n        ',error instanceof Error?error.message.split('\n')[0]:String(error));}
 }
 const close=(a:number,b:number,what:string,epsilon=1e-9)=>assert.ok(Math.abs(a-b)<=epsilon,`${what}: ${a} != ${b}`);
+
+check('sky and window lights use standalone Three.js shader includes',()=>{
+ const visuals=createPrologueVisuals();
+ try{
+  for(const name of ['Prologue_magic_hour_sky','Prologue_window_lights']){
+   const node=visuals.root.getObjectByName(name);
+   assert.ok(node instanceof Mesh||node instanceof Points,name);
+   assert.ok(node.material instanceof ShaderMaterial,name);
+   assert.match(node.material.fragmentShader,/^[ \t]*#include <colorspace_fragment>[ \t]*$/m,name);
+  }
+ }finally{visuals.dispose();}
+});
 
 interface ManifestClip{id:string;speaker:string;voiceId:string;voiceName?:string;text:string;file:string;duration:number;bytes:number;sha256:string}
 interface Manifest{version:number;model:string;outputFormat:string;generated:string;budget:number;total:number;clips:ManifestClip[]}
