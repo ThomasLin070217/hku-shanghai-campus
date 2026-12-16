@@ -811,8 +811,7 @@ export function createOpeningExperience(
   const view:OpeningView={story,runtime,modal:active?modal:null,objective:objectiveFor(),detail:detailFor(),prompt,saveStatus:saveMessage,saveTick,busReady:true,computerPage,robotState,robotWarning,settings,audioStatus:sound.failed?`${sound.failedFiles.length} sounds unavailable. Retry audio to load them again.`:sound.loading.length?'Loading audio…':sound.state==='uninitialized'?'Use a preview or start the opening to enable audio.':sound.resumeError||'Audio ready.',handoffEvent:'opening.building4_reached',player:g.body.position.toArray() as [number,number,number],yaw:g.yaw,target:goal?[...goal] as [number,number,number]:null,campaign:!!campaign(),modalSerial,voiceLine:staffTalkLine,cinema};
   view.campaignStage=campaignStage;
   view.evacuated=campaignGoal?.evacuated;
-  const route=campaignGoal?.route??openingRoutes[story.stage];
-  if(route)view.guide=projectGuide(route,g.body.position,explorer.camera);
+  if(goal)view.guide=projectGuide(goal,g.body.position,explorer.camera);
   ui.update(view,dt);
   const next=[story.stage,story.events.length,story.invitation_read,g.inventory.revision,g.view,runtime.curtain_deployed,runtime.robot_chase_started,runtime.agent_chat_unlocked,runtime.hearts].join(':');
   // Stamp saves (hotbar, hearts, Chapter 1 steps) and the 5 s autosave are quiet.

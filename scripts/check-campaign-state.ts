@@ -15,7 +15,7 @@ function group(name:string,fn:()=>void):void{
  catch(error){failures.push(name);console.log('  FAIL',name,'\n        ',error instanceof Error?error.message:String(error));}
 }
 
-group('guidance follows the next corner and finds the path again after a detour',()=>{
+group('route guidance selects the next corner; the HUD marker projects the objective',()=>{
  const route=[[0,0],[0,-20],[20,-20]];
  assert.deepEqual(nextWaypoint(route,0,-8),[0,-20]);
  assert.deepEqual(nextWaypoint([[1,87],[24,87],[24,-106]],-2,82),[1,87],'leave the ring via shelter before going east');
@@ -24,10 +24,11 @@ group('guidance follows the next corner and finds the path again after a detour'
  assert.deepEqual(nextWaypoint(route,18,-20),[20,-20]);
  const camera=new PerspectiveCamera(72,1,.1,500);
  camera.position.y=1.55;
- assert.equal(projectGuide(route,new Vector3(),camera)?.left,50);
- assert.equal(projectGuide([[20,0]],new Vector3(),camera)?.edge,'right');
- assert.equal(projectGuide([[-20,0]],new Vector3(),camera)?.edge,'left');
- assert.equal(projectGuide([[0,0]],new Vector3(),camera),undefined);
+ assert.equal(projectGuide([0,0,-20],new Vector3(),camera)?.left,50);
+ assert.equal(projectGuide([0,0,-20],new Vector3(),camera)?.meters,20);
+ assert.equal(projectGuide([20,0,0],new Vector3(),camera)?.edge,'right');
+ assert.equal(projectGuide([-20,0,0],new Vector3(),camera)?.edge,'left');
+ assert.equal(projectGuide([0,0,0],new Vector3(),camera),undefined);
  assert.equal(relayAt('to_sports',24,87),undefined);
  assert.equal(relayAt('to_sports',24,12)?.index,1);
  assert.equal(relayAt('to_sports',24,-83)?.index,2);
