@@ -5,7 +5,7 @@ import {monumentPolePosition} from '../src/model/videoDetailsParameters';
 import {sceneRegistry} from '../src/scene/registry';
 import {buildSite} from '../src/model/buildSite';
 import {disposeAsset} from '../src/model/buildCampus';
-import {driveLayout,promenadeLayout,centralWalkLayout,subtractRects,type GroundRect} from '../src/model/groundLayout';
+import {driveLayout,promenadeLayout,lawnWalkRange,LAWN_ENTRY,lawnEdgeAt,SOUTH_LAWN,LAWN_WALK_TOP,subtractRects,type GroundRect} from '../src/model/groundLayout';
 import {BUILDINGS,SITE} from '../src/model/campusParameters';
 import {createNavigation} from '../src/exploration/navigation';
 import {CharacterPhysics} from '../src/exploration/physics';
@@ -15,9 +15,12 @@ import {prepareModelTextures,deferredTexture} from '../src/model/deferredTexture
 const area=(r:GroundRect)=>r.width*r.depth;
 const overlap=(a:GroundRect,b:GroundRect)=>Math.max(0,Math.min(a.x+a.width/2,b.x+b.width/2)-Math.max(a.x-a.width/2,b.x-b.width/2))*Math.max(0,Math.min(a.z+a.depth/2,b.z+b.depth/2)-Math.max(a.z-a.depth/2,b.z-b.depth/2));
 assert.equal(subtractRects({x:0,z:0,width:10,depth:10},[{x:0,z:0,width:4,depth:4}]).reduce((n,r)=>n+area(r),0),84);
-const surfaces=[...driveLayout(),...promenadeLayout(),...centralWalkLayout(SITE)];
+const [start,end]=lawnWalkRange(SITE);
+// Each curved walk is wholly contained in this conservative corridor.
+const walks=[-1,1].map(side=>({x:side*16.65,width:4.3,z:(start+end)/2,depth:end-start}));
+const surfaces=[...driveLayout(),...promenadeLayout(),...walks];
 for(let i=0;i<surfaces.length;i++)for(let j=i+1;j<surfaces.length;j++)assert.ok(overlap(surfaces[i],surfaces[j])<1e-7,`overlapping surface ${i}/${j}`);
-assert.ok(centralWalkLayout(SITE).every(r=>r.z-r.depth/2>SITE.plazaZ+SITE.plazaRadiusZ+1.7));
+assert.ok(start>SITE.plazaZ+SITE.plazaRadiusZ+1.7);
 console.log('PASS road junctions, promenade joints and central walks have no positive-area overlap');
 
 const asset=buildSite(),world=createNavigation(BUILDINGS,SITE);asset.root.updateMatrixWorld(true);
@@ -37,6 +40,25 @@ for(const [x,z,seconds,yaw] of [[24,-38,5,0],[94,-38,5,0],[16.8,90,4,Math.PI]]){
  for(let i=0;i<seconds/C.fixedStep;i++){body.step(C.fixedStep,{forward:1,right:0,sprint:false},yaw,false);minY=Math.min(minY,body.position.y);}
  assert.ok(Math.abs(Math.hypot(body.position.x-x,body.position.z-z)-seconds*C.speed)<.05);assert.ok(minY>=0);
 }
+// Check rendered tread/collision agreement across the cut, and leave a
+// separate sample outside the cut to catch a lost or incorrectly widened kerb.
+const entranceZ=(LAWN_ENTRY.north+LAWN_ENTRY.south)/2;
+for(const z of [entranceZ-2,entranceZ,entranceZ+2]){
+ const edge=lawnEdgeAt(1,z);
+ const expected=z===entranceZ?[.13,.112,.089,LAWN_WALK_TOP]:[.13,.14,.14,LAWN_WALK_TOP];
+ for(const [i,x] of [edge-.21,edge+.12,edge+.30,edge+.73].entries()){
+  ray.set(new T.Vector3(x,1.5,z),new T.Vector3(0,-1,0));
+  const h=world.support(x,z,0),hit=ray.intersectObject(asset.root,true)[0];
+  assert.equal(h,expected[i],`lawn collision ${x} ${z}`);
+  assert.ok(hit&&Math.abs(hit.point.y-h)<.002,`lawn render/collision ${x} ${z}: ${hit?.point.y}/${h}`);
+ }
+}
+const cross=new T.Vector3(lawnEdgeAt(1,entranceZ)+1,LAWN_WALK_TOP,entranceZ);
+const heights=new Set<number>();
+for(let i=0;i<37;i++){world.step(cross,-.05,0);heights.add(cross.y);}
+assert.ok(heights.has(.089)&&heights.has(.112)&&heights.has(SOUTH_LAWN.top));
+assert.equal(cross.y,SOUTH_LAWN.top);
+console.log('PASS December lawn sweep, two treads, surface rays and physical crossing');
 const mon=asset.root.getObjectByName('CDS_Landscape_Monument')!;assert.ok(world.contacts(mon.position.x,mon.position.z,.14).some(o=>o.name==='CDS-landscape-monument'));
 const pole=monumentPolePosition(),polePart=sceneRegistry(asset.root).entities.find(part=>part.name==='Monument_lamp_pole');
 assert.ok(polePart&&Math.hypot(polePart.center[0]-pole.x,polePart.center[2]-pole.z)<.0001);

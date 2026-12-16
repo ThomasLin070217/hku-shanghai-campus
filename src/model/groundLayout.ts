@@ -9,16 +9,58 @@ export const DRIVE_RECTS:GroundRect[]=[
  ...[-94,94].map(x=>({x,z:0,width:7,depth:193})),
  ...[-47.9,98].map(z=>({x:0,z,width:188,depth:7})),
 ];
-// U04 at the south drive. The radius and kerb profile are visual estimates.
-export const SOUTH_LAWN={halfWidth:14,north:10,south:94,radius:3,top:.13,kerb:.24,kerbTop:.14};
+// IMG_4462 00:04/00:12, IMG_4463 00:01: continuous swept granite edge,
+// local entry treads and adjacent striped stone. Positions and dimensions are visual estimates.
+export const SOUTH_LAWN={halfWidth:14,north:10,south:94,radius:3,top:.13,kerb:.50,kerbTop:.14};
+export const LAWN_ENTRY={side:1,north:76.75,south:79.25,
+ treads:[{inside:0,outside:.22,top:.112},{inside:.22,outside:.50,top:.089}]};
+export const LAWN_WALK_TOP=.07;
+export type LawnPoint=[x:number,z:number];
+const edgeKeys=[10,60,66,70,73,76.75,79.25,83,86,89,91];
+const smooth=(t:number)=>t*t*(3-2*t);
+function shoulder(side:number,z:number){
+ const up=z<=76.75?smooth(Math.min(1,Math.max(0,(z-70)/6.75))):1-smooth(Math.min(1,(z-76.75)/12.25));
+ return up*(side>0?1.16:.73);
+}
+// Sampled once; the same piecewise-linear sections determine meshes and physics.
+export function lawnSide(side:number,offset=0):LawnPoint[]{
+ const l=SOUTH_LAWN,c=l.south-l.radius;
+ const zs=[l.north-offset,...edgeKeys.slice(1)];
+ return [...zs.map(z=>[side*(l.halfWidth+offset+shoulder(side,z)),z] as LawnPoint),
+  ...Array.from({length:24},(_,i)=>{
+   const angle=(i+1)*Math.PI/48;
+   return [side*(l.halfWidth-l.radius+(l.radius+offset)*Math.cos(angle)),c+(l.radius+offset)*Math.sin(angle)] as LawnPoint;
+  })];
+}
+const inner=[lawnSide(-1),lawnSide(1)],outer=[lawnSide(-1,SOUTH_LAWN.kerb),lawnSide(1,SOUTH_LAWN.kerb)];
+export function lawnEdgeAt(side:number,z:number,offset=0){
+ const points=(offset===0?inner:offset===SOUTH_LAWN.kerb?outer:null)?.[side>0?1:0]??lawnSide(side,offset);
+ let lo=0,hi=points.length-1;
+ if(z<=points[lo][1])return points[lo][0];
+ if(z>=points[hi][1])return points[hi][0];
+ while(hi-lo>1){const mid=(lo+hi)>>>1;if(z<points[mid][1])hi=mid;else lo=mid;}
+ const [x0,z0]=points[lo],[x1,z1]=points[hi];
+ return x0+(x1-x0)*(z-z0)/(z1-z0);
+}
 export function lawnSupport(x:number,z:number){
- const {halfWidth,north,south,radius,top,kerb,kerbTop}=SOUTH_LAWN;
- const ax=Math.abs(x);
- if(ax>halfWidth+kerb||z<north-kerb||z>south+kerb)return 0;
- const dx=Math.max(0,ax-halfWidth+radius),dz=Math.max(0,z-south+radius);
- const d2=dx*dx+dz*dz;
- if(d2>(radius+kerb)**2)return 0;
- return z>=north&&d2<=radius*radius?top:kerbTop;
+ const l=SOUTH_LAWN,side=x<0?-1:1,ax=Math.abs(x);
+ if(z<l.north-l.kerb||z>l.south+l.kerb||ax>16||ax>Math.abs(lawnEdgeAt(side,z,l.kerb)))return 0;
+ const edge=Math.abs(lawnEdgeAt(side,z));
+ if(z>=l.north&&z<=l.south&&ax<=edge)return l.top;
+ if(side===LAWN_ENTRY.side&&z>=LAWN_ENTRY.north&&z<=LAWN_ENTRY.south){
+  return LAWN_ENTRY.treads.find(t=>ax-edge<=t.outside+1e-8)?.top??0;
+ }
+ return l.kerbTop;
+}
+export function lawnWalkRange(s:SiteParameters){return [Math.max(12,s.plazaZ+s.plazaRadiusZ+2),94.5] as const;}
+export function lawnWalkInner(side:number,z:number){
+ // Straighten the path's terminal apron without turning the lawn's corner square.
+ return Math.abs(lawnEdgeAt(side,Math.min(z,91),SOUTH_LAWN.kerb));
+}
+export function lawnWalkSupport(s:SiteParameters,x:number,z:number){
+ const [start,end]=lawnWalkRange(s);if(z<start||z>end||Math.abs(x)<14||Math.abs(x)>18.8)return 0;
+ const edge=lawnWalkInner(Math.sign(x)||1,z),ax=Math.abs(x);
+ return ax>=edge-1e-8&&ax<=18.8+1e-8?LAWN_WALK_TOP:0;
 }
 export const GRAND_STAIR_FOOTPRINT:GroundRect={x:0,z:-39.4,width:30,depth:24};
 export function contains(r:GroundRect,x:number,z:number){return Math.abs(x-r.x)<=r.width/2+1e-8&&Math.abs(z-r.z)<=r.depth/2+1e-8;}
@@ -36,13 +78,6 @@ export function driveSections(){return DRIVE_RECTS.map((r,i)=>({id:`R00${i+1}`,n
 export function driveLayout(){return driveSections().flatMap(s=>s.parts);}
 export function promenadeCuts(index:number){return [...DRIVE_RECTS,...V.promenade.slice(0,index)];}
 export function promenadeLayout(){return V.promenade.flatMap((r,i)=>subtractRects(r,promenadeCuts(i)));}
-export function centralWalkLayout(s:SiteParameters){
- // The flat site paving already connects around the courtyard. The raised strips
- // start beyond its planted rim, rather than projecting into its hole and hedge.
- const start=Math.max(12,s.plazaZ+s.plazaRadiusZ+2),end=94.5;
- return start>=end?[]:[-16.8,16.8].map(x=>({x,z:(start+end)/2,width:3,depth:end-start}));
-}
-
 /**
  * The planting strips between the three tower rows. The middle strip is the one
  * between CDS-1 (B04) and Building 5 (B05), so two things matter there:

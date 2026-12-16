@@ -5,7 +5,7 @@ import * as T from 'three';
 const repeats={
  plaza:[6,3.6,320,192],
  entrance:[9.6,5.2,384,208],
- walk:[3,5.2,192,320],
+ walk:[4.8,5.2,256,256],
  promenade:[4.2,5.2,224,288],
  granite:[3,3,128,128],
  asphalt:[4,4,192,192],
@@ -51,9 +51,10 @@ function paint(kind:Finish){
    if(!entry&&joint<.009)c-=south?40:32;
    else if(!entry&&joint<.028)c+=6;
    if(walk){
-    const edge=Math.min(x,w-x);
-    if(edge<.085)c=edge<.018||edge>.067?106:Math.floor(z*16)%2?50:88;
-    else if(edge<.29||row%4===0&&v%1<.38)c-=53;
+    // December lawn walk: broad cross-bands dominate, with finer seams underneath.
+    const band=z%2.6;
+    c+=(band<.72?25:band<.94?-12:-32);
+    c+=tint*6;
    }
    if(south){
     const side=Math.abs(z-3.5);

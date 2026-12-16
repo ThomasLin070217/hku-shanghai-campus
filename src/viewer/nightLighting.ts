@@ -1,5 +1,5 @@
 import {MONUMENT_NIGHT_POLE, monumentPolePosition, VIDEO_DETAILS} from '../model/videoDetailsParameters';
-import {LAWN_SIGN} from '../model/videoFollowup';
+import {LAWN_LETTER_LAMPS,LAWN_SIGN} from '../model/videoFollowup';
 import * as T from 'three';
 import {COLUMN_X,COLUMN_SHIFT as DX} from '../model/scaleCalibration';
 /** Scenic lighting from U03; intensities are art direction, not photometric measurements. */
@@ -16,7 +16,7 @@ export function createNightLighting(scene:T.Scene,onApply:((root:T.Object3D,nigh
  signFill.target.position.set(monument.x,1.0,monument.z+.20);
  group.add(signLight,signLight.target,signFill,signFill.target);
  // U08: three compact, non-shadow-casting ground lamps; shared lawn sign position.
- for(const x of [-.65,0,.65]){const l=new T.SpotLight(0xf2ffc5,8,3,Math.PI/5,.8,2);l.position.set(x,.27,LAWN_SIGN.z+.84);l.target.position.set(x,.45,LAWN_SIGN.z);group.add(l,l.target);}
+ for(const p of LAWN_LETTER_LAMPS){const l=new T.SpotLight(0xffe2ac,3.2,2.4,Math.PI/4,.8,2);l.position.set(p.x,p.y,p.z);l.target.position.set(p.x,LAWN_SIGN.bottom+.32,LAWN_SIGN.z+LAWN_SIGN.depth);group.add(l,l.target);}
  let night=false;
  function apply(root:T.Object3D){root.traverse(o=>{if(!(o instanceof T.Mesh))return;for(const m of Array.isArray(o.material)?o.material:[o.material])if(m instanceof T.MeshStandardMaterial&&m.name.startsWith('Night_')){m.emissiveIntensity=night?(m.userData.nightIntensity??.5):0;if(m.userData.dayColor!==undefined)m.color.setHex(night?m.userData.nightColor:m.userData.dayColor);}});onApply?.(root,night);}
  function set(value:boolean,root:T.Object3D){night=value;group.visible=value;scene.background=new T.Color(value?0x142b43:0xb5d7e4);scene.environmentIntensity=value?.06:.25;[lights.hemi,lights.sun,lights.fill].forEach((light,i)=>light.intensity=value?[.45,.12,.12][i]:[1.35,2.5,.4][i]);apply(root);}

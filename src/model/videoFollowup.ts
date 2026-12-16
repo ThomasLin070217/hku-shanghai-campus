@@ -1,13 +1,21 @@
 import * as T from 'three';
-import {TextGeometry} from 'three/addons/geometries/TextGeometry.js';
-import {campusFont} from './fonts';
+import {SOUTH_LAWN} from './groundLayout';
 import type {BuildingSpec,SiteParameters} from './campusParameters';
 import {COLUMN_X,cds1Z} from './scaleCalibration';
-/** U08 00:21–00:27: user estimates H width 30–40cm; NOT a survey. */
-export const LAWN_SIGN={hWidth:.4,x:0,z:91,bottom:.13,depth:.08,source:'U08 IMG_4349.MOV 00:09–00:27; estimated H width 0.30–0.40m'};
-const h=new TextGeometry('H',{font:campusFont,size:1,depth:.06,curveSegments:1});h.computeBoundingBox();
-export const LAWN_FONT_SIZE=LAWN_SIGN.hWidth/(h.boundingBox!.max.x-h.boundingBox!.min.x);h.dispose();
-export function lawnLetterGeometry(){const g=new TextGeometry('HKU',{font:campusFont,size:LAWN_FONT_SIZE,depth:LAWN_SIGN.depth,curveSegments:1});g.computeBoundingBox();const b=g.boundingBox!;g.translate(-(b.min.x+b.max.x)/2,-b.min.y,0);return g;}
+/** Outdoor lettering traced as solid outlines, not a font extrusion.
+ * Front proportion from outdoor photo 13; width remains the U08 field estimate. */
+export const LAWN_SIGN={hWidth:.4,height:.57,x:0,z:91,bottom:SOUTH_LAWN.top,depth:.085,source:'OUT-13 / U08 00:21–00:27 / December lawn rear view; proportions estimated'};
+export const LAWN_LETTER_LAMPS=[-.53,0,.53].map(x=>({x,y:LAWN_SIGN.bottom+.085,z:LAWN_SIGN.z+.46}));
+function polygon(points:number[][],offset:number){
+ const path=new T.Shape();points.forEach(([x,y],i)=>i?path.lineTo(x+offset,y):path.moveTo(x+offset,y));path.closePath();return path;
+}
+export function lawnLetterGeometry(){
+ const h=polygon([[0,0],[.09,0],[.09,.245],[.31,.245],[.31,0],[.4,0],[.4,.57],[.31,.57],[.31,.335],[.09,.335],[.09,.57],[0,.57]],0);
+ const k=polygon([[0,0],[.086,0],[.086,.22],[.145,.28],[.322,0],[.432,0],[.205,.341],[.421,.57],[.304,.57],[.086,.338],[.086,.57],[0,.57]],.49);
+ const u=new T.Shape(),x=.999;u.moveTo(x,.57);u.lineTo(x,.205);u.bezierCurveTo(x,.069,x+.076,0,x+.212,0);u.bezierCurveTo(x+.352,0,x+.425,.074,x+.425,.205);u.lineTo(x+.425,.57);u.lineTo(x+.335,.57);u.lineTo(x+.335,.205);u.bezierCurveTo(x+.335,.122,x+.292,.086,x+.212,.086);u.bezierCurveTo(x+.132,.086,x+.09,.122,x+.09,.205);u.lineTo(x+.09,.57);u.closePath();
+ const g=new T.ExtrudeGeometry([h,k,u],{depth:LAWN_SIGN.depth,curveSegments:9,bevelEnabled:false});g.computeBoundingBox();
+ const b=g.boundingBox!;return g.translate(-(b.min.x+b.max.x)/2,-b.min.y,0);
+}
 const sample=lawnLetterGeometry();sample.computeBoundingBox();export const LAWN_SIZE=sample.boundingBox!.getSize(new T.Vector3());sample.dispose();
 /** U07 00:57–01:12 places the oculus between the west pair, off the roadside. Position within gap remains estimated. */
 export const OCULUS={x:-COLUMN_X,z:cds1Z(14.5),source:'U07 IMG_4348.MOV 00:57–01:12; between west pair, not over the roadside'};
@@ -33,6 +41,6 @@ export function addVideoFollowup(env:T.Group,s:SiteParameters){
   for(let n=0;n<count;n++){const offset=(n+.5)/count-.5,w=along?b.w/count:b.w,d=along?b.d:b.d/count;
    for(const [factor,height,y]of [[1,.35,.22],[.8,.23,.50]]){const o=box('Perimeter_hedge_block',w*factor,height,d*factor,b.x+(along?offset*b.w:0),y,b.z+(along?0:offset*b.d),leaf);bed.attach(o);}}
  }
- for(const x of [-.65,0,.65]){box('Lawn_uplight_housing',.12,.12,.15,x,.19,LAWN_SIGN.z-.21,housing);const o=box('Lawn_uplight_lens',.09,.025,.10,x,.26,LAWN_SIGN.z-.20,lens);o.rotation.x=.45;}
+ for(const p of LAWN_LETTER_LAMPS){box('Lawn_uplight_housing',.12,.075,.15,p.x,p.y-.0475,p.z,housing);const o=box('Lawn_uplight_lens',.09,.022,.10,p.x,p.y,p.z,lens);o.rotation.x=-.35;}
  return root;
 }

@@ -1,6 +1,6 @@
 import {openingObstacles,openingSupport,openingFloor} from '../opening/navigation';
 import {LAWN_SIGN,LAWN_SIZE,OCULUS,oculusDeck} from '../model/videoFollowup';
-import {SOUTH_LAWN,lawnSupport,COURTS,GOAL,goalLine,monumentTrees,axisWalkSupport,courtBeds,stairLoops,STAIR_BACK,STAIR_FRONT,STAIR_EDGE,stairHeight,driveLayout,centralWalkLayout,promenadeLayout,plantingBedLayout,contains,OPENING_STAIR_PASSAGE as SP} from '../model/groundLayout';
+import {SOUTH_LAWN,lawnSupport,COURTS,GOAL,goalLine,monumentTrees,axisWalkSupport,courtBeds,stairLoops,STAIR_BACK,STAIR_FRONT,STAIR_EDGE,stairHeight,driveLayout,lawnWalkSupport,promenadeLayout,plantingBedLayout,contains,OPENING_STAIR_PASSAGE as SP} from '../model/groundLayout';
 import {linkLayout} from '../model/nov14Details';
 import {COURTYARD,courtyardHeight,courtyardGate,stairPoint} from '../model/courtyard';
 import {landscapeLayout} from '../model/landscapeDetails';
@@ -17,7 +17,7 @@ export interface Obstacle {name:string;x:number;z:number;w:number;d:number;botto
 /** Stable cylinder against oriented boxes. No render-mesh ownership; works after geometry merging. */
 export function createNavigation(specs:BuildingSpec[],s:SiteParameters,opening=false){
  const obstacles:Obstacle[]=[];
- const drives=driveLayout(),walks=centralWalkLayout(s),promenades=promenadeLayout();
+ const drives=driveLayout(),promenades=promenadeLayout();
  const box=(name:string,x:number,z:number,w:number,d:number,top:number,bottom=0,angle=0)=>obstacles.push({name,x,z,w,d,bottom,top,angle});
  const circle=(name:string,x:number,z:number,r:number,top:number)=>obstacles.push({name,x,z,w:r*2,d:r*2,bottom:0,top,angle:0,radius:r});
  for(const b of specs){
@@ -124,7 +124,7 @@ export function createNavigation(specs:BuildingSpec[],s:SiteParameters,opening=f
   if(Math.abs(x)>s.width/2-.75||Math.abs(z-s.centerZ)>s.depth/2-.75)return null;
   let h=0;
   if(drives.some(r=>contains(r,x,z)))h=.05;
-  if(walks.some(r=>contains(r,x,z)))h=.07;
+  h=Math.max(h,lawnWalkSupport(s,x,z));
   // R011 North_court_stair_link: the 4x3 m paved slab at z -27..-24 rendered in
   // nov14Details.ts, top y=.04. The old -27<z<2 axis strip was its pre-move extent.
   if(Math.abs(x)<2&&z>=-27&&z<=-24)h=Math.max(h,.04);

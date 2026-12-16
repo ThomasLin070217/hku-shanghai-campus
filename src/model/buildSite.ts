@@ -1,4 +1,4 @@
-import {lawnGeometry} from './lawn';
+import {lawnGeometry,lawnKerbSeamGeometry,lawnTreadGeometry,lawnWalkGeometry} from './lawn';
 import {groundMaterial} from './groundFinishes';
 import {sportsDetail} from './photoDetails';
 import {finishAuditorium} from './auditorium';
@@ -9,7 +9,7 @@ import {tagChildren} from '../scene/authoring';
 import {LAWN_SIGN,lawnLetterGeometry,OCULUS,oculusDeckGeometry,addVideoFollowup} from './videoFollowup';
 import {campusFont as font} from './fonts';
 import {sceneRegistry} from '../scene/registry';
-import {DRIVE_RECTS,COURTS,GOAL,goalLine,STAIR_EDGE,STAIR_BACK,STAIR_FRONT,stairHeight,seatCentre,driveSections,centralWalkLayout,subtractRects,plantingBedLayout,OPENING_STAIR_PASSAGE as SP,stairPassageSlabBottom} from './groundLayout';
+import {DRIVE_RECTS,COURTS,GOAL,goalLine,STAIR_EDGE,STAIR_BACK,STAIR_FRONT,stairHeight,seatCentre,driveSections,LAWN_ENTRY,subtractRects,plantingBedLayout,OPENING_STAIR_PASSAGE as SP,stairPassageSlabBottom} from './groundLayout';
 import {decorateCampusLobby} from './observedInteriors';
 import {addNov14Details} from './nov14Details';
 import {addObservedCourtyard} from './courtyard';
@@ -144,9 +144,20 @@ function landscape(root:T.Group,circulation:T.Group,s:SiteParameters,m:M,opening
  // Lawn now occupies south central forecourt; no obsolete planned fountain is invented.
  const lawn=groundMaterial(material('South lawn turf',0x528125,1,0),'turf');lawn.userData.keepColor=true;
  mesh(green,'South_lawn',lawnGeometry(false),lawn);
- mesh(green,'South_lawn_kerb',lawnGeometry(true),material('Ivory granite kerb',0xc6c4b9,1,0));
+ const kerb=material('Ivory granite kerb',0xc6c4b9,1,0);
+ mesh(green,'South_lawn_kerb',lawnGeometry(true),kerb);
+ mesh(green,'South_lawn_kerb_seam',lawnKerbSeamGeometry(),material('Granite recessed seam',0x807e73,1,0)).castShadow=false;
+ const treads=group(green,'South_lawn_entry_treads','December lawn reference','observed entry, dimensions estimated');
+ for(const [i] of LAWN_ENTRY.treads.entries())mesh(treads,'South_lawn_entry_tread_'+i,lawnTreadGeometry(i),kerb);
+
  const letters=mesh(green,'HKU',lawnLetterGeometry(),m.white);letters.position.set(LAWN_SIGN.x,LAWN_SIGN.bottom,LAWN_SIGN.z);letters.userData={source:LAWN_SIGN.source,sourceFile:'src/model/videoFollowup.ts'};
- for(const [i,r] of centralWalkLayout(s).entries()){const section=group(paths,`R00${i+7}`,'M01,A03','inferred-layout');section.userData.sceneId=section.name;section.userData.label=i?'South lawn east walk':'South lawn west walk';box(section,'Central_walk',r.width,.07,r.depth,r.x,.035,r.z,groundMaterial(m.concrete,'walk',r.width/2-r.x,r.depth/2-r.z));}
+ const walkStone=groundMaterial(m.concrete,'walk');
+ for(const [i,side] of [-1,1].entries()){
+  const geo=lawnWalkGeometry(s,side);if(!geo)continue;
+  const section=group(paths,`R00${i+7}`,'December lawn reference','observed curve; coordinates estimated');
+  section.userData.sceneId=section.name;section.userData.label=i?'South lawn east walk':'South lawn west walk';
+  mesh(section,'Central_walk',geo,walkStone);
+ }
  for(const bed of plantingBedLayout())box(green,'Planting_bed',bed.width,.14,bed.depth,bed.x,.1,bed.z,m.grass);
  function tree(x:number,z:number,h=s.treeHeight){box(green,'Block_tree_trunk',.44,h*.70,.44,x,h*.35,z,m.bark);for(const [dx,dy,dz,w,ht] of [[0,.77,0,.65,.35],[-.18,.66,.10,.42,.28],[.19,.69,-.09,.38,.28],[0,1.00,0,.42,.22]])box(green,'Block_leaf_cluster',h*w,h*ht,h*w,x+dx*h,h*dy,z+dz*h,m.leaf);}
  for(let z=-94;z<=94;z+=13)for(const x of [-101,101])tree(x,z);
