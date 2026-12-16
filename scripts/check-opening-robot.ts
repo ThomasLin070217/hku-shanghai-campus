@@ -15,7 +15,7 @@ import {createNavigation} from '../src/exploration/navigation';
 import {BUILDINGS,SITE} from '../src/model/campusParameters';
 import {EXPLORATION as C} from '../src/exploration/config';
 import {OPENING as O} from '../src/opening/spatialLayout';
-import {createOpeningRobot, createOpeningRobotAssets, createOpeningRobotBlackboard, openingRobotLineClear, ROBOT, type OpeningRobot} from '../src/opening/robot';
+import {createOpeningRobot, createOpeningRobotAssets, createOpeningRobotBlackboard, openingRobotLineClear, OPENING_ROBOT_GRAB, ROBOT, type OpeningRobot} from '../src/opening/robot';
 
 const world=createNavigation(BUILDINGS,SITE,true);
 const DT=1/60;
@@ -465,10 +465,10 @@ function armPose(robot:OpeningRobot):ArmPose[]{
  assert.ok(longestTip<=ROBOT.scanVisualRange+0.05,`the wedge never exceeds its range (${longestTip.toFixed(2)}m)`);
  assert.ok(shortestWedgeInsideRoom<ROBOT.scanVisualRange-2,`the wedge visibly shortens against nearby walls (${shortestWedgeInsideRoom.toFixed(2)}m)`);
  assert.equal(tipBeyondWall,0,'no drawn wedge tip is ever behind a wall');
- // The public surface stays exactly the caller contract: no combat, coordinate-write or DOM capability.
+ // The public surface stays exactly the caller contract: grab controls but no coordinate-write or DOM capability.
  const surface=Object.keys(robot).sort();
- assert.deepEqual(surface,['acknowledgeContact','diagnostics','dispose','position','reset','root','state','update','warning'],'robot API surface is the documented one');
- assert.deepEqual(Object.keys(robot.update(0,ground(58,-48),false,true)).sort(),['caught','state','warning'],'the update result carries only caught/state/warning');
+ assert.deepEqual(surface,['acknowledgeContact','diagnostics','dispose','grab','position','releaseGrab','reset','root','state','update','warning'],'robot API surface is the documented one');
+ assert.deepEqual(Object.keys(robot.update(0,ground(58,-48),false,true)).sort(),['caught','grab','state','warning'],'the update result includes the current grab phase');
  // Shorten to the blocker: with the eye facing the wall the drawn sector must stop inside the room.
  const geometryDispose=new Map<T.BufferGeometry,number>();
  const materialDispose=new Map<T.Material,number>();
@@ -920,6 +920,35 @@ function armPose(robot:OpeningRobot):ArmPose[]{
  assert.equal(spaced.path.findIndex((p,i)=>p!==alone.path[i]),-1,'and so is every position on the way');
  pass('a two-unit pincer chase ignores the spacing bias: same chase, same path, same capture tick',
   {chaseTicks:alone.chaseAt,captureTicks:alone.caughtAt,closestPair:round(alone.closest)});
+}
+
+// Fleet grabs show the reach before they can land, and lose the target if
+// the candidate changes height after seeing the windup. Push-off is physical.
+{
+ const unit=createOpeningRobot(world,{grabAttack:true,solidPlayer:true});
+ const player=ground(O.patrol[1][0],O.patrol[1][2]);
+ function reach(){
+  for(let i=0;i<900;i++)if(unit.update(DT,player,true,false).grab==='reaching')return;
+  assert.fail('robot never telegraphed the reach');
+ }
+ reach();
+ assert.equal(unit.state,'chase','a telegraph does not immediately become contact');
+ const raised=player.clone().add(new T.Vector3(0,.7,0));
+ assert.equal(unit.update(DT,raised,true,false).grab,null,'a height mismatch cancels the reach');
+ unit.reset();reach();
+ for(let i=0;i<Math.floor(OPENING_ROBOT_GRAB.windup/DT)-2;i++)assert.equal(unit.update(DT,player,true,false).caught,false,'no contact before the visible windup has played');
+ for(let i=0;i<12&&unit.grab!=='held';i++)unit.update(DT,player,true,false);
+ assert.equal(unit.grab,'held','the close stationary target can be held');
+ assert.ok(unit.position.distanceTo(player)<=OPENING_ROBOT_GRAB.contact+.015,'the robot cannot grab from outside its contact range');
+ assert.ok(unit.root.getObjectByName('robot-arm-la')!.rotation.x>1.08,'the held pose actually raises the shoulder');
+ const before=unit.position.distanceTo(player);
+ assert.equal(unit.releaseGrab(true),true);
+ assert.equal(unit.releaseGrab(true),false,'pushing an already released arm has no effect');
+ for(let i=0;i<25;i++)unit.update(DT,player,true,false);
+ assert.ok(unit.position.distanceTo(player)>before+.22,'the pushed robot steps back rather than clipping or teleporting');
+ assert.equal(unit.grab,null,'recovery prevents an instant second grab');
+ unit.dispose();
+ pass('fleet reach warning, evasion, solid close hold, raised arms and physical push-off');
 }
 
 function graphConnected(robot:OpeningRobot){

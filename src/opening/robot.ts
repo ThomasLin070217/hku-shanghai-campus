@@ -45,7 +45,9 @@ const turnToward=(yaw:number,target:number,rate:number)=>{const d=wrap(target-ya
 export type OpeningRobotState='patrol'|'scanning'|'chase'|'search'|'caught';
 /** Alias kept for callers that used the shorter name. */
 export type RobotState=OpeningRobotState;
-export interface OpeningRobotUpdate{caught:boolean;state:OpeningRobotState;warning:number}
+export type OpeningRobotGrabPhase='reaching'|'held';
+export const OPENING_ROBOT_GRAB={reach:.94,contact:.72,maxRise:.48,windup:.36,hold:1.35,recover:.72,pushRecover:1.10} as const;
+export interface OpeningRobotUpdate{caught:boolean;state:OpeningRobotState;warning:number;grab:OpeningRobotGrabPhase|null}
 /** Alias kept for callers that used the shorter name. */
 export type RobotResult=OpeningRobotUpdate;
 
@@ -630,6 +632,8 @@ export interface OpeningRobotOptions{
  standby?:()=>boolean;
  /** The fleet's moving shell stops at the player's body without suppressing capture. */
  solidPlayer?:boolean;
+ /** The campaign fleet telegraphs and holds instead of dealing instant contact damage. */
+ grabAttack?:boolean;
  /** Use the live fleet cylinder registry for physical crowd contacts. */
  solidActors?:boolean;
  /** Stable fleet id for diagnostics and scene metadata. */
@@ -654,6 +658,8 @@ export interface OpeningRobot{
  /** `others`: optional live feet positions of the other fleet units, for spacing only. */
  update(dt:number,player:T.Vector3,active:boolean,paused:boolean,shadowBudget?:boolean,others?:readonly T.Vector3[],contactEnabled?:boolean):OpeningRobotUpdate;
  acknowledgeContact():void;
+ releaseGrab(pushed:boolean):boolean;
+ readonly grab:OpeningRobotGrabPhase|null;
  reset():void;
  dispose():void;
  /** Feet position of the robot body, same convention as the player body position. */
@@ -792,6 +798,8 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
  let standby=options.standby?.()??false;
  let state:OpeningRobotState='patrol';
  let caught=false,warning=0,seenTime=0,searchClock=0,scanClock=0;
+ let grabbing:OpeningRobotGrabPhase|null=null,reachTime=0,grabRecover=0,stagger=0;
+ const reachShoulders={up:1.27,elbow:.18};
  let patrolIndex=1,moveYaw=0,scanYaw=0,routeClock=0,progressClock=0,progressBest=Number.POSITIVE_INFINITY;
  let dwell=0,chaseClock=0,unseenClock=0,visibleNowCache=false,visualClock=0;
  let routeUsedGraph=false,legStalls=0,legAbandoned=false;
@@ -1112,6 +1120,15 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
   turret.rotation.y=wrap(scanYaw-moveYaw);
   // Standing down always shows the standing pose; otherwise only a simulated tick moves a leg.
   if(standby)standGait();else if(dt>0)advanceGait(dt);
+  if(!standby&&grabbing){
+   const lift=grabbing==='held'?1:Math.min(1,reachTime/(OPENING_ROBOT_GRAB.windup*.7));
+   for(const {shoulder,elbow,side} of arms){
+    shoulder.rotation.x=T.MathUtils.lerp(shoulder.rotation.x,reachShoulders.up,lift);
+    shoulder.rotation.z=T.MathUtils.lerp(shoulder.rotation.z,side*.20,lift);
+    elbow.rotation.x=T.MathUtils.lerp(elbow.rotation.x,reachShoulders.elbow,lift);
+   }
+  }
+  rig.rotation.x=stagger>0?-.12*Math.min(1,stagger/.34):0;
   beamMat.opacity=state==='patrol'?.12:state==='scanning'?.18:state==='search'?.16:.26;
   const pulse=dt>0?Math.sin(scanClock*(state==='chase'||state==='caught'?9:2.2)):0;
   eyeMat.emissiveIntensity=(state==='chase'||state==='caught'?2.2:state==='search'?1.7:1.1)+pulse*0.3;
@@ -1125,6 +1142,10 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
   lampMat.emissive.setHex(standby?0x35bf98:0xff4a30);lampMat.color.setHex(standby?0x163e32:0x3a1010);
   beaconLight.color.setHex(standby?0x35bf98:0xff2a1c);
   if(standby){eyeMat.emissiveIntensity=.6;lampMat.emissiveIntensity=.45;beaconLight.intensity=.18;return;}
+  if(grabbing==='reaching'){
+   eyeMat.emissive.setHex(0xffa24f);lampMat.emissive.setHex(0xffa24f);
+   eyeMat.emissiveIntensity=2.75;lampMat.emissiveIntensity=3.15;
+  }
   // A single robot rebuilds the wedge every frame. A fleet caps the expensive sector
   // probes (opts.visualHz) while the detection rays keep running at full physics rate.
   if(!options.visualHz||dt<=0){updateSector();}
@@ -1135,7 +1156,7 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
  };
  publish(0);
 
- const snapshot=():OpeningRobotUpdate=>({caught,state,warning});
+ const snapshot=():OpeningRobotUpdate=>({caught,state,warning,grab:grabbing});
 
  const nextPatrolIndex=()=>{
   let best=0,bestD=Number.POSITIVE_INFINITY;
@@ -1146,6 +1167,37 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
  function advance(dt:number,player:T.Vector3,contactEnabled:boolean){
   scanClock+=dt;
   trackPlayer(player,dt);
+  grabRecover=Math.max(0,grabRecover-dt);
+  if(stagger>0){
+   const back=Math.min(1,stagger/.24)*1.72;
+   stagger=Math.max(0,stagger-dt);
+   body.step(dt,{forward:-back/C.speed,right:0,sprint:false},moveYaw,false,playerBody);
+   warning=.48;
+   return;
+  }
+  if(grabbing==='reaching'){
+   const dx=player.x-body.position.x,dz=player.z-body.position.z;
+   const height=Math.abs(player.y-body.position.y),gap=Math.hypot(dx,dz);
+   if(!contactEnabled||gap>OPENING_ROBOT_GRAB.reach+.14||height>OPENING_ROBOT_GRAB.maxRise||!canTouchPlayer(player)){
+    grabbing=null;reachTime=0;grabRecover=.28;
+   }else{
+    const facing=headingTo(dx,dz);
+    moveYaw=turnToward(moveYaw,facing,ROBOT.turnRate*1.4*dt);scanYaw=moveYaw;
+    if(gap>ROBOT.reach&&Math.abs(wrap(facing-moveYaw))<.4){
+     body.step(dt,{forward:.84/C.speed,right:0,sprint:false},moveYaw,false,playerBody);
+    }
+    warning=.95;
+    reachTime+=dt;
+    if(reachTime>=OPENING_ROBOT_GRAB.windup){
+     const atContact=Math.hypot(player.x-body.position.x,player.z-body.position.z);
+     if(atContact<=OPENING_ROBOT_GRAB.contact&&canTouchPlayer(player)){
+      caught=true;grabbing='held';state='caught';warning=1;seenTime=0;supporting=false;guarding=false;
+     }else{grabbing=null;reachTime=0;grabRecover=.28;}
+    }
+    return;
+   }
+  }
+  if(grabbing==='held'){warning=1;return;}
   const seen=visibleNow(player);
   visibleNowCache=seen;
   const gap=Math.hypot(player.x-body.position.x,player.z-body.position.z);
@@ -1229,13 +1281,16 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
       if(h!==null&&Math.abs(h-player.y)<=C.maxStep&&!world.blocked(ax,az,h)){goalX=ax;goalZ=az;}
      }
     }
-    following(goalX,goalZ,ROBOT.reach,ROBOT.chaseSpeed*(options.speedScale??1),dt);
+    following(goalX,goalZ,ROBOT.reach,ROBOT.chaseSpeed*(options.speedScale??1)*(options.grabAttack?1.20:1),dt);
     // A goal it cannot physically reach is treated as lost sight, never ground into the wall.
     if(legAbandoned){state='search';searchClock=0;searchElapsed=0;route=[];routeClock=0;buildSearchPlan(lastSeenVelocity);}
     scanYaw=turnToward(scanYaw,headingTo(goalX-body.position.x,goalZ-body.position.z),ROBOT.turnRate*dt);
     warning=0.7+0.3*Math.max(0,1-Math.hypot(player.x-body.position.x,player.z-body.position.z)/ROBOT.range);
-    if(contactEnabled&&seen&&chaseClock>=ROBOT.captureGrace&&gap<=ROBOT.capture&&rise<=ROBOT.captureRise&&canTouchPlayer(player)){
-     caught=true;state='caught';warning=1;seenTime=0;supporting=false;guarding=false;
+    const reach=options.grabAttack?OPENING_ROBOT_GRAB.reach:ROBOT.capture;
+    const maxRise=options.grabAttack?OPENING_ROBOT_GRAB.maxRise:ROBOT.captureRise;
+    if(state==='chase'&&contactEnabled&&seen&&grabRecover<=0&&chaseClock>=ROBOT.captureGrace&&gap<=reach&&rise<=maxRise&&canTouchPlayer(player)){
+     if(options.grabAttack){grabbing='reaching';reachTime=0;warning=.95;}
+     else{caught=true;state='caught';warning=1;seenTime=0;supporting=false;guarding=false;}
     }
     break;
    }
@@ -1271,7 +1326,7 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
  }
 
  function reset(){
-  caught=false;state='patrol';warning=0;seenTime=0;searchClock=0;scanClock=0;chaseClock=0;unseenClock=0;
+  caught=false;grabbing=null;reachTime=0;grabRecover=0;stagger=0;state='patrol';warning=0;seenTime=0;searchClock=0;scanClock=0;chaseClock=0;unseenClock=0;
   hasLastSeen=false;lastSeen.set(0,0,0);visibleNowCache=false;
   route=[];routeClock=0;progressBest=Number.POSITIVE_INFINITY;progressClock=0;dwell=0;
   routeUsedGraph=false;legStalls=0;legAbandoned=false;visualClock=0;
@@ -1319,7 +1374,14 @@ export function createOpeningRobot(world:Navigation,options:OpeningRobotOptions=
   },
   // A live contact costs health, not a trip back to the checkpoint. Recheck
   // proximity on a later simulation tick instead of retaining a historic hit.
-  acknowledgeContact(){if(caught){caught=false;state='chase';}},
+  acknowledgeContact(){if(caught||grabbing){caught=false;grabbing=null;reachTime=0;grabRecover=OPENING_ROBOT_GRAB.recover;state='chase';}},
+  releaseGrab(pushed){
+   if(grabbing!=='held')return false;
+   caught=false;grabbing=null;reachTime=0;state='chase';route=[];routeClock=0;
+   stagger=pushed?.50:0;grabRecover=pushed?OPENING_ROBOT_GRAB.pushRecover:OPENING_ROBOT_GRAB.recover;
+   return true;
+  },
+  get grab(){return grabbing;},
   reset,
   dispose(){
    root.removeFromParent();

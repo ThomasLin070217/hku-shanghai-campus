@@ -1,6 +1,6 @@
 import {cds1Z} from '../model/scaleCalibration';
 import * as T from 'three';
-import {createOpeningRobot,createOpeningRobotAssets,createOpeningRobotBlackboard,ROBOT,type OpeningRobot,type OpeningRobotState,type OpeningRobotBlackboard} from './robot';
+import {createOpeningRobot,createOpeningRobotAssets,createOpeningRobotBlackboard,ROBOT,type OpeningRobot,type OpeningRobotState,type OpeningRobotGrabPhase,type OpeningRobotBlackboard} from './robot';
 import {OPENING as O} from './spatialLayout';
 import {ROBOT_BODY} from '../exploration/actorBodies';
 import type {Navigation} from '../exploration/navigation';
@@ -23,6 +23,7 @@ import type {Navigation} from '../exploration/navigation';
  */
 
 export interface OpeningFleetUpdate{
+ grab:{phase:OpeningRobotGrabPhase;id:string;position:T.Vector3}|null;
  caught:boolean;
  warning:number;
  state:OpeningRobotState;
@@ -34,6 +35,7 @@ export interface OpeningFleet{
  root:T.Group;
  update(dt:number,player:T.Vector3,active:boolean,paused:boolean,contactEnabled?:boolean):OpeningFleetUpdate;
  acknowledgeContact():void;
+ releaseGrab(id:string,pushed:boolean):boolean;
  reset():void;
  standby(visible:boolean):OpeningFleetUpdate;
  dispose():void;
@@ -55,7 +57,7 @@ export function createOpeningFleet(world:Navigation):OpeningFleet{
   const approach:[number,number,number][]=[post,[post[0],0,-46],[58,0,-46],[58,0,-48]];
   if(index===5)approach.push([24,0,-48],[18,0,-48],[18,0,-26]);
   if(index===7)approach.push([24,0,-48],[24,0,-26],[24,0,-6],[24,0,cds1Z(13)],[50,0,cds1Z(13)]);
-  const unit=createOpeningRobot(world,{route,approach,startIndex:0,initialYaw:Math.PI,standby:()=>peaceful,solidPlayer:true,solidActors:true,id:'opening-robot-'+index,visualHz:8,rangeScale:.82,angleScale:.9,confirmScale:1.2,speedScale:.95,assets,blackboard});
+  const unit=createOpeningRobot(world,{route,approach,startIndex:0,initialYaw:Math.PI,standby:()=>peaceful,solidPlayer:true,solidActors:true,grabAttack:true,id:'opening-robot-'+index,visualHz:8,rangeScale:.82,angleScale:.9,confirmScale:1.2,speedScale:.95,assets,blackboard});
   root.add(unit.root);
   return unit;
  });
@@ -66,7 +68,7 @@ export function createOpeningFleet(world:Navigation):OpeningFleet{
   b.x=p.x;b.y=p.y;b.z=p.z;b.radius=ROBOT_BODY.radius;b.height=ROBOT_BODY.height;b.visible=visible;
  }
  for(let i=0;i<units.length;i++)syncContact(i,true);
- let last:OpeningFleetUpdate={caught:false,warning:0,state:'patrol',states:{},chasing:false};
+ let last:OpeningFleetUpdate={grab:null,caught:false,warning:0,state:'patrol',states:{},chasing:false};
  /** Each unit's view of the others: live feet positions, used for gentle spacing only. */
  const others=units.map((_,index)=>units.filter((_,j)=>j!==index).map(unit=>unit.position));
 
@@ -112,16 +114,22 @@ export function createOpeningFleet(world:Navigation):OpeningFleet{
   blackboard.tick(dt);
   let caught=false,warning=0,best:OpeningRobotState='patrol';
   const states:Record<string,OpeningRobotState>={};
+  let grab:OpeningFleetUpdate['grab']=null;
+  // Do not let a second unit stack another hold on the player while a first
+  // one is already drawing back its arms or holding them.
+  let grabbing=units.find(unit=>unit.grab!==null);
   for(const [index,unit] of units.entries()){
-   const result=unit.update(dt,player,active,paused,shadows[index],others[index],contactEnabled);
+   const result=unit.update(dt,player,active,paused,shadows[index],others[index],contactEnabled&&(!grabbing||grabbing===unit));
    syncContact(index,active);
    const id=String(unit.root.userData.fleetId??unit.root.name);
    states[id]=result.state;
+   if(result.grab){grabbing=unit;grab={id,phase:result.grab,position:unit.position};}
+   else if(grabbing===unit)grabbing=undefined;
    caught=caught||result.caught;
    warning=Math.max(warning,result.warning);
    if(PRIORITY[result.state]>PRIORITY[best])best=result.state;
   }
-  last={caught,warning,state:best,states,chasing:Object.values(states).some(s=>s==='chase'||s==='caught')};
+  last={grab,caught,warning,state:best,states,chasing:Object.values(states).some(s=>s==='chase'||s==='caught')};
   return last;
  }
  return{
@@ -130,7 +138,15 @@ export function createOpeningFleet(world:Navigation):OpeningFleet{
   acknowledgeContact(){
    for(const unit of units)unit.acknowledgeContact();
    for(const id in last.states)if(last.states[id]==='caught')last.states[id]='chase';
-   last={...last,caught:false,state:'chase',chasing:true};
+   last={...last,grab:null,caught:false,state:'chase',chasing:true};
+  },
+  releaseGrab(id,pushed){
+   if(last.grab?.id!==id)return false;
+   const unit=units.find(u=>String(u.root.userData.fleetId??u.root.name)===id);
+   if(!unit?.releaseGrab(pushed))return false;
+   last.states[id]='chase';
+   last={...last,grab:null,caught:false,state:'chase',chasing:true};
+   return true;
   },
   standby(visible:boolean){
    root.visible=visible;
@@ -142,7 +158,7 @@ export function createOpeningFleet(world:Navigation):OpeningFleet{
   reset(){
    for(const [i,unit] of units.entries()){unit.reset();syncContact(i,root.visible);}
    blackboard.reset();
-   last={caught:false,warning:0,state:'patrol',states:{},chasing:false};
+   last={grab:null,caught:false,warning:0,state:'patrol',states:{},chasing:false};
   },
   dispose(){
    for(const unit of units)unit.dispose();

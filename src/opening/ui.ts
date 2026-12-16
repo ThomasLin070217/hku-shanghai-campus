@@ -29,6 +29,7 @@ const SLIDERS = [
 ] as const;
 type SliderKey = (typeof SLIDERS)[number][0];
 type DialogKind = Exclude<OpeningModal, null>;
+type GrabHUD={phase:'reaching'|'held'|'dog';remaining:number};
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
@@ -50,9 +51,9 @@ function formatSetting(key: SliderKey, value: number): string {
 export function createOpeningUI(
   stage: HTMLElement,
   actions: OpeningUIActions,
-  device: {guardian?:()=>import('../campaign/guardianLink').GuardianLink|null; instanceId:()=>string|undefined; units:()=>{id:string;name:string;status:string}[]},
+  device: {pushRobot?:()=>void; guardian?:()=>import('../campaign/guardianLink').GuardianLink|null; instanceId:()=>string|undefined; units:()=>{id:string;name:string;status:string}[]},
   voice?: {onAlert?:()=>void},
-): {update(view: OpeningView,dt:number): void; dispose(): void} {
+): {update(view: OpeningView,dt:number,grab?:GrabHUD|null): void; dispose(): void} {
   const events = new AbortController();
   let currentView:OpeningView|null=null;
   const sound=(kind:'hover'|'confirm'|'cancel'|'notify'|'alert')=>actions.sound?.(kind);
@@ -99,6 +100,23 @@ export function createOpeningUI(
     if (keyed) promptKey.textContent = keyed[1];
   }
 
+  const robotGrab=node('div','opening-robot-grab');
+  robotGrab.hidden=true;
+  robotGrab.setAttribute('role','region');
+  robotGrab.setAttribute('aria-label','Robot encounter');
+  const grabStatus=node('span','opening-robot-grab-status');
+  grabStatus.setAttribute('role','status');
+  const grabButton=node('button','opening-robot-grab-button');
+  grabButton.type='button';
+  grabButton.append(node('kbd','opening-robot-grab-key','F'),node('span','','Push away'));
+  const grabTimer=node('i','opening-robot-grab-timer');
+  grabTimer.setAttribute('aria-hidden','true');
+  const grabFill=node('b','');
+  grabTimer.append(grabFill);
+  grabButton.addEventListener('pointerdown',e=>e.preventDefault());
+  grabButton.addEventListener('click',e=>{e.stopPropagation();device.pushRobot?.();});
+  robotGrab.append(grabStatus,grabButton,grabTimer);
+  stage.append(robotGrab);
   const warningEl = node('div', 'opening-warning');
   warningEl.hidden = true;
   warningEl.setAttribute('role', 'status');
@@ -840,7 +858,16 @@ export function createOpeningUI(
     stage.classList.add('opening-cinema-active');
     document.body.classList.add('opening-cinema-active');
   }
-  function update(view: OpeningView,dt:number): void {
+  function update(view: OpeningView,dt:number,grab?:GrabHUD|null): void {
+    setHidden(robotGrab,!grab);
+    if(grab){
+      const held=grab.phase==='held';
+      robotGrab.dataset.phase=grab.phase;
+      setText(grabStatus,held?'Robot is holding you':grab.phase==='dog'?'Security dog ready to bite · Move away':'Robot reaching · Move away');
+      setHidden(grabButton,!held);
+      setHidden(grabTimer,!held);
+      grabFill.style.transform=`scaleX(${Math.max(0,Math.min(1,grab.remaining))})`;
+    }
     presentation.update(view,dt);
     currentView=view;
     // The handoff epilogue appears once, after the completion modal is closed.
@@ -934,6 +961,7 @@ export function createOpeningUI(
     stage.classList.remove('opening-cinema-active', 'opening-epilogue-active');
     document.body.classList.remove('opening-epilogue-active');
     dangerVignette.remove();
+    robotGrab.remove();
     vitals.dispose();
   }
 
