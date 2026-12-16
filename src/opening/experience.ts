@@ -17,6 +17,7 @@ import {createThreatRefresh} from './threatRefresh';
 import {OPENING as O,B4_LIFT as L,OPENING_WORLD_REVISION,atDinnerReturn,dinnerChairPlaces} from './spatialLayout';
 import {B4_OFFICE,officeDebug,officeDoorOffered,openOfficeDoor,resetOffice,setOfficeArmed,setOfficeCue} from './b4Office';
 import {LIFT,CABIN_KEYS,aboardLift,callLift,dockedLift,liftFloorNumber,resetLift,selectedLiftFloor,selectLiftFloor,type LiftCall} from './lift';
+import {setCrowdGait} from '../gameplay/crowdGait';
 import {createStudentCrowd,crowdVariants} from '../gameplay/studentCrowd';
 import {createCrowdDirector} from './crowdDirector';
 import {createHallRouter,crowdArrivals,dinnerTables,crowdWorld} from './crowdArrivals';
@@ -177,15 +178,16 @@ export function createOpeningExperience(
     if(!s){crowdPos.set(0,-200,0);crowdQuat.identity();crowdScale.setScalar(0);}
     else{
      const idle=performance.now()/1000;
-     const bob=s.done?Math.sin(idle*1.45+s.phase*2.7)*.006:Math.sin(s.phase*6.2)*.022;
-     crowdPos.set(s.x,s.y+bob,s.z);
+     crowdPos.set(s.x,s.y,s.z);
      crowdQuat.setFromAxisAngle(crowdUp,s.yaw+(s.done?Math.sin(idle*.55+s.phase*1.9)*.045:0));
      crowdScale.setScalar(s.scale);
     }
     crowdMatrix.compose(crowdPos,crowdQuat,crowdScale);
     mesh.setMatrixAt(instance,crowdMatrix);
+    setCrowdGait(mesh,instance,s?.phase??0,s?.blend??0);
    }
    mesh.instanceMatrix.needsUpdate=true;
+   mesh.geometry.getAttribute('crowdGait').needsUpdate=true;
   }
  }
  updateCrowd(0);

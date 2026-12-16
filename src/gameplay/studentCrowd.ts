@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {crowdJoint,installCrowdGait} from './crowdGait';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createCharacter} from '../characters/character';
 import {STUDENT,type Appearance} from '../characters/config';
@@ -108,6 +109,8 @@ export function createStudentCrowd(placements=crowdPlacements(),variants=crowdVa
  atlas.name='Sports_hall_crowd_atlas';atlas.colorSpace=T.SRGBColorSpace;atlas.magFilter=atlas.minFilter=T.NearestFilter;atlas.generateMipmaps=false;atlas.needsUpdate=true;
  const skinMaterial=new T.MeshStandardMaterial({name:'Crowd_atlas',map:atlas,roughness:.9});
  const plainMaterial=new T.MeshStandardMaterial({name:'Crowd_flat',vertexColors:true,roughness:.95});
+ const depthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
+ for(const material of [skinMaterial,plainMaterial,depthMaterial])installCrowdGait(material);
  // Pass 2: bake every variant once, then instance it across that variant's students.
  const meshes:T.InstancedMesh[]=[],matrix=new T.Matrix4(),quaternion=new T.Quaternion(),up=new T.Vector3(0,1,0),position=new T.Vector3(),scale=new T.Vector3(),color=new T.Color(),tint=new T.Color(),tintRandom=random(90210);
  let triangles=0;
@@ -118,7 +121,10 @@ export function createStudentCrowd(placements=crowdPlacements(),variants=crowdVa
   const uv=source.getAttribute('uv');
   if(remapUv&&uv){const slot=(mesh.userData['atlasSlot'] as number);for(let i=0;i<uv.count;i++)uv.setY(i,(uv.getY(i)+slot)/slotCount);}
   if(!uv)source.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(source.getAttribute('position').count*2),2));
-  source.applyMatrix4(mesh.matrixWorld);return source;
+  source.applyMatrix4(mesh.matrixWorld);
+  const count=source.getAttribute('position').count;
+  source.setAttribute('crowdJoint',new T.Uint8BufferAttribute(new Uint8Array(count).fill(crowdJoint(mesh)),1));
+  return source;
  };
  for(const prototype of prototypes){
   const slots=placed.get(prototype.variant)??[];if(!slots.length)continue;
@@ -137,8 +143,13 @@ export function createStudentCrowd(placements=crowdPlacements(),variants=crowdVa
    if(!geometry)throw Error('Cannot merge the student crowd');
    if(list.length>1)list.forEach(g=>g.dispose());
    triangles+=geometry.getAttribute('position').count/3*slots.length;
+   const crowdGait=new T.InstancedBufferAttribute(new Float32Array(slots.length*2),2);
+   crowdGait.setUsage(T.DynamicDrawUsage);
+   geometry.setAttribute('crowdGait',crowdGait);
+   geometry.setAttribute('crowdUnit',new T.InstancedBufferAttribute(new Float32Array(slots.length).fill(prototype.variant.appearance.height/2.7),1));
    const mesh=new T.InstancedMesh(geometry,material,slots.length);
    mesh.name=`${CROWD.name}__${prototype.variant.key}__${material===skinMaterial?'skin':'flat'}`;
+   mesh.customDepthMaterial=depthMaterial;
    mesh.castShadow=true;mesh.receiveShadow=true;
    const studentIndices:number[]=[];
    slots.forEach(({placement:p,index},i)=>{quaternion.setFromAxisAngle(up,p.yaw);position.set(p.x,CROWD.floor,p.z);scale.setScalar(p.scale);matrix.compose(position,quaternion,scale);mesh.setMatrixAt(i,matrix);studentIndices[i]=index;
@@ -151,5 +162,5 @@ export function createStudentCrowd(placements=crowdPlacements(),variants=crowdVa
   }
  }
  for(const prototype of prototypes)prototype.root.removeFromParent();
- return{root,meshes,variants,placements,seatOf:seats,count:placements.length,triangles:Math.round(triangles),atlas:slotCount,atlasInfo:{data:atlasData,width:atlasW,height:atlasH,slots:slotOf,slotCount},dispose(){for(const mesh of meshes){mesh.geometry.dispose();mesh.removeFromParent();}meshes.length=0;skinMaterial.dispose();plainMaterial.dispose();atlas.dispose();root.removeFromParent();}};
+ return{root,meshes,variants,placements,seatOf:seats,count:placements.length,triangles:Math.round(triangles),atlas:slotCount,atlasInfo:{data:atlasData,width:atlasW,height:atlasH,slots:slotOf,slotCount},dispose(){for(const mesh of meshes){mesh.geometry.dispose();mesh.removeFromParent();}meshes.length=0;skinMaterial.dispose();plainMaterial.dispose();depthMaterial.dispose();atlas.dispose();root.removeFromParent();}};
 }
