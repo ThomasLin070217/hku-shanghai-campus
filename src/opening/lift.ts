@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {B4_LIFT as L} from './spatialLayout';
 import type {Obstacle} from '../exploration/navigation';
+import {escortLandingBoxes} from './officeEscortPlan';
 
 /**
  * B04 core lift — the first runtime-mutable geometry in the opening world.
@@ -272,7 +273,7 @@ export function liftLandingBoxes():LiftBox[]{
   {name:'opening-lift-5f-ceiling-lobby',x0:L.x1,x1:lobbyX1,z0:L.z0,z1:L.z1,bottom:ceilBottom,top:ceilBottom+WALL},
   {name:'opening-lift-5f-ceiling-corridor',x0:lobbyX1,x1:corridorX1,z0:corridorZ0-WALL,z1:corridorZ1+WALL,bottom:ceilBottom,top:ceilBottom+WALL},
  ];
- return out;
+ return escortLandingBoxes(out);
 }
 
 /* ------------------------------------------------------------------ */

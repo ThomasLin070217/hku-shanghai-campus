@@ -15,6 +15,8 @@ import {createOpeningRuntime,damageOpeningHearts,healOpeningHearts,syncRuntimeWi
 import {loadWorldThreat,sealWorld,resetWorldThreat,tryPurgeWorld,markLionDefeated,markPowerCut,markLocalModelCleared,cloneWorldThreat,type WorldThreat} from '../gameplay/worldThreat';
 import {createThreatRefresh} from './threatRefresh';
 import {OPENING as O,B4_LIFT as L,OPENING_WORLD_REVISION,atDinnerReturn,dinnerChairPlaces} from './spatialLayout';
+import {createOfficeEscort} from './officeEscort';
+import {atOfficeExit,ESCORT_BAY} from './officeEscortPlan';
 import {B4_OFFICE,officeDebug,officeDoorOffered,openOfficeDoor,resetOffice,setOfficeArmed,setOfficeCue} from './b4Office';
 import {LIFT,CABIN_KEYS,aboardLift,callLift,dockedLift,liftFloorNumber,resetLift,selectedLiftFloor,selectLiftFloor,type LiftCall} from './lift';
 import {createStudentCrowd,crowdVariants} from '../gameplay/studentCrowd';
@@ -89,6 +91,22 @@ export function createOpeningExperience(
  let wasPrologueActive=false;
  let staffTalkStarted=false,staffTalkDone=false,staffTalkClock=0,staffTalkLine=0,staffVoiceStarted=false,acceptVoicePlayed=false,acceptVoiceBusy=false,repeatVoiceBusy=false,toastCuePlayed=false;
  let fleet=createOpeningFleet(explorer.world);scene.add(fleet.root);
+ let officeExitArmed=false;
+ const escort=createOfficeEscort(scene,()=>fleet.units[0]?.root.getObjectByName('opening-security-robot-rig'),beat=>{
+  const E=ESCORT_BAY,at=new T.Vector3(E.doorX,E.floor+1.4,E.z0);
+  if(beat==='opened'){
+   audio.story?.cue('sfx_glitch_burst',undefined,true);
+   audio.story?.cue('bus_door');showSubtitle('Metal footsteps. · Security Service Bay',1.7);
+  }else if(beat==='order'){
+   audio.story?.cue('robot_lockon',at);showSubtitle('SECURITY — Step away from the office. With us.',2.15);
+  }else if(beat==='moving'){
+   showSubtitle('STUDENT — Where are you taking us?',2);
+  }else{
+   audio.story?.cue('bus_door');
+   runtime={...runtime,office_escort_seen:true};persist(true);
+   showSubtitle('The service door locks. Get back to the High Table.',2.4);
+  }
+ });
  let invitation:ReturnType<typeof createInvitation>|undefined;
  const npcs=createOpeningNPCs();scene.add(npcs.root);
  /* ---------------------------------------------------------------- */
@@ -122,7 +140,7 @@ export function createOpeningExperience(
   startTarget:()=>0,
   floorAt:(x,z)=>crowdGround.support(x,z,4),
  });
- let actorWorld:Navigation|undefined,peopleBodies:ActorBodyGroup|undefined,plazaBodies:ActorBodyGroup|undefined,fleetBodies:ActorBodyGroup|undefined;
+ let actorWorld:Navigation|undefined,peopleBodies:ActorBodyGroup|undefined,plazaBodies:ActorBodyGroup|undefined,fleetBodies:ActorBodyGroup|undefined,escortBodies:ActorBodyGroup|undefined;
  function syncFleetBodies(visible:boolean){
   if(!fleetBodies)return;
   for(let i=0;i<fleet.units.length;i++){
@@ -137,6 +155,7 @@ export function createOpeningExperience(
    peopleBodies=actors.add(OPENING_CAST.length,i=>OPENING_CAST[i].appearance.id);
    plazaBodies=actors.add(crowdSeats.length,i=>'opening-plaza-student-'+i);
    fleetBodies=actors.add(fleet.count,i=>'opening-robot-'+i);
+   escortBodies=actors.add(4,i=>i<2?'office-escort-student-'+i:'office-escort-guard-'+(i-2));
   }
   npcs.syncBodies(peopleBodies!.bodies,visible);
   const students=crowdDirector.students,shown=visible&&crowd.root.visible;
@@ -145,9 +164,10 @@ export function createOpeningExperience(
    b.x=s.x;b.y=s.y;b.z=s.z;b.radius=STUDENT_BODY.radius*s.scale;b.height=STUDENT_BODY.height*s.scale;b.visible=shown;
   }
   syncFleetBodies(visible&&fleet.root.visible);
+  if(escortBodies)escort.syncBodies(escortBodies.bodies,visible);
  }
  function removeActorBodies(){
-  peopleBodies?.remove();plazaBodies?.remove();fleetBodies?.remove();actorWorld=undefined;
+  peopleBodies?.remove();plazaBodies?.remove();fleetBodies?.remove();escortBodies?.remove();actorWorld=undefined;
  }
  const crowdMatrix=new T.Matrix4(),crowdQuat=new T.Quaternion(),crowdUp=new T.Vector3(0,1,0),crowdPos=new T.Vector3(),crowdScale=new T.Vector3();
  for(const mesh of crowd.meshes)mesh.frustumCulled=false;
@@ -316,6 +336,12 @@ export function createOpeningExperience(
   else{
    pendingCampaignPose=story.stage==='complete'&&!getCampaign?.();
    safePose();
+  }
+  escort.reset(runtime.office_escort_seen||story.campus_alert_triggered);officeExitArmed=false;
+  const p=g.body.position;
+  if(story.stage==='return_b5'&&Math.abs(p.y-B4_OFFICE.floorTop)<.34&&p.x>B4_OFFICE.door.x0){
+   // Recover a save written in the office with the MacBook, not behind a locked door.
+   officeExitArmed=p.x>B4_OFFICE.door.x1+.3;openOfficeDoor();
   }
   g.pitch=s.pitch;applySettings();
   if(failed)open('caught');
@@ -546,7 +572,7 @@ export function createOpeningExperience(
   if(story.stage!=='to_b6')return outcome(false,'wrong_stage','The presentation MacBook is not available yet.');
   const free=g.inventory.slots.findIndex(s=>s===null);if(free<0)return outcome(false,'inventory_full','Make room in your backpack first.');
   g.inventory.slots[free]={itemId:'macbook-air-13-silver',instanceId:'opening-macbook-'+crypto.randomUUID(),count:1};g.inventory.revision++;if(free<9)g.inventory.select(free);else{g.inventory.move(free,0);g.inventory.select(0);}
-  transition('take_laptop');incidentQueued=true;incidentClock=0;disturbancePlayed=false;notify('MacBook Air collected · C to open · E for backpack');audio.play('collect');persist(true);return outcome(true,'laptop_acquired','MacBook Air collected.');
+  transition('take_laptop');officeExitArmed=true;incidentQueued=true;incidentClock=0;disturbancePlayed=false;notify('MacBook Air collected · C to open · E for backpack');audio.play('collect');persist(true);return outcome(true,'laptop_acquired','MacBook Air collected.');
  }
  function computer(page:'map'|'tasks'|'clues'|'submit'|'agent'='tasks'):Outcome{
   if(failed)return outcome(false,'caught','Recover at the checkpoint first.');
@@ -605,7 +631,7 @@ export function createOpeningExperience(
   g.view='first';modal=null;failed=false;hitGrace=0;respawnGrace=OPENING_RESPAWN_GRACE_SECONDS;
   staffTalkStarted=false;staffTalkDone=story.stage!=='to_b5';staffTalkClock=0;staffTalkLine=0;staffVoiceStarted=false;acceptVoicePlayed=false;acceptVoiceBusy=false;
   incidentQueued=false;incidentClock=0;disturbancePlayed=false;
-  npcs.reset();fleet.reset();resetCrowd(story.stage);resetLift();resetOffice();
+  npcs.reset();fleet.reset();resetCrowd(story.stage);resetLift();resetOffice();escort.reset(story.campus_alert_triggered);officeExitArmed=false;
   // Campaign checkpoints sit on other parts of the campus: settle them on the walkable floor there.
   const at=checkpointPose(id),[px,py,pz]=at.position,floor=checkpointCampaign(id)?explorer.world.support(px,pz,py+.6):null;pose(floor===null?at.position:[px,floor,pz],at.yaw);
   saveMessage='Checkpoint: '+CHECKPOINT_LABELS[id]+'.';
@@ -630,7 +656,7 @@ export function createOpeningExperience(
   try{const raw=localStorage.getItem(OPENING_SAVE_KEY);if(raw)localStorage.setItem(OPENING_SAVE_KEY+'.backup.'+Date.now(),raw);localStorage.setItem(writerKey,writerToken);protectedSave=false;ownsSave=true;}catch{notify('Could not back up the save. Restart cancelled.');return;}
   getCampaign?.()?.reset();
   audio.story?.reset();audio.stopPreviews();
-  worldThreat=resetWorldThreat();story=createOpeningState();runtime=createOpeningRuntime();g.inventory.slots.fill(null);g.inventory.selectedHotbar=0;g.inventory.revision++;g.records.clear();g.last=null;failed=false;incidentClock=0;disturbancePlayed=false;incidentQueued=false;hitGrace=0;respawnGrace=0;walked=0;subtitleSeconds=0;titleSeconds=0;staffTalkStarted=false;staffTalkDone=false;staffTalkClock=0;staffTalkLine=0;staffVoiceStarted=false;acceptVoicePlayed=false;acceptVoiceBusy=false;repeatVoiceBusy=false;npcs.reset();fleet.reset();resetCrowd(story.stage);resetLift();resetOffice();modal=null;explorer.closePanel();safePose();atmo()?.reset();audio.openingAmbience('day');audio.stopOpeningCues();persist(true);
+  worldThreat=resetWorldThreat();story=createOpeningState();runtime=createOpeningRuntime();g.inventory.slots.fill(null);g.inventory.selectedHotbar=0;g.inventory.revision++;g.records.clear();g.last=null;failed=false;incidentClock=0;disturbancePlayed=false;incidentQueued=false;hitGrace=0;respawnGrace=0;walked=0;subtitleSeconds=0;titleSeconds=0;staffTalkStarted=false;staffTalkDone=false;staffTalkClock=0;staffTalkLine=0;staffVoiceStarted=false;acceptVoicePlayed=false;acceptVoiceBusy=false;repeatVoiceBusy=false;npcs.reset();fleet.reset();resetCrowd(story.stage);resetLift();resetOffice();escort.reset(story.campus_alert_triggered);officeExitArmed=false;modal=null;explorer.closePanel();safePose();atmo()?.reset();audio.openingAmbience('day');audio.stopOpeningCues();persist(true);
  }
  function beginIncident(announce=true){
   if(runtime.curtain_deployed)return;
@@ -707,6 +733,13 @@ export function createOpeningExperience(
     if(modal!=='staff')completeStaffIntro();
    }
   }
+  const p=g.body.position;
+  const onOfficeFloor=Math.abs(p.y-B4_OFFICE.floorTop)<.40;
+  const onErrand=story.stage==='to_b6'||story.stage==='return_b5';
+  if(onErrand&&onOfficeFloor&&story.laptop_acquired&&officeExitArmed&&!runtime.office_escort_seen&&atOfficeExit(p,B4_OFFICE.door.x0,B4_OFFICE.door.centre)){
+   if(escort.begin())officeExitArmed=false;
+  }
+  escort.update(dt,onErrand&&onOfficeFloor);
   if(story.stage==='return_b5'&&story.laptop_acquired){
    incidentClock+=dt;
    if(!runtime.curtain_deployed&&!disturbancePlayed&&incidentClock>1.1){disturbancePlayed=true;audio.openingCue('disturbance');notify('A low mechanical vibration rolls across the campus.');}
@@ -714,7 +747,7 @@ export function createOpeningExperience(
    // not waiting in the office or taking the lift, seals the campus.
    if(atDinnerReturn(g.body.position)&&transition('return_b5')){
     beginIncident(false);
-    notify('The dinner hall is empty. Chairs are overturned. Open the MacBook with C.');
+    notify('The dinner has been interrupted. Open the MacBook with C.');
    }
   }
   const alert=story.campus_alert_triggered||runtime.curtain_deployed;
@@ -844,7 +877,7 @@ export function createOpeningExperience(
   // The cast owns its own visibility now: during the incident it walks out through the B5
   // door and hides per actor as each one clears it, instead of vanishing on the alert frame.
   if(!active)npcs.root.visible=false;
-  npcs.update(active?dt:0,alert,g.paused,g.body.position);
+  npcs.update(active?dt:0,alert||runtime.office_escort_seen===true,g.paused,g.body.position);
   updateCrowd(active?g.paused?0:dt:0);
   flipWall.update(g.paused?0:dt,g.body.position);
   // Fixed-step actor simulation happens in tick(); this read never advances it.
@@ -935,8 +968,8 @@ export function createOpeningExperience(
   const enter=document.getElementById('enter-game');if(enter)setText(enter,story.elapsedSeconds>0||story.events.length?'Continue':'Start story');
   const status=document.getElementById('session-save');if(status)setText(status,saveMessage);
  }
- return{update,hearts,announceSave,respawnAtCheckpoint,relocate(){fleet.dispose();fleet=createOpeningFleet(explorer.world);scene.add(fleet.root);updateCrowd(0);safePose();},openComputer(page:ComputerPage='tasks'){const r=computer(page);if(!r.ok)notify(r.message);},openSettings(){open('settings');},
+ return{update,hearts,announceSave,respawnAtCheckpoint,relocate(){escort.reset(runtime.office_escort_seen||story.campus_alert_triggered);fleet.dispose();fleet=createOpeningFleet(explorer.world);scene.add(fleet.root);updateCrowd(0);safePose();},openComputer(page:ComputerPage='tasks'){const r=computer(page);if(!r.ok)notify(r.message);},openSettings(){open('settings');},
   // The pause card's inline settings (owner, 2026-11-25) write through the same
   // path as the settings dialog, so the card and the dialog can never disagree.
-  setSetting(key:keyof Settings,value:number|boolean){if(key==='muted'||key==='bob')settings[key]=Boolean(value);else settings[key]=Number(value);applySettings();persist(true);},persist,audio,debug:{office(){return officeDebug();},crowd(){return{places:crowdPlaces,students:crowdDirector.students.map(s=>({x:s.x,y:s.y,z:s.z,done:s.done,scale:s.scale}))};},openInvitation(){open('invitation');},readInvitation(){if(story.stage==='crowd'&&!story.invitation_read){transition('read_invitation');transition('exit_bus');if(modal==='invitation')close();}},openStaff(){open('staff');},acceptErrand(){if(story.stage==='to_b5'){if(transition('accept_errand')){if(modal==='staff')close();playAcceptanceVoices();}}},takeLaptop(){return collectLaptop();},setBusReady(){/* the shuttle is scenery: no door state to set */},exitBus(){if(story.stage==='crowd'&&story.invitation_read)transition('exit_bus');},triggerIncident(){beginIncident();},reachB5(){if(story.stage==='return_b5'){transition('return_b5');runtime={...runtime,curtain_deployed:true};atmo()?.startIncident();audio.openingAmbience('dark');}},readAlert(){action('read_alert');},openComputer(page:ComputerPage='tasks'){return computer(page);},arriveB4(){if(story.stage==='to_b4'){transition('reach_b4');handOff();}},catchNow(){catchPlayer();},recover(){recoverFromCatch(true);},setHearts(n:number){runtime={...runtime,hearts:Math.max(0,Math.min(OPENING_MAX_HEARTS,Math.round(n)))};},state(){return{story:structuredClone(story),runtime:structuredClone(runtime),worldThreat:cloneWorldThreat(worldThreat),modal,staffTalkStarted,staffTalkDone,staffTalkLine,staffVoiceStarted,acceptVoicePlayed,repeatVoiceBusy};},worldThreat(){return cloneWorldThreat(worldThreat);},sealWorld(){return beginIncident();},markLionDefeated(){worldThreat=markLionDefeated();return cloneWorldThreat(worldThreat);},markPowerCut(){worldThreat=markPowerCut();return cloneWorldThreat(worldThreat);},markLocalModelCleared(){worldThreat=markLocalModelCleared();return cloneWorldThreat(worldThreat);},purgeWorld(){const result=tryPurgeWorld();worldThreat=result.threat;if(result.purged){runtime={...runtime,curtain_deployed:false};atmo()?.release();audio.openingAmbience('day');}return result.purged;},resetWorld(){worldThreat=resetWorldThreat();runtime={...runtime,curtain_deployed:false};atmo()?.reset();return cloneWorldThreat(worldThreat);},tickAtmosphere(seconds:number){const sealed=worldThreat.phase==='sealed';for(let i=0;i<Math.max(0,Math.round(seconds*60));i++)atmo()?.update(1/60,{incident:sealed,curtain:sealed,paused:false});}},get settings(){return settings;},get saveStatus(){return{message:saveMessage,storageOkay,ownsSave};},get story(){return story;},get runtime(){return runtime;},dispose(){persist(true);disposed=true;events.abort();explorer.interactions.delete(humanInteract);explorer.computers.delete(humanComputer);g.scenario=null;invitation?.dispose();removeActorBodies();fleet.dispose();npcs.dispose();crowd.dispose();flipWall.dispose();ui.dispose();voice.dispose();audio.dispose();}};
+  setSetting(key:keyof Settings,value:number|boolean){if(key==='muted'||key==='bob')settings[key]=Boolean(value);else settings[key]=Number(value);applySettings();persist(true);},persist,audio,debug:{office(){return{...officeDebug(),escort:escort.snapshot()};},crowd(){return{places:crowdPlaces,students:crowdDirector.students.map(s=>({x:s.x,y:s.y,z:s.z,done:s.done,scale:s.scale}))};},openInvitation(){open('invitation');},readInvitation(){if(story.stage==='crowd'&&!story.invitation_read){transition('read_invitation');transition('exit_bus');if(modal==='invitation')close();}},openStaff(){open('staff');},acceptErrand(){if(story.stage==='to_b5'){if(transition('accept_errand')){if(modal==='staff')close();playAcceptanceVoices();}}},takeLaptop(){return collectLaptop();},setBusReady(){/* the shuttle is scenery: no door state to set */},exitBus(){if(story.stage==='crowd'&&story.invitation_read)transition('exit_bus');},triggerIncident(){beginIncident();},reachB5(){if(story.stage==='return_b5'){transition('return_b5');runtime={...runtime,curtain_deployed:true};atmo()?.startIncident();audio.openingAmbience('dark');}},readAlert(){action('read_alert');},openComputer(page:ComputerPage='tasks'){return computer(page);},arriveB4(){if(story.stage==='to_b4'){transition('reach_b4');handOff();}},catchNow(){catchPlayer();},recover(){recoverFromCatch(true);},setHearts(n:number){runtime={...runtime,hearts:Math.max(0,Math.min(OPENING_MAX_HEARTS,Math.round(n)))};},state(){return{story:structuredClone(story),runtime:structuredClone(runtime),worldThreat:cloneWorldThreat(worldThreat),modal,staffTalkStarted,staffTalkDone,staffTalkLine,staffVoiceStarted,acceptVoicePlayed,repeatVoiceBusy};},worldThreat(){return cloneWorldThreat(worldThreat);},sealWorld(){return beginIncident();},markLionDefeated(){worldThreat=markLionDefeated();return cloneWorldThreat(worldThreat);},markPowerCut(){worldThreat=markPowerCut();return cloneWorldThreat(worldThreat);},markLocalModelCleared(){worldThreat=markLocalModelCleared();return cloneWorldThreat(worldThreat);},purgeWorld(){const result=tryPurgeWorld();worldThreat=result.threat;if(result.purged){runtime={...runtime,curtain_deployed:false};atmo()?.release();audio.openingAmbience('day');}return result.purged;},resetWorld(){worldThreat=resetWorldThreat();runtime={...runtime,curtain_deployed:false};atmo()?.reset();return cloneWorldThreat(worldThreat);},tickAtmosphere(seconds:number){const sealed=worldThreat.phase==='sealed';for(let i=0;i<Math.max(0,Math.round(seconds*60));i++)atmo()?.update(1/60,{incident:sealed,curtain:sealed,paused:false});}},get settings(){return settings;},get saveStatus(){return{message:saveMessage,storageOkay,ownsSave};},get story(){return story;},get runtime(){return runtime;},dispose(){persist(true);disposed=true;events.abort();explorer.interactions.delete(humanInteract);explorer.computers.delete(humanComputer);g.scenario=null;invitation?.dispose();removeActorBodies();escort.dispose();fleet.dispose();npcs.dispose();crowd.dispose();flipWall.dispose();ui.dispose();voice.dispose();audio.dispose();}};
 }

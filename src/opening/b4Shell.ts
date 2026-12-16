@@ -6,6 +6,7 @@ import {campusFont} from '../model/fonts';
 import {B4_DOOR_LEAVES,B4_LAYOUT,B4_LOUNGE,B4_OBSTACLES} from './b4Layout';
 import {buildObservedFeatureRoom} from '../model/observedFeatureRooms';
 import {B4_LIFT as L} from './spatialLayout';
+import {ESCORT_BAY} from './officeEscortPlan';
 import {attachLiftVisual,CABIN_KEYS,LIFT_LANDING,liftLandingBoxes} from './lift';
 import {B4_OFFICE,FEED_CANVAS,b4OfficeBoxes,attachOfficeVisual} from './b4Office';
 
@@ -162,11 +163,14 @@ function buildLiftLanding(m:LiftMats){
  const cx=(A.lobbyX1+A.corridorX1)/2;
  for(const side of [-1,1]){
   const z=signZ+side*(L.corridorWidth/2-.013);
-  box(root,'B6_corridor_skirting',L.corridorLength,.135,.026,cx,L.landing+.068,z,m.carDark);
-  box(root,'B6_corridor_dado',L.corridorLength,.034,.025,cx,L.landing+.93,z,m.officeDoor);
+  const runs=side<0?[[A.lobbyX1,A.corridorX1]]:[[A.lobbyX1,ESCORT_BAY.doorX-ESCORT_BAY.width/2],[ESCORT_BAY.doorX+ESCORT_BAY.width/2,A.corridorX1]];
+  for(const [a,b] of runs){
+   box(root,'B6_corridor_skirting',b-a,.135,.026,(a+b)/2,L.landing+.068,z,m.carDark);
+   box(root,'B6_corridor_dado',b-a,.034,.025,(a+b)/2,L.landing+.93,z,m.officeDoor);
+  }
   box(root,'B6_corridor_border',L.corridorLength,.005,.05,cx,L.landing+.003,z-side*.11,m.carDark);
   box(root,'B6_corridor_strip',L.corridorLength-.12,.028,.055,cx,top-.018,z-side*.15,m.lamp);
-  for(const offset of [-1.55,0,1.55])box(root,'B6_corridor_reveal',.014,.79,.01,cx+offset,L.landing+.53,z+side*.01,m.doorSill);
+  for(const offset of [-1.55,0,1.55])if(side<0||Math.abs(cx+offset-ESCORT_BAY.doorX)>ESCORT_BAY.width/2)box(root,'B6_corridor_reveal',.014,.79,.01,cx+offset,L.landing+.53,z+side*.01,m.doorSill);
  }
  // Place the landing seal in the fixed shell, never on the moving car.
  box(root,'B4_lift_office_sign_plate',.02,.22,door.z1-door.z0+.10,signX,signY,signZ,m.officePlate);

@@ -19,6 +19,8 @@ export interface OpeningRuntime{
  curtain_deployed:boolean;
  robot_chase_started:boolean;
  agent_chat_unlocked:boolean;
+ /** Optional so old saves retain their exact default runtime shape. */
+ office_escort_seen?:boolean;
 }
 
 export function createOpeningRuntime():OpeningRuntime{
@@ -49,6 +51,7 @@ export function validOpeningRuntime(raw:unknown):OpeningRuntime|null{
   curtain_deployed:r.curtain_deployed as boolean,
   robot_chase_started:r.robot_chase_started as boolean,
   agent_chat_unlocked:r.agent_chat_unlocked as boolean,
+  ...(r.office_escort_seen===true?{office_escort_seen:true}:{}),
  };
 }
 

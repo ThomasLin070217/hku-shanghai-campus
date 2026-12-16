@@ -3,6 +3,7 @@ import {OPENING as O,DINNER_LAYOUT as D,DINNER_HEAD as H,B6_HALL,dinnerHallPoint
 import type {Obstacle} from '../exploration/navigation';
 import {B4_LAYOUT,B4_OBSTACLES} from './b4Layout';
 import {LIFT,LIFT_LANDING,liftLandingBoxes,liftLandingContains,liftSupport,mountLift,tickLift} from './lift';
+import {ESCORT_BAY,escortBayFloorAt} from './officeEscortPlan';
 import {B4_OFFICE,b4OfficeBoxes,installOffice,officeFloorContains,tickOffice} from './b4Office';
 
 /** Door clearance is shared by the scenery, collision and the step transition. */
@@ -149,6 +150,9 @@ export function openingObstacles(obstacles:Obstacle[]){
  // principal's closed door. Its shell is authored here and rendered by `b4Shell.ts` from
  // the same boxes; the car itself is mounted last because its collision moves.
  for(const p of liftLandingBoxes())obstacles.push(box(p.name,p.x0,p.x1,p.z0,p.z1,p.bottom,p.top));
+ // A visible laser strip reserves the service bay for non-player actors.
+ const e=ESCORT_BAY;
+ obstacles.push(box('opening-security-only-threshold',e.doorX-e.width/2,e.doorX+e.width/2,e.z0+.08,e.z0+.20,e.floor,e.floor+e.height));
  // The 5F principal's office behind the corridor door, and the guard that closes the 5F
  // shaft opening whenever the car is on the other floor.
  for(const p of b4OfficeBoxes())obstacles.push(box(p.name,p.x0,p.x1,p.z0,p.z1,p.bottom,p.top));
@@ -165,6 +169,7 @@ export function openingObstacles(obstacles:Obstacle[]){
  */
 export function openingFloor(x:number,z:number,y:number,base:number|null){
  let h=base;
+ const bay=escortBayFloorAt(x,z);if(bay!==null&&bay<=y+.242)h=Math.max(h??-Infinity,bay);
  const hall=O.b5;if(x>=hall.x0&&x<=hall.x1&&z>=hall.z0&&z<=hall.z1&&hall.floor<=y+.242)h=Math.max(h??-Infinity,hall.floor);
  const dais=H.stage,[dx,dz]=dinnerHallPoint(dais.x,dais.z),daisTop=hall.floor+dais.h;
  if(Math.abs(x-dx)<=dais.d/2&&Math.abs(z-dz)<=dais.w/2&&daisTop<=y+.242)h=Math.max(h??-Infinity,daisTop);

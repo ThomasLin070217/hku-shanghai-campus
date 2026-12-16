@@ -68,44 +68,24 @@ const tables=DINNER_LAYOUT.tables.map(([a,b])=>{
   z0:z-DINNER_LAYOUT.tableWidth/2-.25,z1:z+DINNER_LAYOUT.tableWidth/2+.25};
 });
 const timeline:string[]=[];
-const opacityOf=(actor:T.Object3D)=>{let max=0;actor.traverse(o=>{const mesh=o as T.Mesh;if(!mesh.isMesh)return;for(const m of Array.isArray(mesh.material)?mesh.material:[mesh.material])max=Math.max(max,m.opacity);});return max;};
-// The owner read the old hide as people evaporating in the open (2026-11-27). Record where
-// each actor disappears and how visible it still was on that frame.
-const hiddenAt=new Map<string,{x:number,z:number,opacity:number}>();
-const wasVisible=new Map<string,boolean>(npcs.root.children.map(c=>[c.name,c.visible]));
-let previousCount=npcs.root.children.filter(c=>c.visible).length;
+const outside=new Set<string>();
 for(let i=0;i<60*40;i++){
  npcs.update(1/60,true,false,new T.Vector3(0,0,0));
- for(const actor of npcs.root.children){
-  if(wasVisible.get(actor.name)&&!actor.visible)hiddenAt.set(actor.name,{x:actor.position.x,z:actor.position.z,opacity:opacityOf(actor)});
-  wasVisible.set(actor.name,actor.visible);
- }
- const count=npcs.root.children.filter(c=>c.visible).length;
- assert.ok(previousCount-count<=1,`${previousCount-count} actors vanished in one frame at ${(i/60).toFixed(2)} s`);
- previousCount=count;
- if(i%120===0)timeline.push(`${count}@${Math.round(i/60)}s`);
- if(npcs.root.visible)for(const actor of npcs.root.children){
-  if(!actor.visible)continue;
+ for(const [index,actor] of npcs.root.children.entries()){
+  assert.ok(actor.visible&&npcs.root.visible,`${actor.name} must not disappear while leaving`);
   const {x,z}=actor.position;
+  if(z>=OPENING.b5.z1+.12&&!outside.has(actor.name)){
+   if(OPENING_CAST[index].position[2]<OPENING.b5.z1)
+    assert.ok(Math.abs(x-OPENING.b5.door)<=OPENING.b5.doorWidth/2,`${actor.name} must cross the hall threshold through the actual doorway`);
+   outside.add(actor.name);
+  }
   for(const t of tables)assert.ok(!(x>t.x0&&x<t.x1&&z>t.z0&&z<t.z1),
    `${actor.name} walked through a dinner table at ${x.toFixed(2)},${z.toFixed(2)}`);
  }
+ if(i%120===0)timeline.push(`${outside.size}@${Math.round(i/60)}s`);
 }
-assert.equal(hiddenAt.size,OPENING_CAST.length,'every actor hides exactly once');
-for(const [index,spec] of OPENING_CAST.entries()){
- const actor=npcs.root.children[index],hide=hiddenAt.get(actor.name)!;
- assert.ok(hide.opacity<=.001,`${actor.name} was hidden before its fade finished (opacity ${hide.opacity.toFixed(2)})`);
- if(spec.position[2]<OPENING.b5.z1){
-  // Hall guests must dissolve in the doorway, never in the forecourt.
-  assert.ok(Math.abs(hide.x-OPENING.b5.door)<=OPENING.b5.doorWidth/2+.15,
-   `${actor.name} vanished ${Math.abs(hide.x-OPENING.b5.door).toFixed(2)} m from the door centre`);
-  assert.ok(hide.z<=OPENING.b5.z1+.95,
-   `${actor.name} vanished ${(hide.z-OPENING.b5.z1).toFixed(2)} m outside the door plane (the void pop)`);
- }else{
-  assert.ok(hide.z>=OPENING.b5.z1+6,`forecourt guest ${actor.name} must walk clear before fading (z ${hide.z.toFixed(2)})`);
- }
-}
-assert.equal(npcs.root.visible,false,'everyone must have left the hall within 40 s');
+assert.equal(outside.size,OPENING_CAST.length,'every cast member must leave the hall on foot');
+assert.ok(npcs.root.children.every(a=>a.position.z>OPENING.b5.z1+7),'the cast remains visible beyond the forecourt');
 assert.ok(Math.abs(coordinator.position.z-startZ)>1,'the coordinator must walk toward the door, not stand still');
 for(const [index,actor] of [...npcs.root.children].entries()){
  assert.ok(Math.abs(actor.position.z-OPENING_CAST[index].position[2])>1||Math.abs(actor.position.x-OPENING_CAST[index].position[0])>1,
@@ -115,5 +95,5 @@ npcs.reset();
 assert.equal(npcs.root.visible,true,'reset must bring the cast back');
 assert.equal(coordinator.visible,true,'reset must restore every actor, not only the group');
 npcs.update(1,false,true,player);assert.equal(npcs.root.visible,true);assert.equal(coordinator.rotation.y,OPENING_CAST[0].yaw);
-npcs.dispose();world.dispose();console.log('PASS 12 opening NPCs: unique IDs, clear placements, existing eye pixels, face-toward-player, pause freeze, and an incident that walks the cast out instead of deleting it');
+npcs.dispose();world.dispose();console.log('PASS 12 opening NPCs: unique IDs, clear placements, existing eye pixels, face-toward-player, pause freeze, and an incident that walks the cast fully outside and leaves them visible');
 console.log('walk-out: '+timeline.join(' '));
