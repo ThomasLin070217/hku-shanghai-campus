@@ -64,16 +64,16 @@ frame.stage='return_b5';audio.story!.update(frame);await flush();assert.ok(reque
 frame.stage='incident';audio.story!.update(frame);await flush();
 frame.stage='to_b4';audio.story!.update(frame);await flush();assert.ok(requests.some(p=>p.endsWith('/mus_sports.mp3')),'the final approach prefetches completion music');
 frame.stage='bus';frame.dark=false;frame.chasing=false;frame.robots=[];
-tick(20);assert.equal(audio.story!.diagnostics.loopStarts['music:mus_safe'],1);assert.equal(audio.story!.diagnostics.loopStarts['ambient:cc0_bus_engine_idle'],1);
+tick();await flush();tick(20);assert.equal(audio.story!.diagnostics.loopStarts['music:mus_safe'],1);assert.equal(audio.story!.diagnostics.loopStarts['ambient:cc0_bus_engine_idle'],1);
 frame.stage='to_b5';tick(20);assert.ok(!audio.story!.diagnostics.loops.includes('ambient:cc0_bus_engine_idle'));assert.ok(audio.story!.diagnostics.loops.includes('ambient:campus-breeze'));
 frame.dark=true;frame.robots=[{id:'near',position:{x:3,y:0,z:0},state:'scanning'},{id:'far',position:{x:80,y:0,z:0},state:'chase'}];
 tick(20);assert.equal(audio.counts.robot_scan,1);assert.ok(!audio.story!.diagnostics.loops.some(k=>k.includes('far')));
 assert.equal(audio.counts.robot_patrol_step??0,0,'stationary scanning robots must not emit footsteps');
 for(let i=0;i<4;i++){frame.robots[0].position.x+=.2;tick();}assert.equal(audio.counts.robot_patrol_step,1);
-frame.chasing=true;frame.robots[0].state='chase';tick();assert.equal(audio.counts.robot_lockon,1);assert.ok(audio.story!.diagnostics.loops.includes('music:mus_chase'));
+frame.chasing=true;frame.robots[0].state='chase';tick();await flush();tick();assert.equal(audio.counts.robot_lockon,1);assert.ok(audio.story!.diagnostics.loops.includes('music:mus_chase'));
 assert.ok(automation.some(a=>Math.abs(a.value-Math.pow(10,-6/20))<1e-8));
 tick(10);assert.equal(audio.counts.robot_lockon,1);assert.ok(!audio.story!.diagnostics.loops.includes('music:mus_tension'));
-frame.chasing=false;frame.robots[0].state='search';tick();tick(20);assert.ok(audio.story!.diagnostics.loops.includes('music:mus_chase'),'release from chase keeps a four-second tail');tick(25);assert.ok(!audio.story!.diagnostics.loops.includes('music:mus_chase'));
+frame.chasing=false;frame.robots[0].state='search';tick();await flush();tick();tick(20);assert.ok(audio.story!.diagnostics.loops.includes('music:mus_chase'),'release from chase keeps a four-second tail');tick(25);assert.ok(!audio.story!.diagnostics.loops.includes('music:mus_chase'));
 audio.story!.curtain();tick(20);const elapsed=audio.story!.diagnostics.timeline!.elapsed;
 audio.setActive(false);tick(20);assert.equal(audio.story!.diagnostics.timeline!.elapsed,elapsed);assert.equal(audio.story!.voices,0);
 audio.story!.cue('robot_capture',undefined,true);assert.equal(audio.counts.robot_capture,1,'capture feedback survives the caught modal');
@@ -98,3 +98,27 @@ assert.ok(pausedFetches.some(p=>p.endsWith('/mus_chase.mp3')),'stage entry prefe
 assert.ok(!pausedFetches.some(p=>p.includes('/run-')),'gameplay foley still waits for the first active frame');
 pausedAudio.dispose();
 console.log('PASS 10-cue first click, first-frame gameplay/score load, paused stage-entry prefetch, one-chapter prefetch, deferred retry, synchronized singleton music, chase fades, positional robot transitions, curtain pause/resume, capture feedback, jump/landing dedup, shared 16-voice budget, mute/hidden/dispose and old settings');
+
+const resumeRequests=requests.length;
+const resumed=new CampusAudio(DEFAULT_SETTINGS);
+resumed.enableStory();
+const resumedFrame:StoryAudioFrame={...frame,stage:'to_b6',music:'mus_office',dark:false,chasing:false,robots:[]};
+resumed.story!.update(resumedFrame); // restore the checkpoint before the first gesture
+await resumed.start();resumed.setActive(true);
+resumed.story!.update(resumedFrame);await flush();resumed.story!.update(resumedFrame);
+assert.equal(resumed.story!.diagnostics.music,'mus_office');
+assert.ok(resumed.story!.diagnostics.loops.includes('music:mus_office'));
+assert.ok(requests.slice(resumeRequests).some(p=>p.endsWith('/mus_patrol.mp3')),'prefetch the future score as a compressed file');
+assert.equal(resumed.buffers.has('mus_patrol'),false,'resuming the office does not decode patrol music before it is needed');
+assert.ok(!requests.slice(resumeRequests).some(p=>/mus_(prologue|dinner|invitation)\.mp3$/.test(p)),'resuming the office does not fetch already skipped cinematics');
+resumedFrame.dark=true;resumedFrame.music='mus_patrol';
+resumed.story!.update(resumedFrame);
+assert.ok(resumed.story!.diagnostics.loops.includes('music:mus_office'),'old score continues while replacement decodes');
+await flush();resumed.story!.update(resumedFrame);
+assert.ok(resumed.story!.diagnostics.loops.includes('music:mus_patrol'),'replacement starts once decoded');
+assert.equal(requests.slice(resumeRequests).filter(p=>p.endsWith('/mus_patrol.mp3')).length,1,'decode uses the compressed prefetch instead of requesting it twice');
+context.currentTime+=12;resumed.story!.update(resumedFrame);
+assert.equal(resumed.buffers.has('mus_office'),false,'retired scores release decoded PCM after crossfade');
+assert.ok(resumed.buffers.has('mus_patrol'));
+resumed.dispose();
+console.log('PASS checkpoint-only score decoding, compressed prefetch reuse, no-gap crossfade and retired PCM release');
