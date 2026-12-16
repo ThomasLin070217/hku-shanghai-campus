@@ -11,7 +11,7 @@ with sync_playwright() as p:
   for phone in ((True,) if os.environ.get('ONLY_TOUCH')=='1' else (True,False)):
    ctx=b.new_context(**(p.devices['iPhone 13'] if phone else {'viewport':{'width':1200,'height':800}}))
    page=ctx.new_page(); errors=[]; page.on('pageerror',lambda e:errors.append(str(e)))
-   page.add_init_script('''() => {
+   page.add_init_script('''(() => {
     window.calibrationTones=[];
     const start=OscillatorNode.prototype.start;
     OscillatorNode.prototype.start=function(...args){
@@ -21,7 +21,7 @@ with sync_playwright() as p:
      }
      return start.apply(this,args);
     };
-   }''')
+   })()''')
    page.goto(URL)
    page.wait_for_function("()=>window.__CAMPUS?.campaign?.state()?.stage==='to_lawn'",timeout=45000)
    # Enter via the same audio-unlocking gesture as a player, with drag controls in headless Chrome.
