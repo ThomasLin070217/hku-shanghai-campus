@@ -1,3 +1,4 @@
+import {Sight} from './sight';
 import {filmLandscape} from './filmLandscape';
 import {createWalkDetail} from './walkDetail';
 import * as T from 'three';
@@ -58,7 +59,8 @@ export function createSiteViewer(host:HTMLElement, renderWhen:()=>boolean=()=>tr
  if(v==='selected'&&selected){const b=new T.Box3().setFromObject(selected),size=b.getSize(new T.Vector3());b.getCenter(target);offset.set(130,100,140);frameSpan=Math.max(size.x,size.y,size.z)*1.65;}
  controls.target.copy(target);camera.position.copy(target).add(offset);camera.lookAt(target);controls.update();controls.enableDamping=damping;resize();}
  const ro=new ResizeObserver(resize);ro.observe(host);view();let raf=0;const callbacks=new Set<()=>void>();let previous=performance.now();let previousRendered=false;
- const detail=createWalkDetail(scene);
+ const sight=new Sight();
+ const detail=createWalkDetail(scene,()=>{needsFrame=true;shadowAge=0;});
  const landscape=filmLandscape(scene,sun,quality==='low',()=>{needsFrame=true;shadowAge=0;});
  let frameDelta=0;
  function draw(full=false){
@@ -71,8 +73,10 @@ export function createSiteViewer(host:HTMLElement, renderWhen:()=>boolean=()=>tr
   const interval=sun.intensity<=.081?16:4;
   const refresh=full||!walking||shadowAge===0||interval!==lastShadowInterval;
   try{
-   landscape.update(activeCamera,full?0:frameDelta);
-   if(walking&&!full)detail.begin(activeCamera);
+   const live=walking&&!full;
+   if(live)sight.update(activeCamera,scene.children.find(o=>o.name==='HKU_Shanghai_Zhangjiang_Campus'),shadows.enabled?sun:undefined,auto&&refresh||shadows.needsUpdate);
+   landscape.update(activeCamera,full?0:frameDelta,live?sight:undefined);
+   if(live)detail.begin(activeCamera,sight);
    shadows.autoUpdate=auto&&refresh;
    renderer.render(scene,activeCamera);
    lastShadowInterval=interval;

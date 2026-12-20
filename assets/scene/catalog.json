@@ -1,6 +1,6 @@
 {
   "schema": "hku-scene/1",
-  "revision": "0604219215c1",
+  "revision": "f6bebd12fa56",
   "units": "metres",
   "axes": "+X east-ish, -Z north-ish, +Y up; not georeferenced",
   "entities": [
@@ -2098,29 +2098,29 @@
       "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Environment#1/Landscape#1/HKU#1",
       "bounds": {
         "min": [
-          -0.6518,
+          -0.9777,
           0.29,
-          91
+          90.98
         ],
         "max": [
-          0.6518,
-          0.8071,
-          91.08
+          0.9777,
+          1.0656,
+          91.1
         ]
       },
       "center": [
         0,
-        0.5485,
+        0.6778,
         91.04
       ],
       "size": [
-        1.3036,
-        0.5171,
-        0.08
+        1.9554,
+        0.7756,
+        0.12
       ],
       "sourceFile": "src/model/videoFollowup.ts",
       "sourceAnchor": "HKU",
-      "reference": "U08 IMG_4349.MOV 00:09–00:27; estimated H width 0.30–0.40m",
+      "reference": "U08 IMG_4349.MOV 00:09–00:27; original estimated H width 0.30–0.40m, game model enlarged 1.5× by request",
       "confidence": "simplified-current-state",
       "editMode": "source",
       "material": "Ivory signage"
@@ -133146,20 +133146,20 @@
       "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Environment#1/U08_Perimeter_and_lawn_lights#1/Lawn_uplight_housing#2",
       "bounds": {
         "min": [
-          0.0198,
+          0.0628,
           0.2869,
-          90.8197
+          90.7997
         ],
         "max": [
-          0.1522,
+          0.1952,
           0.3951,
-          90.9423
+          90.9223
         ]
       },
       "center": [
-        0.086,
+        0.129,
         0.341,
-        90.881
+        90.861
       ],
       "size": [
         0.1324,
@@ -133254,20 +133254,20 @@
       "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Environment#1/U08_Perimeter_and_lawn_lights#1/Lawn_uplight_housing#1",
       "bounds": {
         "min": [
-          -0.6463,
+          -0.9363,
           0.2869,
-          90.8172
+          90.7972
         ],
         "max": [
-          -0.5137,
+          -0.8037,
           0.3951,
-          90.9448
+          90.9248
         ]
       },
       "center": [
-        -0.58,
+        -0.87,
         0.341,
-        90.881
+        90.861
       ],
       "size": [
         0.1327,
@@ -139662,20 +139662,20 @@
       "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Environment#1/U08_Perimeter_and_lawn_lights#1/Lawn_uplight_lens#1",
       "bounds": {
         "min": [
-          -0.6065,
+          -0.8965,
           0.3585,
-          90.8504
+          90.8304
         ],
         "max": [
-          -0.5214,
+          -0.8114,
           0.3947,
-          90.9366
+          90.9166
         ]
       },
       "center": [
-        -0.5639,
+        -0.8539,
         0.3766,
-        90.8935
+        90.8735
       ],
       "size": [
         0.0851,
@@ -139878,20 +139878,20 @@
       "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Environment#1/U08_Perimeter_and_lawn_lights#1/Lawn_uplight_lens#2",
       "bounds": {
         "min": [
-          0.0272,
+          0.0702,
           0.3585,
-          90.8492
+          90.8292
         ],
         "max": [
-          0.1101,
+          0.1531,
           0.3947,
-          90.9341
+          90.9141
         ]
       },
       "center": [
-        0.0686,
+        0.1116,
         0.3766,
-        90.8917
+        90.8717
       ],
       "size": [
         0.0829,
@@ -140130,20 +140130,20 @@
       "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Environment#1/U08_Perimeter_and_lawn_lights#1/Lawn_uplight_lens#3",
       "bounds": {
         "min": [
-          0.5252,
+          0.8172,
           0.3585,
-          90.8492
+          90.8292
         ],
         "max": [
-          0.6081,
+          0.9001,
           0.3947,
-          90.9341
+          90.9141
         ]
       },
       "center": [
-        0.5666,
+        0.8586,
         0.3766,
-        90.8917
+        90.8717
       ],
       "size": [
         0.0829,
@@ -157302,20 +157302,20 @@
       "authorKey": "/HKU_Shanghai_Zhangjiang_Campus/Environment#1/U08_Perimeter_and_lawn_lights#1/Lawn_uplight_housing#3",
       "bounds": {
         "min": [
-          0.5178,
+          0.8098,
           0.2869,
-          90.8197
+          90.7997
         ],
         "max": [
-          0.6502,
+          0.9422,
           0.3951,
-          90.9423
+          90.9223
         ]
       },
       "center": [
-        0.584,
+        0.876,
         0.341,
-        90.881
+        90.861
       ],
       "size": [
         0.1324,

@@ -25,5 +25,5 @@ for(let c=0;c<3;c++)for(let y=0;y<rows;y++){
  }
 }
 const packed=gzipSync(buffer,{level:9});
-writeFileSync('public/maps/sky.bin',packed);
+writeFileSync('assets/render/sky.bin',packed);
 console.log('HDR lookup',side,rows,packed.byteLength,'bytes');

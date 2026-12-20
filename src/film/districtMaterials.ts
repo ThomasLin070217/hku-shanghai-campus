@@ -2,10 +2,11 @@ import * as T from 'three';
 import {pitch,type Style} from './blocks';
 
 // All materials share a world-space varying, including the instanced street furniture.
-function metric(mat:T.MeshStandardMaterial,night:T.Uniform<number>,body:string,tag:string){
+function metric(mat:T.MeshStandardMaterial,night:T.Uniform<number>,body:string,tag:string,atlas?:T.Uniform<T.Texture|null>){
  mat.customProgramCacheKey=()=>tag;
  mat.onBeforeCompile=s=>{
   s.uniforms.dusk=night;
+  if(atlas)s.uniforms.facadeAtlas=atlas;
   s.vertexShader='varying vec3 wp; varying vec3 sideDir;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    #ifdef USE_INSTANCING
@@ -18,6 +19,7 @@ function metric(mat:T.MeshStandardMaterial,night:T.Uniform<number>,body:string,t
   `);
   s.fragmentShader=`
    varying vec3 wp; varying vec3 sideDir; uniform float dusk;
+   ${atlas?'uniform sampler2D facadeAtlas;':''}
    float cell(vec2 p){
     vec3 h=fract(p.xyx*vec3(.1031,.1030,.0973));
     h+=dot(h,h.yzx+33.33);
@@ -31,7 +33,7 @@ function metric(mat:T.MeshStandardMaterial,night:T.Uniform<number>,body:string,t
  };
  return mat;
 }
-export function districtMaterials(dusk:T.Uniform<number>){
+export function districtMaterials(dusk:T.Uniform<number>,bayMap?:T.Uniform<T.Texture|null>){
  const ground=metric(new T.MeshStandardMaterial({color:0x576638,roughness:.98}),dusk,`
    vec2 patchPos=wp.xz;
    float soil=field(patchPos*.065)*.49+field(patchPos*.44)*.33+field(patchPos*2.47)*.18;
@@ -57,6 +59,7 @@ export function districtMaterials(dusk:T.Uniform<number>){
  const walls={} as Record<Style,T.MeshStandardMaterial>;
  for(const style of Object.keys(styles) as Style[]){
   const [tone,bay,post,band]=styles[style];
+  const atlas=style==='bay'?bayMap:undefined;
   const mat=new T.MeshStandardMaterial({color:tone,roughness:.58,metalness:.14});
   metric(mat,dusk,`
    vec3 N=normalize(sideDir);
@@ -65,6 +68,22 @@ export function districtMaterials(dusk:T.Uniform<number>){
    float along=abs(N.z)>.71?wp.x:wp.z;
    vec2 st=vec2(along/${bay.toFixed(3)},elevation);
    vec2 sizeAA=clamp(fwidth(st)*.57,vec2(.004),vec2(.235));
+   ${atlas?`
+    // Keep nearby windows and blinds. Mip-filter the static detail in
+    // the distance, while view-dependent reflection and dusk stay live.
+    float transition=textureSize(facadeAtlas,0).x>1?smoothstep(121.,168.,length(wp-cameraPosition)):0.;
+    vec3 farLight=outgoingLight;
+    vec2 du=dFdx(st)/16.,dv=dFdy(st)/16.;
+    if(transition>0.){
+     vec3 mask=textureGrad(facadeAtlas,st/16.,du,dv).rgb;
+     float horizon=pow(1.-abs(dot(eyeRay,N)),3.);
+     float refl=clamp(.49+.68*eyeRay.y+.19*horizon,0.,1.);
+     vec3 lit=mix(vec3(.032,.058,.081),vec3(.252,.349,.412),refl*refl);
+     lit*=vec3(.88,.94,1.04)*(.43+.61*smoothstep(7.,13.,elevation))*mask.g*1.6*(1.-.90*dusk);
+     lit+=vec3(.78,.51,.30)*mask.b*smoothstep(.28,.89,dusk);
+     farLight=mix(outgoingLight,lit+outgoingLight*.072,mask.r*(1.-step(.5,abs(N.y))));
+    }
+    if(transition<1.){`:''}
    vec2 coord=fract(st);
    vec2 frameWidth=vec2(${post},${band})*.5;
    vec2 panel=smoothstep(frameWidth-sizeAA,frameWidth+sizeAA,min(coord,1.-coord));
@@ -84,7 +103,10 @@ export function districtMaterials(dusk:T.Uniform<number>){
    float glow=smoothstep(.28,.89,dusk)*step(.75,room)*(.24+.43*v);
    rgb+=mix(vec3(.82,.48,.21),vec3(.56,.69,.82),step(.71,v))*glow*(.67+.31*coord.y);
    outgoingLight=mix(outgoingLight,rgb+outgoingLight*.072,pane);
-  `,'front-'+style);
+   ${atlas?`
+    }
+    outgoingLight=mix(outgoingLight,farLight,transition);`:''}
+  `,'front-'+style,atlas);
   walls[style]=mat;
  }
  return {ground,asphalt,river,walls};

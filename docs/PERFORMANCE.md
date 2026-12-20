@@ -1,8 +1,75 @@
 # Performance and memory
 
-This document records what was measured, what was changed, and what was deliberately
-left alone. The scene is unchanged: same entity IDs, same triangles, same rendered image.
-Everything here reduces resident data or adapts resolution; nothing removes geometry.
+## Zhangjiang gameplay renderer
+
+The current renderer chooses detail per view. The older measurements below describe
+the earlier memory and resolution work. They predate the film landscape.
+
+### Reproduce the comparison
+
+Run `npm run dev` on 127.0.0.1:5184 and use a second terminal for the following commands.
+
+```sh
+npm run bench:render -- work/render-lab/desktop auto 120
+npm run bench:render -- work/render-lab/touch low 120
+npm run check:render
+```
+
+The benchmark uses local Chrome and writes PNGs and `report.json` below the requested
+directory. Pass a fourth argument such as `lawn` to sample one view. To test an earlier
+checkout, copy just `scripts/benchmark-render.mjs` and `scripts/render-sample.ts` to
+the same paths in that checkout and use a separate output directory. Set `PORT` if
+its Vite server uses another port.
+
+The test loads the opening model, environment and lights in a separate tab without
+starting a campaign. It locks adaptive resolution only in that tab. Each view gets
+16 warmup frames, then a moving camera for 120 frames including shadow refreshes.
+The extra sign view checks the requested 1.5× sculpture size and is excluded from
+the six-view mean. The diagnostic readback (`syncMs`) runs after timing and includes
+the overhead of reading a pixel.
+
+Paired results against `6053877` in Chrome on Apple M4, averaged per frame at 1920 × 1080.
+
+| View | Triangles before | Triangles after | Draws before | Draws after |
+| --- | ---: | ---: | ---: | ---: |
+| Aerial | 1,743,254 | 691,749 | 1,393 | 667 |
+| Lion | 1,973,870 | 739,843 | 1,203 | 622 |
+| Quantum Bay | 1,508,662 | 488,615 | 260 | 123 |
+| South lawn | 2,051,951 | 852,004 | 1,313 | 642 |
+| Walkway | 1,825,093 | 622,680 | 909 | 563 |
+| High Table Dinner | 973,711 | 280,523 | 433 | 232 |
+| Equal-weight mean | 1,679,423 | 612,569 | 918 | 475 |
+
+The six-view mean fell 63.5% for triangles and 48.3% for draws. Low quality with
+touch emulation at 819 × 460 on the same GPU gave reductions of 67.2% and 50.2%.
+The blank page and both game versions all ran at 30 Hz during the paired test.
+Actual frame-rate gains in the campaign and performance on physical phones remain unverified.
+
+For a separate throughput test, prefix the desktop command with `BENCH_UNCAPPED=1`.
+This disables the frame rate limit and VSync in the isolated benchmark process.
+Across two passes at 1080p (baseline, new, new, baseline) the mean interval between
+frames fell from 5.62 ms to 4.10 ms (27.0%). All six views improved. The interval
+includes the CPU work of submitting a frame and can overlap GPU execution.
+
+### What changes during a draw
+
+- `viewer/sight.ts` tests camera visibility against intact opaque wall rectangles and
+  keeps a separate light frustum for shadow casters. Glass and doorways stay open.
+- `viewer/walkDetail.ts` groups distant windows and static facades by building.
+  Vegetation reuses the original vertex data with different indices. Identical room
+  parts use live instance transforms. Each draw restores the original objects before
+  selection, navigation or export can inspect them.
+- `film/streetBatches.ts` and `film/streetTrees.ts` keep matrices for spatial cells.
+  They refresh the GPU buffers when the visible cells or detail levels change.
+- Run `npm run bake:landscape` after changing lawn lighting, the letter footprint or
+  the distant window pattern. The two maps store static colour, shading and window
+  masks. Shadows, reflections and time of day still respond to the scene. If loading
+  fails, the game uses the original lawn geometry and procedural window shader.
+- Run `node scripts/pack-sky.mjs` after replacing the HDR source. Vite hashes all three
+  files in `assets/render/` so the browser can reuse unchanged bytes across visits.
+
+For a rollback, use the prior build at `6053877` or revert the rendering commit as
+a unit, including the sky asset path, generated models and scene catalogs.
 
 ## How to measure
 

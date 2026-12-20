@@ -16,7 +16,7 @@ export function createNightLighting(scene:T.Scene,onApply:((root:T.Object3D,nigh
  signFill.target.position.set(monument.x,1.0,monument.z+.20);
  group.add(signLight,signLight.target,signFill,signFill.target);
  // U08: three compact, non-shadow-casting ground lamps; shared lawn sign position.
- for(const x of [-.58,.086,.584]){const l=new T.SpotLight(0xf2ffc5,8,3,Math.PI/5,.8,2);l.position.set(x,LAWN_SIGN.bottom+.14,LAWN_SIGN.z+.84);l.target.position.set(x,LAWN_SIGN.bottom+.32,LAWN_SIGN.z);group.add(l,l.target);}
+ for(const x of LAWN_SIGN.lamps){const l=new T.SpotLight(0xf2ffc5,8,3,Math.PI/5,.8,2);l.position.set(x,LAWN_SIGN.bottom+.14,LAWN_SIGN.z+.84);l.target.position.set(x,LAWN_SIGN.bottom+.32*LAWN_SIGN.scale,LAWN_SIGN.z);group.add(l,l.target);}
  let night=false;
  function apply(root:T.Object3D){root.traverse(o=>{if(!(o instanceof T.Mesh))return;for(const m of Array.isArray(o.material)?o.material:[o.material])if(m instanceof T.MeshStandardMaterial&&m.name.startsWith('Night_')){m.emissiveIntensity=night?(m.userData.nightIntensity??.5):0;if(m.userData.dayColor!==undefined)m.color.setHex(night?m.userData.nightColor:m.userData.dayColor);}});onApply?.(root,night);}
  function set(value:boolean,root:T.Object3D){night=value;group.visible=value;scene.background=new T.Color(value?0x142b43:0xb5d7e4);scene.environmentIntensity=value?.06:.29;[lights.hemi,lights.sun,lights.fill].forEach((light,i)=>light.intensity=value?[.45,.12,.12][i]:[.79,3.62,.18][i]);apply(root);}

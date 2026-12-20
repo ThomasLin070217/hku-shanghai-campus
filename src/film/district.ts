@@ -1,19 +1,23 @@
 import * as T from 'three';
-import {crown,leaves,randomSource} from '../model/garden';
+import {streetTrees} from './streetTrees';
+import {randomSource} from '../model/garden';
 import {BUILDINGS} from '../model/campusParameters';
 import {nearBlocks,streets,bends,creek,heightOf,pitch,type Mass} from './blocks';
 import {districtMaterials} from './districtMaterials';
+import {streetBatch} from './streetBatches';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import type {Sight} from '../viewer/sight';
 import {traffic} from './traffic';
 
 type XY=[number,number];
 const tau=2*Math.PI;
 /** Units in metres. Neighbouring sites are scenery, independent of the seven-site registry. */
-export function district(scene:T.Object3D,dusk:T.Uniform<number>,low=false){
+export function district(scene:T.Object3D,dusk:T.Uniform<number>,low=false,bay?:T.Uniform<T.Texture|null>){
  const root=new T.Group();root.name='Zhangjiang · surrounding streets';scene.add(root);
  const rand=randomSource(200313),range=(a:number,b:number)=>a+(b-a)*rand();
  const batches=new Map<T.Material,T.Matrix4[]>();
  const matte=(color:number)=>new T.MeshStandardMaterial({color,roughness:.83});
- const {ground,asphalt,river,walls}=districtMaterials(dusk);
+ const {ground,asphalt,river,walls}=districtMaterials(dusk,bay);
  const silver=matte(0xb6bbc1),white=matte(0xdadbd6),slat=matte(0x4c5c67),roof=matte(0x83878b);
  const path=matte(0xa09788),tan=matte(0xd2b590),patio=matte(0x818379),kerb=matte(0xbebbb0);
  const hedge=matte(0x435932),hedgeLight=matte(0x718044),soil=matte(0x605944);
@@ -21,6 +25,8 @@ export function district(scene:T.Object3D,dusk:T.Uniform<number>,low=false){
  const glass=new T.MeshStandardMaterial({color:0x334d5c,metalness:.5,roughness:.17});
  const pv=matte(0x384653),bark=matte(0x493829);
  const treeSites:number[][]=[];
+ const updates:Array<(sight?:Sight)=>void>=[];
+ const roundedParts=new Map<T.Material,T.BufferGeometry[]>();
  const plant=(x:number,z:number,h=range(6,11))=>treeSites.push([x,z,h]);
  function block(m:T.Material,x:number,y:number,z:number,w:number,h:number,d:number,angle=0){
   if(!batches.has(m))batches.set(m,[]);
@@ -37,8 +43,9 @@ export function district(scene:T.Object3D,dusk:T.Uniform<number>,low=false){
   s.moveTo(-u+r,-v);s.lineTo(u-r,-v);s.quadraticCurveTo(u,-v,u,-v+r);
   s.lineTo(u,v-r);s.quadraticCurveTo(u,v,u-r,v);s.lineTo(-u+r,v);
   s.quadraticCurveTo(-u,v,-u,v-r);s.lineTo(-u,-v+r);s.quadraticCurveTo(-u,-v,-u+r,-v);
-  mesh(new T.ExtrudeGeometry(s,{depth:h,curveSegments:5,bevelEnabled:false})
-   .rotateX(-Math.PI/2).translate(x,y-h/2,z),m);
+  if(!roundedParts.has(m))roundedParts.set(m,[]);
+  roundedParts.get(m)!.push(new T.ExtrudeGeometry(s,{depth:h,curveSegments:5,bevelEnabled:false})
+   .rotateX(-Math.PI/2).translate(x,y-h/2,z));
  }
  // The ground is split around the interior to keep the sunken courtyard open.
  for(const s of [-1,1]){
@@ -142,6 +149,15 @@ export function district(scene:T.Object3D,dusk:T.Uniform<number>,low=false){
   }
  }
  nearBlocks.forEach(building);
+ // Bundle the curved plinths, floor strips and crowns of Quantum Bay by finish.
+ for(const [m,parts] of roundedParts){
+  const g=mergeGeometries(parts,false);parts.forEach(p=>p.dispose());
+  const combined=mesh(g,m);combined.name='Quantum Bay · rounded elevations';
+  g.computeBoundingBox();
+  updates.push(sight=>{
+   combined.visible=!sight||sight.sees(g.boundingBox!)||sight.casts(g.boundingBox!);
+  });
+ }
  // The blue glazed sphere is visible over the northwest corner in the architect's aerial.
  const orb=mesh(new T.SphereGeometry(11,28,18),new T.MeshStandardMaterial({color:0x306288,metalness:.59,roughness:.22}));
  orb.position.set(-286,43,-190);
@@ -425,44 +441,14 @@ export function district(scene:T.Object3D,dusk:T.Uniform<number>,low=false){
   }
  }
  for(const [m,matrices] of batches){
-  const base=new T.InstancedMesh(new T.BoxGeometry(),m,matrices.length);
-  matrices.forEach((a,i)=>base.setMatrixAt(i,a));
-  base.castShadow=![line,yellow,warm,river,asphalt,ground].includes(m as T.MeshStandardMaterial);
-  base.receiveShadow=m!==warm;root.add(base);
+  const casts=![line,yellow,warm,river,asphalt,ground].includes(m as T.MeshStandardMaterial);
+  updates.push(streetBatch(root,m,matrices,casts,m!==warm));
  }
- // Keep street foliage in spatial batches. A first-person camera can
- // reject whole blocks behind the player, especially during shadow passes.
- const branch=leaves();
- const leafMats=[0x79915a,0x526f3b,0x829346].map(color=>new T.MeshStandardMaterial({
-  color,map:branch,alphaTest:.32,side:T.DoubleSide,roughness:1,vertexColors:true
- }));
- const crowns=leafMats.map((_,i)=>[
-  crown(.89,.77,.83,low?20:63,randomSource(481+i)),
-  crown(.89,.77,.83,low?6:14,randomSource(771+i))
- ]);
- const sites=new Map<string,number[][]>();
- for(const pt of treeSites){
-  const tile=Math.floor(pt[0]/146)+','+Math.floor(pt[1]/146);
-  if(!sites.has(tile))sites.set(tile,[]);
-  sites.get(tile)!.push(pt);
- }
- const temp=new T.Object3D(),trunk=new T.BoxGeometry();
- let batch=0;
- for(const group of sites.values()){
-  const [cx,cz]=group[0],far=Math.abs(cx)>260||Math.abs(cz)>275;
-  const k=batch++%3;
-  const forest=new T.InstancedMesh(crowns[k][far?1:0],leafMats[k],group.length);
-  const trunks=new T.InstancedMesh(trunk,bark,group.length);
-  group.forEach(([x,z,h],i)=>{
-   temp.position.set(x,h*.677-.12,z);temp.scale.setScalar(h);temp.rotation.y=range(0,6);temp.updateMatrix();
-   forest.setMatrixAt(i,temp.matrix);forest.setColorAt(i,new T.Color().setScalar(range(.5,1.36)));
-   trunks.setMatrixAt(i,new T.Matrix4().makeScale(.27,h*.66,.27).setPosition(x,h*.23,z));
-  });
-  forest.castShadow=!far&&!low;forest.receiveShadow=true;root.add(forest,trunks);
- }
+ updates.push(streetTrees(root,treeSites,bark,low,range));
  const drive=traffic(root);
- return (night:number,time:number)=>{
+ return (night:number,time:number,sight?:Sight)=>{
+  for(const update of updates)update(sight);
   warm.color.setRGB(.71+night*5,.5+night*2.73,.26+night*1.03);
-  drive(time,night);
+  drive(time,night,sight);
  };
 }

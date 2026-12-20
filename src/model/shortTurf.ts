@@ -1,3 +1,4 @@
+import {lawnWordmark as sign} from './lawnDatum';
 import * as T from 'three';
 import {deferredTexture} from './deferredTextures';
 
@@ -63,7 +64,7 @@ export function shortTurfMaterial(){
   float sward=turfPatch(st*25.64)-.5;
   float midrange=smoothstep(1.85,4.9,length(vViewPosition))*(1.-smoothstep(16.,31.,length(vViewPosition)));
   diffuseColor.rgb*=1.+sward*.52*midrange;
-  float trodden=1.-smoothstep(.109,.35,length(vec2(max(abs(st.x)-.58,0.),1.34*(st.y-91.06)))+.1*turfPatch(st*21.));
+  float trodden=1.-smoothstep(.109,.35,length(vec2(max(abs(st.x-${sign.x.toFixed(4)})-${sign.contactHalf.toFixed(4)},0.),1.34*(st.y-${sign.contactZ.toFixed(4)})))+.1*turfPatch(st*21.));
   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.21,1.21,1.77),trodden);`);
  };
  m.customProgramCacheKey=()=> 'campus-short-turf-v3';

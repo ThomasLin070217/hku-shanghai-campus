@@ -192,7 +192,7 @@
   },
   "assets": {
     "HKU-Shanghai-Campus": {
-      "bytes": 70382800,
+      "bytes": 70382844,
       "before": {
         "triangles": 915378,
         "meshes": 1207,
@@ -234,7 +234,7 @@
       "reload": "passed"
     },
     "HKU-Shanghai-Opening": {
-      "bytes": 91958400,
+      "bytes": 91958444,
       "before": {
         "triangles": 1127692,
         "meshes": 1693,

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import type {Sight} from '../viewer/sight';
 import {streets} from './blocks';
 import {randomSource} from '../model/garden';
 
@@ -31,7 +32,7 @@ export function traffic(parent:T.Group){
  function part(m:T.Material,x:number,y:number,z:number,w:number,h:number,d:number){
   const batch=new T.InstancedMesh(new T.BoxGeometry(w,h,d),m,autos.length);
   batch.castShadow=false;batch.receiveShadow=true;batch.frustumCulled=false;
-  if(m===body)autos.forEach((a,i)=>batch.setColorAt(i,new T.Color(a.paint)));
+
   pieces.push([batch,new T.Matrix4().makeTranslation(x,y,z)]);
   parent.add(batch);
  }
@@ -44,15 +45,28 @@ export function traffic(parent:T.Group){
   part(tire,0,.16,1.4*s,1.89,.51,.52);
  }
  const transform=new T.Matrix4(),result=new T.Matrix4();
- return (t:number,f:number)=>{
+ const colours=autos.map(a=>new T.Color(a.paint));
+ const bounds=new T.Box3(),half=new T.Vector3(2.65,1.66,2.65),centre=new T.Vector3();
+ return (t:number,f:number,sight?:Sight)=>{
   head.color.setRGB(.8+f*6,.78+f*5,.69+f*3.8);
   tail.color.setRGB(.53+f*4,.025+f*.04,.013);
+  let count=0;
   autos.forEach((a,i)=>{
    const x=a.v?a.end-T.MathUtils.euclideanModulo(a.end-a.x-t*a.v,a.span):a.x;
    const y=Math.abs(x)>605&&a.v===0?9.48:-.117;
+   centre.set(x,y,a.z);
+   bounds.min.subVectors(centre,half);bounds.max.addVectors(centre,half);
+   if(sight&&!sight.sees(bounds))return;
    transform.makeRotationY(a.a).setPosition(x,y,a.z);
-   for(const [mesh,offset] of pieces)mesh.setMatrixAt(i,result.multiplyMatrices(transform,offset));
+   for(const [mesh,offset] of pieces){
+    mesh.setMatrixAt(count,result.multiplyMatrices(transform,offset));
+    if(mesh.material===body)mesh.setColorAt(count,colours[i]);
+   }
+   count++;
   });
-  for(const [mesh] of pieces)mesh.instanceMatrix.needsUpdate=true;
+  for(const [mesh] of pieces){
+   mesh.count=count;mesh.visible=count>0;mesh.instanceMatrix.needsUpdate=true;
+   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+  }
  };
 }

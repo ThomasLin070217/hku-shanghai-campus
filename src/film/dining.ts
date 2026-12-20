@@ -142,7 +142,11 @@ export function dinnerFinishes(root:T.Object3D){
   m.onBeforeCompile=s=>{
    s.vertexShader='varying vec3 hall;\n'+s.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
-    hall=(modelMatrix*vec4(transformed,1.)).xyz;`);
+    #ifdef USE_INSTANCING
+     hall=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+    #else
+     hall=(modelMatrix*vec4(transformed,1.)).xyz;
+    #endif`);
    s.fragmentShader='varying vec3 hall;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
     vec3 pt=vec3(hall.z+78.+60.5,hall.y,0.-hall.x+60.5-60.);
     float aisle=abs(mod(pt.x-60.5,5.3)-2.65);

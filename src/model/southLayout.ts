@@ -1,3 +1,4 @@
+import {lawnWordmark as sign} from './lawnDatum';
 import {randomSource} from './garden';
 import {LION} from './lionParameters';
 
@@ -59,8 +60,8 @@ export function lawnLight(x:number,z:number){
  const cut=.038*Math.sin(2.12*z+x*.28+.6*broad);
  const thin=Math.min(1,Math.max(0,(.48-vigour)*1.69+.084*grain));
  let ao=1,wear=0;
- if(z>90&&z<92&&Math.abs(x)<1.3){
-  const d=Math.hypot(Math.max(0,Math.abs(x)-.58),1.4*(z-91.06));
+ if(Math.abs(z-sign.contactZ)<1&&Math.abs(x-sign.x)<sign.contactHalf+.5){
+  const d=Math.hypot(Math.max(0,Math.abs(x-sign.x)-sign.contactHalf),1.4*(z-sign.contactZ));
   wear=Math.min(1,falloff((d+.09*grain)/.42)*(.55+.33*patch));
   ao=1-.36*falloff(d/.139);
  }

@@ -1,5 +1,7 @@
 import * as T from 'three';
 
+import type {Sight} from './sight';
+import {assetResponse,lookup} from '../film/lookup';
 import {district} from '../film/district';
 import {fitGlass} from '../film/glass';
 import {turf} from '../film/blades';
@@ -9,7 +11,7 @@ import {nightLight} from '../film/lighting';
 // Inverse of scripts/pack-sky.mjs. The file is a luminance reference
 // and two chroma residuals, not an 8-bit display-referred sky.
 async function skyTexture(url:URL,signal:AbortSignal){
- const res=await fetch(url,{signal});
+ const res=await assetResponse(url,signal);
  if(!res.ok||!res.body)throw Error('Missing sky lookup');
  const body=res.body.pipeThrough(new DecompressionStream('gzip'));
  const packed=new Int16Array(await new Response(body).arrayBuffer());
@@ -43,15 +45,21 @@ export function filmLandscape(scene:T.Scene,sun:T.DirectionalLight,low:boolean,i
  const mist=new T.FogExp2(dayMist,.00105);
  scene.fog=mist;
  const hour=new T.Uniform(0);
- const city=district(layers,hour,low),lamps=nightLight(layers);
+ const bay=new T.Uniform<T.Texture|null>(null);
+ const city=district(layers,hour,low,bay),lamps=nightLight(layers);
  const grass=turf(low?13500:65500);
- layers.add(grass);
+ layers.add(grass.group);
  const centre=new T.Vector3(0,0,70);
  let sky:T.DataTexture|undefined,dome:T.Mesh|undefined,disposed=false;
  let bound:T.Group|undefined,time=0;
  let lights:((dusk:number)=>void)|undefined;
- const cloud=new URL(import.meta.env.BASE_URL+'maps/sky.bin',document.baseURI);
+ const cloud=new URL('../../assets/render/sky.bin',import.meta.url);
  const load=new AbortController();
+ void lookup(new URL('../../assets/render/bay-windows.png',import.meta.url),load.signal).then(texture=>{
+  if(disposed){texture.dispose();return;}
+  texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.anisotropy=4;
+  bay.value=texture;invalidate();
+ }).catch(err=>{if(!disposed)console.warn('Using procedural facades',err);});
  void skyTexture(cloud,load.signal).then(texture=>{
   if(disposed){texture.dispose();return;}
   sky=texture;
@@ -61,7 +69,7 @@ export function filmLandscape(scene:T.Scene,sun:T.DirectionalLight,low:boolean,i
   layers.add(dome);
   invalidate();
  }).catch(err=>{if(!disposed)console.warn('HDR unavailable, using the lighting probe',err);});
- function update(camera:T.Camera,dt:number){
+ function update(camera:T.Camera,dt:number,sight?:Sight){
   const campus=scene.children.find(c=>c.name==='HKU_Shanghai_Zhangjiang_Campus') as T.Group|undefined;
   layers.visible=!!campus?.visible;
   if(!layers.visible||!campus)return;
@@ -79,8 +87,9 @@ export function filmLandscape(scene:T.Scene,sun:T.DirectionalLight,low:boolean,i
   if(scene.fog instanceof T.FogExp2&&scene.fog!==mist)mist.color.copy(scene.fog.color);
   time+=Math.min(dt,.1);
   if(dome)dome.visible=camera instanceof T.PerspectiveCamera;
-  grass.visible=camera.position.distanceToSquared(centre)<60**2;
-  lamps(night);city(night,time);lights?.(night);
+  grass.group.visible=camera.position.distanceToSquared(centre)<60**2;
+  if(grass.group.visible)grass.update(sight);
+  lamps(night);city(night,time,sight);lights?.(night);
  }
  function dispose(){
   disposed=true;load.abort();
@@ -93,11 +102,13 @@ export function filmLandscape(scene:T.Scene,sun:T.DirectionalLight,low:boolean,i
     for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);
    }
   });
+  layers.clear();
   for(const m of materials){
    for(const value of Object.values(m))if(value instanceof T.Texture)textures.add(value);
    m.dispose();
   }
   if(sky)textures.add(sky);
+  if(bay.value)textures.add(bay.value);
   for(const t of textures)t.dispose();
   for(const g of geometry)g.dispose();
  }

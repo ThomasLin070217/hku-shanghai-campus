@@ -1,11 +1,11 @@
-import {lawnDatum} from './lawnDatum';
+import {lawnWordmark} from './lawnDatum';
 import * as T from 'three';
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js';
 import {campusFont} from './fonts';
 import type {BuildingSpec,SiteParameters} from './campusParameters';
 import {COLUMN_X,cds1Z} from './scaleCalibration';
 /** U08 00:21–00:27: user estimates H width 30–40cm; NOT a survey. */
-export const LAWN_SIGN={hWidth:.4,x:0,z:91,bottom:lawnDatum.top,depth:.08,source:'U08 IMG_4349.MOV 00:09–00:27; estimated H width 0.30–0.40m'};
+export const LAWN_SIGN={...lawnWordmark,source:'U08 IMG_4349.MOV 00:09–00:27; original estimated H width 0.30–0.40m, game model enlarged 1.5× by request'};
 const h=new TextGeometry('H',{font:campusFont,size:1,depth:.06,curveSegments:1});h.computeBoundingBox();
 export const LAWN_FONT_SIZE=LAWN_SIGN.hWidth/(h.boundingBox!.max.x-h.boundingBox!.min.x);h.dispose();
 export function lawnLetterGeometry(){const g=new TextGeometry('HKU',{font:campusFont,size:LAWN_FONT_SIZE,depth:LAWN_SIGN.depth,curveSegments:8});g.computeBoundingBox();const b=g.boundingBox!;g.translate(-(b.min.x+b.max.x)/2,-b.min.y,0);return g;}
@@ -35,7 +35,7 @@ export function addVideoFollowup(env:T.Group,s:SiteParameters){
    for(const [factor,height,y]of [[1,.35,.22],[.8,.23,.50]]){const o=box('Perimeter_hedge_block',w*factor,height,d*factor,b.x+(along?offset*b.w:0),y,b.z+(along?0:offset*b.d),leaf);bed.attach(o);}}
  }
  // U08 and C02 show small, tilted cylindrical lamp heads, sunk into the grass.
- for(const x of [-.58,.086,.584]){
+ for(const x of LAWN_SIGN.lamps){
   const tilt=.52,swivel=x>0?-1.02:.91;
   const head=new T.Mesh(new T.CylinderGeometry(.039,.034,.08,16),housing);
   head.name='Lawn_uplight_housing';head.rotation.set(tilt,swivel,0,'YXZ');
