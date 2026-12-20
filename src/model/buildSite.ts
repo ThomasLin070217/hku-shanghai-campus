@@ -1,5 +1,6 @@
+import {finishInteriors} from '../voxel/materials';
 import {lawnGeometry} from './lawn';
-import {groundMaterial} from './groundFinishes';
+import {groundMaterial,projectGround} from './groundFinishes';
 import {sportsDetail} from './photoDetails';
 import {finishAuditorium} from './auditorium';
 import {addHallSign} from './hallSign';
@@ -20,7 +21,9 @@ import {buildSportsDoor,SPORTS_DOOR,SPORTS_HALL} from './sportsDoor';
 import {NOV13 as N} from './nov13Parameters';
 import {addNov13Details} from './nov13Details';
 import {addVideoDetails} from './videoDetails';
-import {voxelizeMaterials} from '../voxel/materials';
+import {facadeDetails} from './finish';
+import {plantGarden} from './garden';
+import {shortTurfMaterial} from './shortTurf';
 import * as T from 'three';
 import {CALIBRATED_LAYOUT as CL,SCALE_CALIBRATION} from './scaleCalibration';
 
@@ -142,7 +145,7 @@ function landscape(root:T.Group,circulation:T.Group,s:SiteParameters,m:M,opening
  for(let z=-88;z<94;z+=10)for(const x of [-94,94])if(Math.abs(z-DRIVE_RECTS[2].z)>5.25)box(paths,'Lane_dash',.12,.012,3.5,x,.056,z,m.yellow);
  for(let x=-85;x<90;x+=10)box(paths,'Lane_dash',3.5,.012,.12,x,.056,98,m.yellow);
  // Lawn now occupies south central forecourt; no obsolete planned fountain is invented.
- const lawn=groundMaterial(material('South lawn turf',0x528125,1,0),'turf');lawn.userData.keepColor=true;
+ const lawn=shortTurfMaterial();lawn.vertexColors=true;
  mesh(green,'South_lawn',lawnGeometry(false),lawn);
  mesh(green,'South_lawn_kerb',lawnGeometry(true),material('Ivory granite kerb',0xc6c4b9,1,0));
  const letters=mesh(green,'HKU',lawnLetterGeometry(),m.white);letters.position.set(LAWN_SIGN.x,LAWN_SIGN.bottom,LAWN_SIGN.z);letters.userData={source:LAWN_SIGN.source,sourceFile:'src/model/videoFollowup.ts'};
@@ -208,8 +211,23 @@ export function buildSite(specs:BuildingSpec[]=BUILDINGS.map(b=>({...b})),site:S
 
  buildEntranceExterior(environment,specs.find(b=>b.id==='B04')!,m);
  const edge=group(environment,'Exploration_boundary','prototype','provisional-limit_not-campus-fence-survey');for(const k of [-1,1]){box(edge,'Boundary_kerb',.3,.3,site.depth,k*(site.width/2-.5),.15,site.centerZ,m.silver);box(edge,'Boundary_kerb',site.width,.3,.3,0,.15,site.centerZ+k*(site.depth/2-.5),m.silver);}for(let x=-site.width/2+2;x<site.width/2;x+=8)for(const k of [-1,1])box(edge,'Boundary_post',.14,1.1,.14,x,.55,site.centerZ+k*(site.depth/2-.5),m.frame);
- addLandscapeDetails(environment,specs,site);buildSports(sports,site,m);addVideoDetails(environment,circulation,sports,byId,specs,site.sportsZ);addNov13Details(environment,circulation,site);addNov14Details(environment,circulation,specs,site);addVideoFollowup(environment,site);if(opening)cutOpeningBuildings(root);compact(root);let openingWorld:ReturnType<typeof createOpeningWorld>|undefined;if(opening){openingWorld=createOpeningWorld();openingWorld.root.userData.dynamicGameplay=true;root.add(openingWorld.root);const tag=(o:T.Object3D)=>{if(o instanceof T.Group)tagChildren(o);for(const child of o.children)tag(child);};tag(openingWorld.root);}
- voxelizeMaterials(root);
+ addLandscapeDetails(environment,specs,site);buildSports(sports,site,m);addVideoDetails(environment,circulation,sports,byId,specs,site.sportsZ);addNov13Details(environment,circulation,site);addNov14Details(environment,circulation,specs,site);addVideoFollowup(environment,site);
+ facadeDetails(root,specs);
+ plantGarden(root);
+ if(opening)cutOpeningBuildings(root);
+ compact(root);
+ // Keep the story's movable props out of the static landscape pass.
+ root.traverse(o=>{
+  if(!(o instanceof T.Mesh))return;
+  projectGround(o);
+  for(const m of Array.isArray(o.material)?o.material:[o.material]){
+   if(!(m instanceof T.MeshStandardMaterial))continue;
+   if(m.map&&m.map.magFilter===T.NearestFilter){m.map.magFilter=T.LinearFilter;m.map.minFilter=T.LinearMipmapLinearFilter;m.map.anisotropy=8;}
+   if(/silver|alumini|anodised|mullion/i.test(m.name)){m.metalness=.42;m.roughness=.32;}
+  }
+ });
+ let openingWorld:ReturnType<typeof createOpeningWorld>|undefined;if(opening){openingWorld=createOpeningWorld();openingWorld.root.userData.dynamicGameplay=true;root.add(openingWorld.root);const tag=(o:T.Object3D)=>{if(o instanceof T.Group)tagChildren(o);for(const child of o.children)tag(child);};tag(openingWorld.root);}
+ finishInteriors(root);
  openingWorld?.batchArchitecture();
  sceneRegistry(root);return{openingWorld,root,buildings,environment,circulation,sports,byId,parameters:specs.map(b=>({...b})),site:{...site}};
 }

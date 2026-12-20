@@ -63,6 +63,15 @@ export function voxelizeMaterials(root:T.Object3D){
  };
  walk(root);
 }
+// Preserve finish-scale grain independently of the retired exterior tile pass.
+export function finishInteriors(root:T.Object3D){
+ const done=new Set<T.Material>();
+ function visit(o:T.Object3D){
+  if(o.userData.noVoxelTile){grainSubtree(o,done);return;}
+  for(const child of o.children)visit(child);
+ }
+ visit(root);
+}
 function grainSubtree(root:T.Object3D,done:Set<T.Material>){
  // Its own cache: the exterior pass keys the same map with a `wall` kind, and sharing one
  // cache would hand an interior wall the 25 cm exterior tile (or the reverse).

@@ -1,3 +1,4 @@
+import {LION} from '../model/lionParameters';
 import {STAIR_BACK,stairHeight} from '../model/groundLayout';
 import {LANDSCAPE} from '../exploration/config';
 /**
@@ -57,7 +58,7 @@ export function prologuePath(lines:readonly PrologueLine[]):ExteriorShot[]{
  const lionAt=world.end*.58,closeAt=dusk.start+dusk.duration*.31;
  const stepsAt=dusk.start+dusk.duration*.60,guestAt=hello.start-4.7;
  add('aerial',0,lionAt,[-28,126,235],[10,24,-32],[-8,94,172],[5,21,-30]);
- add('lion',lionAt,dusk.start,[-7.1,4.1,87.6],[0,3.25,76],[3.2,3.4,85.7],[0,3.65,76]);
+ add('lion',lionAt,dusk.start,[-7.1,LION.groundY+3.97,LION.z+11.6],[LION.x,LION.groundY+3.12,LION.z],[3.2,LION.groundY+3.27,LION.z+9.7],[LION.x,LION.groundY+3.52,LION.z]);
  add('hall',dusk.start,closeAt,[16,22,-6],[0,12,-54],[5,15,-15],[0,13,-54]);
  add('crest',closeAt,stepsAt,[-13,18.5,-40],[-9.5,18.5,-54],[-7,17.1,-40],[-8,18,-54]);
  add('steps',stepsAt,guestAt,[4.9,1.8,-26.1],[0,10,-54],[4.4,2.14,-29.5],[0,10,-54]);

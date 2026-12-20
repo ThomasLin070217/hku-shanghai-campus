@@ -1,3 +1,4 @@
+import {lawnDatum} from './lawnDatum';
 import type {SiteParameters} from './campusParameters';
 import {VIDEO_DETAILS as V} from './videoDetailsParameters';
 import {LANDSCAPE as L} from '../exploration/config';
@@ -10,10 +11,14 @@ export const DRIVE_RECTS:GroundRect[]=[
  ...[-47.9,98].map(z=>({x:0,z,width:188,depth:7})),
 ];
 // U04 at the south drive. The radius and kerb profile are visual estimates.
-export const SOUTH_LAWN={halfWidth:14,north:10,south:94,radius:3,top:.13,kerb:.24,kerbTop:.14};
+export const SOUTH_LAWN={halfWidth:14,north:10,south:94,radius:3,...lawnDatum};
 export function lawnSupport(x:number,z:number){
  const {halfWidth,north,south,radius,top,kerb,kerbTop}=SOUTH_LAWN;
  const ax=Math.abs(x);
+ // Stone aprons at the two long sides of the lawn. Keep the shared
+ // 24 cm step limit for the rest of the campus and all controllers.
+ if(ax>halfWidth+kerb&&ax<=halfWidth+kerb+SOUTH_LAWN.sideWidth&&z>=north&&z<=south-radius)return SOUTH_LAWN.sideTop;
+ if(ax<=SOUTH_LAWN.stepHalf&&z>south+kerb&&z<=south+kerb+SOUTH_LAWN.stepWidth)return SOUTH_LAWN.stepTop;
  if(ax>halfWidth+kerb||z<north-kerb||z>south+kerb)return 0;
  const dx=Math.max(0,ax-halfWidth+radius),dz=Math.max(0,z-south+radius);
  const d2=dx*dx+dz*dz;

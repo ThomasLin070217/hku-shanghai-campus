@@ -1,3 +1,4 @@
+import {lawnDatum} from './lawnDatum';
 import * as T from 'three';
 import type {BuildingSpec,SiteParameters} from './campusParameters';
 import {LANDSCAPE as L} from '../exploration/config';
@@ -9,8 +10,9 @@ export function landscapeLayout(specs:BuildingSpec[],site:SiteParameters){
  // A03 + U04 01:21/02:12: planting outside the sunken courtyard; preserve east ramp gate z=22..30.
  // U06 replaces disconnected plaza beds with a continuous curved low hedge.
 
- // U05 00:00/00:07/00:14: open lion lawn, perimeter shrubs only.
- for(const side of [-1,1])for(const z of [60,85]){beds.push({id:`lawn-edge-${side}-${z}`,x:side*12.7,z,w:2.2,d:5.0,y:.13,kerb:0,shrub:.42,source:'U04 00:34; U05 00:07/00:14'});trees.push({id:`lawn-tree-${side}-${z}`,x:side*12.7,z,y:.13,height:z===60?5.7:5.0,crown:z===60?2.8:2.4,source:'U04 00:34 / 01:21; sparse young tree type, exact placement estimated'});}
+ // Keep original bed and tree keys. At each edge the clumps belong to the
+ // planted wings and facade verge. U04 shows open tree pits on the lawn.
+ for(const side of [-1,1])for(const z of [60,85]){beds.push({id:`lawn-edge-${side}-${z}`,x:side*(z===60?12.64:20.8),z:z===60?52.57:85,w:2.2,d:5.0,y:z===60?lawnDatum.top:.09,kerb:0,shrub:.42,source:'U04 00:34; U05 00:07/00:14'});trees.push({id:`lawn-tree-${side}-${z}`,x:side*12.7,z,y:lawnDatum.top,height:z===60?5.7:5.0,crown:z===60?2.8:2.4,source:'U04 00:34 / 01:21; sparse young tree type, exact placement estimated'});}
  const b=specs.find(b=>b.id==='B04')!,angle=b.rotation*Math.PI/180;
  const local=(x:number,z:number)=>({x:b.x+Math.cos(angle)*x+Math.sin(angle)*z,z:b.z-Math.sin(angle)*x+Math.cos(angle)*z});
  for(const sign of [-1,1]){const p=local(sign*L.entranceBedOffset,b.depth/2+L.entranceBedZ);beds.push({id:`entry-layer-${sign}`, ...p,w:L.entranceBedWidth-.5,d:L.entranceBedDepth-.5,y:L.entranceBedHeight+.06,kerb:0,shrub:.75,source:'R01 official entrance: mixed low groundcover, rounded shrubs; use existing bed boundary'});}

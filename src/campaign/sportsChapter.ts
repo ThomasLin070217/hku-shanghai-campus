@@ -1,3 +1,4 @@
+import {SAFE} from '../lionBoss/combat';
 import {SPORTS_HALL_PUZZLE} from '../gameplay/sudokuPuzzle';
 import {createSportsDoorCore,nearSportsLock} from '../gameplay/sportsDoorCore';
 import {CROWD,createStudentCrowd} from '../gameplay/studentCrowd';
@@ -25,7 +26,7 @@ const HEADLESS_WORLD:StudentRunoutWorld={support:(x,_z,_from)=>x<SPORTS_HALL.x+S
  * blocked by the nets, so the last bend is deliberate.
  */
 export const SPORTS_APPROACH:Chapter['approach']=[
- [1,87],[24,87],[24,-106],[-40,-106],[-40,door.z],[SPORTS_ENTRY.point[0],door.z],
+ [SAFE.x,SAFE.z],[24,SAFE.z],[24,-106],[-40,-106],[-40,door.z],[SPORTS_ENTRY.point[0],door.z],
 ];
 
 /** Both door runtimes (panel + headless core) expose the same campaign surface. */

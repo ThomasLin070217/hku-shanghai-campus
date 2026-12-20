@@ -76,7 +76,7 @@ const finishes=new Set<string>();
 asset.root.traverse(o=>{
  if(!(o instanceof T.Mesh)||Array.isArray(o.material)||!o.material.userData.groundUV)return;
  const map=o.material.map as T.DataTexture;
- assert.ok(map.generateMipmaps&&map.magFilter===T.NearestFilter);
+ assert.ok(map.generateMipmaps&&map.magFilter===T.LinearFilter&&map.minFilter===T.LinearMipmapLinearFilter);
  const uv=o.geometry.getAttribute('uv');
  assert.equal(uv.count,o.geometry.getAttribute('position').count);
  assert.ok(uv.array.every(Number.isFinite));
@@ -84,12 +84,12 @@ asset.root.traverse(o=>{
 });
 assert.equal(finishes.size,8);
 assert.equal(nav.support(0,98,0),.05);
-for(const [x,z,h,texture] of [[0,35,.13,'grass'],[0,93.6,.13,'grass'],[14.1,70,.14,'paving'],[13.85,93.9,0,'paving'],[-13.2,93.2,.14,'paving']] as const){
+for(const [x,z,h,texture] of [[0,35,.29,'grass'],[0,93.6,.29,'grass'],[.43,94.44,.171,'paving'],[14.5,71.7,.126,'paving'],[14.1,70,.305,'paving'],[13.85,93.9,0,'paving'],[-13.2,93.2,.305,'paving']] as const){
  assert.equal(nav.support(x,z,0),h);
  assert.equal(nav.surface(x,z,h),texture);
  const ray=new T.Raycaster(new T.Vector3(x,1,z),new T.Vector3(0,-1,0));
- const hit=ray.intersectObjects(['South_lawn','South_lawn_kerb'].map(n=>asset.root.getObjectByName(n)!))[0];
- assert.ok(Math.abs((hit?.point.y??0)-h)<1e-5);
+ const hit=ray.intersectObjects([...['South_lawn','South_lawn_kerb'].map(n=>asset.root.getObjectByName(n)!),...asset.root.getObjectsByProperty('isMesh',true).filter(m=>(m as T.Mesh<T.BufferGeometry,T.Material>).material.name==='Flamed granite tread')])[0];
+ assert.ok(Math.abs((hit?.point.y??0)-h)<1e-5,'lawn/stone render mismatch at '+[x,z,hit?.point.y,h]);
 }
 const south=asset.root.getObjectByName('South_gate_stone_courses') as T.Mesh;
 const southBox=new T.Box3().setFromObject(south);

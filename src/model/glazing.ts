@@ -3,8 +3,8 @@ import * as T from 'three';
  * Alpha-blended PBR keeps GLB portable. No whole-building opacity or screen-space filter. */
 export const GLASS_PROFILES = {
  clear: {color:0x98b8b1,opacity:.26,roughness:.12,envMapIntensity:1.0},
- office: {color:0x648d9c,opacity:.43,roughness:.17,envMapIntensity:1.25},
- reflective: {color:0x355c72,opacity:.68,roughness:.12,envMapIntensity:1.65},
+ office: {color:0x26435c,opacity:.72,roughness:.13,envMapIntensity:1.25},
+ reflective: {color:0x183044,opacity:.81,roughness:.12,envMapIntensity:1.65},
  frosted: {color:0xd8e5df,opacity:.55,roughness:.60,envMapIntensity:.45},
  guard: {color:0xb7d5cd,opacity:.18,roughness:.10,envMapIntensity:1.05},
 };

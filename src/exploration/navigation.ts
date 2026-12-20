@@ -1,3 +1,4 @@
+import {trees as lawnTrees,beds as lawnShrubs} from '../model/southLayout';
 import {openingBindMeshes,openingObstacles,openingSupport,openingFloor} from '../opening/navigation';
 import {LAWN_SIGN,LAWN_SIZE,OCULUS,oculusDeck} from '../model/videoFollowup';
 import {SOUTH_LAWN,lawnSupport,COURTS,GOAL,goalLine,monumentTrees,axisWalkSupport,courtBeds,stairLoops,STAIR_BACK,STAIR_FRONT,STAIR_EDGE,stairHeight,driveLayout,centralWalkLayout,promenadeLayout,plantingBedLayout,contains,OPENING_STAIR_PASSAGE as SP} from '../model/groundLayout';
@@ -114,6 +115,10 @@ export function createNavigation(specs:BuildingSpec[],s:SiteParameters,opening=f
   for(const side of [-1,1]){if(side===1&&i<2||side===-1&&i>=COURTYARD.steps-2)continue;const p0=stairPoint(s,f,i/COURTYARD.steps,side*(COURTYARD.width/2-.04)),p1=stairPoint(s,f,(i+1)/COURTYARD.steps,side*(COURTYARD.width/2-.04));box('curved-stair-guard',(p0.x+p1.x)/2,(p0.z+p1.z)/2,Math.hypot(p1.x-p0.x,p1.z-p0.z),.055,Math.max(a.y,b.y)+1.05,Math.min(a.y,b.y),-Math.atan2(p1.z-p0.z,p1.x-p0.x));}
  }
  const planted=landscapeLayout(specs,s);for(const bed of planted.beds)if(bed.kerb)box(bed.id,bed.x,bed.z,bed.w,bed.d,bed.y+bed.kerb,bed.y);for(const tree of planted.trees)circle(tree.id,tree.x,tree.z,.13,tree.y+tree.height*.8);
+ // Existing trees already have a collision from landscapeLayout. Cover
+ // new hard stems and the woody cores, leaving the low grass permeable.
+ for(const [x,z,h,existing] of lawnTrees)if(!existing)circle('lawn-sapling',x,z,.105,SOUTH_LAWN.top+h*.8);
+ for(const [x,z,w,d,h] of lawnShrubs)if(h>.7)box('lawn-shrub',x,z,w*1.18,d*1.18,SOUTH_LAWN.top+h,SOUTH_LAWN.top);
  // A012 corridor and support collisions retired by the 2026-11-20 user correction.
  const link=linkLayout(specs);
  for(const side of [-1,1]){box('side-passage-planter',link.x+side*(link.width/2+1.6),link.planterZ,3.4,1.2,.65);for(const z of [-20,-6])circle('north-green-link-tree',side*10.5,z,.12,4.2);}

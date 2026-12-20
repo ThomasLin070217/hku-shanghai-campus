@@ -1,3 +1,4 @@
+import {filmLandscape} from './filmLandscape';
 import {createWalkDetail} from './walkDetail';
 import * as T from 'three';
 import {SITE} from '../model/campusParameters';
@@ -14,7 +15,7 @@ export function createSiteViewer(host:HTMLElement, renderWhen:()=>boolean=()=>tr
  const renderer=new T.WebGLRenderer({antialias:quality!=='low',alpha:true,preserveDrawingBuffer:false,powerPreference:'high-performance',stencil:false});renderer.shadowMap.enabled=quality!=='low';renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.info.autoReset=false;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;host.append(renderer.domElement);renderer.domElement.setAttribute('aria-label','HKU Shanghai campus 3D preview; drag to rotate, scroll to zoom, right-drag to pan');
  const scene=new T.Scene();scene.name='Preview_Scene';scene.background=new T.Color(0xb5d7e4);let env:T.WebGLRenderTarget;
  function refreshEnvironment(){needsFrame=true;shadowAge=0;const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment();try{const next=pmrem.fromScene(room,.04);scene.environment=next.texture;env?.dispose();env=next;}finally{room.dispose();pmrem.dispose();}}
- refreshEnvironment();scene.environmentIntensity=.25;
+ refreshEnvironment();scene.environmentIntensity=.29;
  renderer.domElement.addEventListener('webglcontextrestored',refreshEnvironment);
  // The campus sun shades 400 m across 2048 texels — 0.195 m per texel, which cannot resolve
  // a chair leg or a door reveal, so interiors read as pasted-on. `followSunShadow` keeps the
@@ -41,7 +42,7 @@ export function createSiteViewer(host:HTMLElement, renderWhen:()=>boolean=()=>tr
   Object.assign(cam,{left:sunHome.left,right:sunHome.right,top:sunHome.top,bottom:sunHome.bottom,far:sunHome.far});cam.updateProjectionMatrix();
   sun.shadow.normalBias=sunHome.normalBias;sun.shadow.bias=sunHome.bias;
  }
- const lights=new T.Group();lights.name='Preview_Lights';scene.add(lights);const hemi=new T.HemisphereLight(0xe5f3ff,0x6c8157,1.35);lights.add(hemi);const sun=new T.DirectionalLight(0xffefd6,2.5);sun.position.set(-160,240,150);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-200,right:200,top:210,bottom:-210,far:650});sun.shadow.normalBias=.12;sun.shadow.bias=-.00012;lights.add(sun);lights.add(sun.target);const fill=new T.DirectionalLight(0xc1d8e0,.4);fill.position.set(160,100,-130);lights.add(fill);
+ const lights=new T.Group();lights.name='Preview_Lights';scene.add(lights);const hemi=new T.HemisphereLight(0xcfe7ff,0xb6a388,.79);lights.add(hemi);const sun=new T.DirectionalLight(0xffebd1,3.62);sun.position.set(-160,240,150);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-200,right:200,top:210,bottom:-210,far:650});sun.shadow.normalBias=.12;sun.shadow.bias=-.00012;lights.add(sun);lights.add(sun.target);const fill=new T.DirectionalLight(0xc1d8e0,.18);fill.position.set(160,100,-130);lights.add(fill);
  const camera=new T.OrthographicCamera(-200,200,200,-200,.1,2000);camera.name='Preview_Camera';const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.08;controls.minZoom=.25;controls.maxZoom=14;controls.maxPolarAngle=Math.PI*.495;let activeCamera:T.Camera=camera; const beforeRender=new Set<(dt:number)=>void>(); let viewHeight=330;let current:CampusView='iso';let frameSpan=330;
  // Adaptive resolution: the ratio handed to the renderer is the capped device ratio times
  // the governor step. Exports below always use baseRatio, never the degraded value.
@@ -58,6 +59,8 @@ export function createSiteViewer(host:HTMLElement, renderWhen:()=>boolean=()=>tr
  controls.target.copy(target);camera.position.copy(target).add(offset);camera.lookAt(target);controls.update();controls.enableDamping=damping;resize();}
  const ro=new ResizeObserver(resize);ro.observe(host);view();let raf=0;const callbacks=new Set<()=>void>();let previous=performance.now();let previousRendered=false;
  const detail=createWalkDetail(scene);
+ const landscape=filmLandscape(scene,sun,quality==='low',()=>{needsFrame=true;shadowAge=0;});
+ let frameDelta=0;
  function draw(full=false){
   const walking=activeCamera instanceof T.PerspectiveCamera;
   const shadows=renderer.shadowMap,auto=shadows.autoUpdate;
@@ -68,6 +71,7 @@ export function createSiteViewer(host:HTMLElement, renderWhen:()=>boolean=()=>tr
   const interval=sun.intensity<=.081?16:4;
   const refresh=full||!walking||shadowAge===0||interval!==lastShadowInterval;
   try{
+   landscape.update(activeCamera,full?0:frameDelta);
    if(walking&&!full)detail.begin(activeCamera);
    shadows.autoUpdate=auto&&refresh;
    renderer.render(scene,activeCamera);
@@ -76,7 +80,7 @@ export function createSiteViewer(host:HTMLElement, renderWhen:()=>boolean=()=>tr
   }finally{shadows.autoUpdate=auto;detail.end();}
  }
  const submitted={calls:0,triangles:0,lines:0,points:0};
- function render(){const now=performance.now(),raw=now-previous,dt=Math.min(raw/1000,.1);previous=now;if(!renderer.getContext().isContextLost()){// One reset per frame: shadow pass, nested device-screen renders and the main pass all
+ function render(){const now=performance.now(),raw=now-previous,dt=Math.min(raw/1000,.1);previous=now;frameDelta=dt;if(!renderer.getContext().isContextLost()){// One reset per frame: shadow pass, nested device-screen renders and the main pass all
   // accumulate into the same counters, so perf() reports the real cost of the frame.
   renderer.info.reset();for(const fn of beforeRender)fn(dt);if(controls.enabled)controls.update();const drawn=needsFrame||renderWhen();if(drawn){draw();Object.assign(submitted,renderer.info.render);needsFrame=false;
   // Only continuously rendered frames describe the frame budget; a one-off redraw after
@@ -92,5 +96,5 @@ export function createSiteViewer(host:HTMLElement, renderWhen:()=>boolean=()=>tr
   screenshot(){if(renderer.getContext().isContextLost())throw Error('The graphics context has not recovered yet, so a screenshot cannot be taken');const ratio=renderer.getPixelRatio();try{// Captures keep the full capped ratio so a degraded gameplay frame is not exported.
    if(ratio!==baseRatio)renderer.setPixelRatio(baseRatio);draw(true);return renderer.domElement.toDataURL('image/png');}finally{if(ratio!==baseRatio){renderer.setPixelRatio(ratio);needsFrame=true;}}},
   callbacks,beforeRender,setActiveCamera(c:T.Camera){if(activeCamera!==c)shadowAge=0;activeCamera=c;needsFrame=true;},get activeCamera(){return activeCamera;},getView:()=>current,
-  dispose(){cancelAnimationFrame(raf);detail.dispose();ro.disconnect();beforeRender.clear();callbacks.clear();renderer.domElement.removeEventListener('webglcontextrestored',refreshEnvironment);sun.shadow.dispose();scene.environment=null;env.dispose();controls.dispose();renderer.renderLists.dispose();renderer.dispose();renderer.domElement.remove();}};
+  dispose(){cancelAnimationFrame(raf);landscape.dispose();detail.dispose();ro.disconnect();beforeRender.clear();callbacks.clear();renderer.domElement.removeEventListener('webglcontextrestored',refreshEnvironment);sun.shadow.dispose();scene.environment=null;env.dispose();controls.dispose();renderer.renderLists.dispose();renderer.dispose();renderer.domElement.remove();}};
 }

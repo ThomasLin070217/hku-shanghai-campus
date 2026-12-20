@@ -162,3 +162,8 @@ permissive voice before any commercial release.
 No paid API, DaVinci credit, subscription or unauthorised real-person clone was
 used. Files and hashes: `assets/audio/npc/player/`; report:
 `docs/voice/DAVINCI-VOICE-REPORT.md`.
+
+## Zhangjiang landscape and lighting
+
+- [Grass005 by ambientCG](https://ambientcg.com/view?id=Grass005), [CC0 1.0](https://docs.ambientcg.com/license/). The color map was resized and lightly graded; the OpenGL normal map was resized. Close-up blade geometry and spatial tint are original. No private campus recordings or stills are included in these assets.
+- Sky and environment lighting use [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) from Poly Haven. The [CC0](https://polyhaven.com/license) 2K Radiance HDR source is stored under assets/environment. The game loads a 1K logarithmic lookup built with scripts/pack-sky.mjs. The viewer grades the horizon and simulates dusk.

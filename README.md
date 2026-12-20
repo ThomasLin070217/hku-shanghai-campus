@@ -4,6 +4,17 @@
 > “HKU Shanghai at War — BARRIER 2030”, which split the name into a title and a subtitle. The title
 > card, credits, menu, pause card, ending and submission all read the single name.
 
+## 张江基地写实场景
+
+[开始游戏](https://thomaslin070217.github.io/hku-shanghai-campus/) · [南草坪与狮子](https://thomaslin070217.github.io/hku-shanghai-campus/?experience=lion-boss)
+
+影片中的七栋建筑、草坪、植物、外墙细节和周边街区已接入游戏。校园道路和建筑维持原有场景编号。大学雅堂沿用剧情的四排拱顶和通行区域，按桌椅位置重新布置影片里的吊灯、桌灯和花艺。周边楼宇与交通作为远景，玩家的探索边界未扩大。位置、标高和植被为参照照片所作的估计。
+
+- [校园模型](src/model/buildSite.ts)负责场景几何。[街区、天空和日夜](src/viewer/filmLandscape.ts)只参与实时显示。原游戏的角色、任务、解谜与存档仍使用同一套逻辑。
+- [草坪标高](src/model/lawnDatum.ts)统一草坪、石边、踏步、HKU 字母、狮子及行走支撑。两侧加了一道低石阶，让角色保持原有跨步高度就能走上草坪。
+- [雅堂](src/film/dining.ts)沿用剧情交互和倒椅动画。灯光随剧情切换。低画质模式减少草叶和远处树冠的细节。
+- `node scripts/pack-sky.mjs` 将随仓库提供的全景 HDR 处理成游戏光照数据。几何变动后运行 `npm run scene:catalog`、`npm run scene:opening`、`npm run export:glb` 和 `npm run validate:glb`。两套 GLB 使用校园本地坐标，街区与动态反射在浏览器中绘制。
+
 ## 早期巡检试玩（v9）
 
 **[打开校园试玩](https://thomaslin070217.github.io/hku-shanghai-campus/)**，可用电脑浏览器直接选择校园开场、体育馆营救、草坪狮子 L001 或校园巡检。帧率偏低时可在选关页勾选「低画质模式」。

@@ -7,7 +7,7 @@
 1. `npm ci`；`npm run play`；打开 http://127.0.0.1:5184/。
 2. 按用户给的编号查询：`npm run scene -- entity S001`。不需要浏览器；`npm run agent -- entity S001` 查询当前运行场景。
 3. 读返回的 `sourceFile`，用 `sourceAnchor` / `authorKey` 定位构造代码。参考 `reference`，区分已确认与估算。
-4. 修改源参数 / 生成代码；重新生成模型；检查视觉与碰撞一致。保留当前像素风。
+4. 修改源参数 / 生成代码；重新生成模型；检查视觉与碰撞一致。校园、街区和庭院使用写实模型，保留任务物件、触发区与交互。
 5. `npm run check:all`；`npm run scene:catalog`；涉及几何则 `npm run export:glb && npm run validate:glb`。保存必要的同角度截图。
 
 ## 编号规则

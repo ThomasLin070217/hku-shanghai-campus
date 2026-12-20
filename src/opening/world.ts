@@ -1,3 +1,4 @@
+import {dressDinner,dinnerFinishes} from '../film/dining';
 import * as T from 'three';
 import {createWelcomePair} from './welcomePair';
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js';
@@ -246,8 +247,8 @@ function buildDinner(root:T.Group){
   wall:std('Opening_b5_wall',0xe6e2d3),
   table:std('Opening_dinner_table_top',0xb99a68),
   cloth:std('Opening_dinner_cloth',0xf5f1e4),
-  green:std('Opening_dinner_green_cloth',0x2f6b4c),
-  chair:std('Opening_dinner_chair',0x976638),
+  green:std('Opening_dinner_green_cloth',0x104e52),
+  chair:std('Opening_dinner_chair',0x5e3024),
   frame:std('Opening_dinner_chair_frame',0x413e32),
   greenery:std('Opening_dinner_greenery',0x4e7f4a),
   plate:std('Opening_dinner_plate',0xf2f0e8),
@@ -260,7 +261,7 @@ function buildDinner(root:T.Group){
  box(group,'opening-b5-floor',w,.18,d,(room.x0+room.x1)/2,floorTop-.09,(room.z0+room.z1)/2,materials.floor);
  // Recorded lobby: pale floor, glass entrance, timber arched portals to the right.
  group.userData.source=D.source;group.userData.confidence='observed features; dimensions and world placement estimated';
- const timber=std('Opening_b5_arch_timber',0x644525),ivory=materials.wall;
+ const timber=std('Opening_b5_arch_timber',0x673428),ivory=materials.wall;
  const strips:T.MeshStandardMaterial[]=[],roomLights:T.PointLight[]=[];
  box(group,'opening-b5-lobby-wall',.12,4.45,25,54.15,2.225,-67.35,ivory);
  box(group,'opening-b5-lobby-ceiling',5.8,.10,25,57,4.45,-67.35,ivory);
@@ -343,7 +344,7 @@ function buildDinner(root:T.Group){
   // Original ceiling key now refers to the pendant's luminous centre.
   const lamp=group.getObjectByName(key) as T.Mesh;lamp.material=m;
  }
- for(const z of [-65,-73]){const light=new T.PointLight(0xffe7b8,38,17,2);light.position.set(68.45,3.1,z);group.add(light);roomLights.push(light);}
+ for(const z of [-65,-73]){const light=new T.PointLight(0xefceff,34,17,2);light.position.set(68.45,3.1,z);group.add(light);roomLights.push(light);}
  const edgeCeiling=box(group,'opening-b5-glass-edge-ceiling',2.1,.08,D.longLength,82.75,2.80,D.longCenterZ,ivory);
  hallFrame.add(edgeCeiling);
  // Rotate the complete hall, including the vaults, lights, crest and plank pattern.
@@ -384,6 +385,7 @@ function buildDinner(root:T.Group){
  });
  compact(chairs);
  compact(settings);
+ dressDinner(props,floorTop,strips);
  const head=tag(new T.Group(),'opening-b5-head-table-area','Opening_b5_head_table_area');
  hallFrame.add(head);
  head.userData.source='IMG_4380 00:24 and HKU phase2-02; dimensions estimated';
@@ -609,6 +611,7 @@ export function createOpeningWorld(){
  const root=tag(new T.Group(),'opening-world','Opening_world');
  const bus=buildBus(root,busMaterials());
  const dinner=buildDinner(root);
+ dinnerFinishes(root.getObjectByName('Opening_b5_dinner')!);
  const hall=buildB6Hall(root);
  const pair=createWelcomePair();root.add(pair.root);
 

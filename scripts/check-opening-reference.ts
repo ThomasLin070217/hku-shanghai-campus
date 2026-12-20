@@ -1,3 +1,4 @@
+import {finishInteriors} from '../src/voxel/materials';
 /** Isolated offline physical fixture; never edits a browser player or AI grant. */
 import assert from 'node:assert/strict';
 import * as T from 'three';
@@ -7,7 +8,6 @@ import {CampusGame} from '../src/exploration/game';
 import {createNavigation} from '../src/exploration/navigation';
 import {BUILDINGS,SITE} from '../src/model/campusParameters';
 import {createOpeningWorld} from '../src/opening/world';
-import {voxelizeMaterials} from '../src/voxel/materials';
 import type {PrimitiveTrace} from '../src/scene/authoring';
 import {OPENING as O,DINNER_LAYOUT as D,DINNER_HEAD as H,dinnerHallPoint} from '../src/opening/spatialLayout';
 const w=createNavigation(BUILDINGS,SITE,true),world=createOpeningWorld(),g=new CampusGame(w,BUILDINGS,SITE);
@@ -43,8 +43,9 @@ let n=0;while(g.body.position.x>-18&&n++<4000){g.yaw=Math.PI/2;g.human={forward:
 assert.ok(n<4000,'stair underpass must be crossable');assert.ok((w.support(0,-49,5)??0)>4,'upper stair must remain supported');
 const site=buildSite(undefined,undefined,true);site.root.updateMatrixWorld(true);const stairs=site.root.getObjectByName('Auditorium_Grand_Stair')!;
 // Compare the shipped batches against the unbatched builder, including every
-// indexed corner. Local pixel UVs must survive rotation and translation.
-voxelizeMaterials(world.root);
+// indexed corner. Authored UVs must survive rotation and translation.
+
+finishInteriors(world.root);
 const frame='Opening_b5_horizontal_frame';
 const original=world.root.getObjectByName(frame)!;
 const remaining=new Map(original.children.filter((o):o is T.Mesh=>o instanceof T.Mesh).map(o=>[o.userData.authorKey,o]));
@@ -73,6 +74,6 @@ for(const mesh of batched.children){
 }
 assert.equal(remaining.size,0,'every original part is still present');
 assert.ok(draws<=40,`B5 hall frame has ${draws} draws`);
-console.log('PASS B5 hall frame preserves keys, triangles and pixel UVs in '+draws+' draws');
+console.log('PASS B5 hall frame preserves keys, triangles and interior finish UVs in '+draws+' draws');
 assert.equal(new T.Raycaster(new T.Vector3(17,1.65,-49),new T.Vector3(-1,0,0),0,34).intersectObject(stairs,true).length,0,'visible stair shell must also leave the underpass open');disposeAsset(site.root);
 world.dispose();w.dispose();console.log('PASS B5 observed hall: long tables, cavity clearance, solid partitions, right-turn portal interior/exit walk, lower stair passage walk and visible shell clearance');

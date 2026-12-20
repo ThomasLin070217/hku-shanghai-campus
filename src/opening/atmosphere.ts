@@ -162,7 +162,9 @@ function cageGeometry(radius:number,meridians:number,meridianSteps:number,parall
 }
 
 export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,lights:Lights,eye?:T.Vector3){
- const streets=createStreets();scene.add(streets.root);
+ // Standalone previews without the full district retain the compact street backdrop.
+ const streets=scene.getObjectByName('Film district and sky')?undefined:createStreets();
+ if(streets)scene.add(streets.root);
  const root=new T.Group();root.name='Opening_AI_curtain_boundary';scene.add(root);
  const visuals=new T.Group();visuals.visible=false;root.add(visuals);
 
@@ -270,7 +272,7 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
   fog.color.copy(bg);fog.density=NIGHT_FOG*dark;
   scene.fog=baseFog&&dark===0?baseFog:fog;
   paths.update(dark);selectBeacons();
-  clock+=dt;streets.update(clock,dark);
+  clock+=dt;streets?.update(clock,dark);
   domeMaterialInstance.uniforms.uTime.value=clock;
   domeMaterialInstance.uniforms.uProgress.value=p;
   curtainRoot.position.y=dropFor(p);
@@ -394,7 +396,7 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
   progress=0;target=0;curtain=false;releasing=false;phase='day';clock=0;pulse=0;lastAt=0;
   dusk=false;savedPreDusk=null;
   if(savedSunPosition)(lights.sun as T.DirectionalLight).position.copy(savedSunPosition);
-  streets.update(0,0);paths.update(0);visuals.visible=false;curtainRoot.position.y=dropFor(0);
+  streets?.update(0,0);paths.update(0);visuals.visible=false;curtainRoot.position.y=dropFor(0);
   scene.background=baseBackground.clone();
   scene.environmentIntensity=baseEnvironment;
   const hemi=lights.hemi as T.HemisphereLight;
@@ -442,7 +444,7 @@ export function createOpeningAtmosphere(scene:T.Scene,renderer:T.WebGLRenderer,l
   get dusk(){return dusk;},
   reapply(){if(dusk){dusk=false;enterDusk();}else apply(progress,0);},
   dispose(){
-   streets.dispose();paths.dispose();
+   streets?.dispose();paths.dispose();
    root.traverse(o=>{
     const renderable=o as T.Mesh;
     if(!renderable.isMesh&&!(renderable as unknown as T.LineSegments).isLineSegments)return;

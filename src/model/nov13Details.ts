@@ -11,7 +11,7 @@ export function createLion(){
  body.name = 'Lion_body_uniform_scale';
  root.add(body);
 
- const mat = (name:string,color:number) => new T.MeshStandardMaterial({name,color,roughness:.9});
+ const mat = (name:string,color:number) => new T.MeshStandardMaterial({name,color,roughness:.58});
  const gold = mat('Lion golden fabric',0xeeb262);
  const mane = mat('Lion orange mane',0xe9a055);
  const maneLight = mat('Lion amber mane',0xf3ad60);
@@ -24,7 +24,7 @@ export function createLion(){
  const red = mat('Lion burgundy accent',0x9c3943);
 
  type Point = [number,number,number];
- const sphere = new T.SphereGeometry(1,16,12);
+ const sphere = new T.SphereGeometry(1,36,24);
  function mesh(name:string,geometry:T.BufferGeometry,material:T.Material,position:Point){
   const part = new T.Mesh(geometry,material);
   part.name = name;

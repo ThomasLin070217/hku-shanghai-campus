@@ -13,14 +13,14 @@
         "envMapIntensity": 1
       },
       "office": {
-        "color": 6589852,
-        "opacity": 0.43,
-        "roughness": 0.17,
+        "color": 2507612,
+        "opacity": 0.72,
+        "roughness": 0.13,
         "envMapIntensity": 1.25
       },
       "reflective": {
-        "color": 3497074,
-        "opacity": 0.68,
+        "color": 1585220,
+        "opacity": 0.81,
         "roughness": 0.12,
         "envMapIntensity": 1.65
       },
@@ -192,41 +192,41 @@
   },
   "assets": {
     "HKU-Shanghai-Campus": {
-      "bytes": 23954300,
+      "bytes": 70382800,
       "before": {
-        "triangles": 236176,
-        "meshes": 1180,
+        "triangles": 915378,
+        "meshes": 1207,
         "size": [
-          208,
+          208.24862670898438,
           85.59999848008155,
           256
         ],
         "min": [
-          -104,
+          -104.11811828613281,
           -4.500000005960465,
           -142
         ],
         "max": [
-          104,
+          104.13050842285156,
           81.0999984741211,
           114
         ]
       },
       "after": {
-        "triangles": 236176,
-        "meshes": 1180,
+        "triangles": 915378,
+        "meshes": 1207,
         "size": [
-          208,
+          208.24862670898438,
           85.59999848008155,
           256
         ],
         "min": [
-          -104,
+          -104.11811828613281,
           -4.500000005960465,
           -142
         ],
         "max": [
-          104,
+          104.13050842285156,
           81.0999984741211,
           114
         ]
@@ -234,41 +234,41 @@
       "reload": "passed"
     },
     "HKU-Shanghai-Opening": {
-      "bytes": 35617232,
+      "bytes": 91958400,
       "before": {
-        "triangles": 343930,
-        "meshes": 1652,
+        "triangles": 1127692,
+        "meshes": 1693,
         "size": [
-          208,
+          208.24862670898438,
           85.59999848008155,
           256
         ],
         "min": [
-          -104,
+          -104.11811828613281,
           -4.500000005960465,
           -142
         ],
         "max": [
-          104,
+          104.13050842285156,
           81.0999984741211,
           114
         ]
       },
       "after": {
-        "triangles": 343930,
-        "meshes": 1655,
+        "triangles": 1127692,
+        "meshes": 1696,
         "size": [
-          208,
+          208.24862670898438,
           85.59999848008155,
           256
         ],
         "min": [
-          -104,
+          -104.11811828613281,
           -4.500000005960465,
           -142
         ],
         "max": [
-          104,
+          104.13050842285156,
           81.0999984741211,
           114
         ]
@@ -276,14 +276,14 @@
       "reload": "passed"
     },
     "HKU-Shanghai-Campus-no-ground": {
-      "bytes": 17634748,
+      "bytes": 45268848,
       "before": {
-        "triangles": 174705,
-        "meshes": 1086,
+        "triangles": 533777,
+        "meshes": 1112,
         "size": [
           190,
           85.59999848008155,
-          207.44999997615815
+          228.61052703857422
         ],
         "min": [
           -95,
@@ -293,16 +293,16 @@
         "max": [
           95,
           81.0999984741211,
-          74.94999997615814
+          96.11052703857422
         ]
       },
       "after": {
-        "triangles": 174705,
-        "meshes": 1086,
+        "triangles": 533777,
+        "meshes": 1112,
         "size": [
           190,
           85.59999848008155,
-          207.44999997615815
+          228.61052703857422
         ],
         "min": [
           -95,
@@ -312,13 +312,13 @@
         "max": [
           95,
           81.0999984741211,
-          74.94999997615814
+          96.11052703857422
         ]
       },
       "reload": "passed"
     },
     "buildings/B01": {
-      "bytes": 1315336,
+      "bytes": 1308976,
       "before": {
         "triangles": 10674,
         "meshes": 76,
@@ -360,7 +360,7 @@
       "reload": "passed"
     },
     "buildings/B02": {
-      "bytes": 1208152,
+      "bytes": 1201768,
       "before": {
         "triangles": 9778,
         "meshes": 76,
@@ -402,7 +402,7 @@
       "reload": "passed"
     },
     "buildings/B03": {
-      "bytes": 3587680,
+      "bytes": 3578076,
       "before": {
         "triangles": 32622,
         "meshes": 135,
@@ -444,7 +444,7 @@
       "reload": "passed"
     },
     "buildings/B04": {
-      "bytes": 4824056,
+      "bytes": 4813072,
       "before": {
         "triangles": 44976,
         "meshes": 190,
@@ -486,7 +486,7 @@
       "reload": "passed"
     },
     "buildings/B05": {
-      "bytes": 665240,
+      "bytes": 658608,
       "before": {
         "triangles": 5576,
         "meshes": 64,
@@ -528,7 +528,7 @@
       "reload": "passed"
     },
     "buildings/B06": {
-      "bytes": 871152,
+      "bytes": 863484,
       "before": {
         "triangles": 8639,
         "meshes": 96,
@@ -570,7 +570,7 @@
       "reload": "passed"
     },
     "buildings/B07": {
-      "bytes": 659860,
+      "bytes": 653364,
       "before": {
         "triangles": 5576,
         "meshes": 64,

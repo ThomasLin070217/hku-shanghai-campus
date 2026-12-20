@@ -111,8 +111,7 @@ export function createB6FlipWall(){
   const key=group.userData.front==='green'?'dark':'light';
   if(!faceMaterials.has(key))faceMaterials.set(key,[face.material].flat() as T.Material[]);
  }
- // A clone of the builder's face, not a fresh box: voxelizeMaterials rewrote its UVs to the
- // pixel scale, and every tile face is the same size, so one clone keeps the texel scale.
+ // All equal-size tiles reuse the original face geometry and its authored UVs.
  const tileGeometry=firstFace.geometry.clone();
  const darkCount=groups.filter(g=>g.userData.front==='green').length;
  const darkTiles=new T.InstancedMesh(tileGeometry,faceMaterials.get('dark')!,darkCount);

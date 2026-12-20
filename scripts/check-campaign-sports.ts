@@ -1,3 +1,5 @@
+import {SAFE} from '../src/lionBoss/combat';
+import {LION} from '../src/model/lionParameters';
 /**
  * Task 4 check: the sports hall east door inside the one-world campaign, and the
  * ending sequence that lifts the dome.
@@ -164,7 +166,7 @@ group('(b) the sports chapter attaches the door in opening mode with collision',
 group('(c) the lawn-to-sports walking leg is walkable on foot along approach',()=>{
  const {host}=makeHost();
  host.start('mac-device','to_sports');
- game.body.position.set(1,0,87);game.body.velocity.set(0,0,0);game.body.grounded=true;game.paused=false;
+ game.body.position.set(SAFE.x,LION.groundY,SAFE.z);game.body.velocity.set(0,0,0);game.body.grounded=true;game.paused=false;
  let steps=0;
  for(const [x,z] of CAMPAIGN_CHAPTERS.sports().approach){
   steps+=walkTo(x,z);

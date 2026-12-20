@@ -3,10 +3,7 @@ import * as T from 'three';
 import {buildSite} from '../src/model/buildSite';
 import {disposeAsset} from '../src/model/buildCampus';
 
-/** The 16×16 pixel tile spreads over 4 m, so up close it is a 25 cm light/dark checker.
- * That reads as cheap masonry on an interior wall, but it is the right surface for the
- * campus exterior. This gate keeps the split honest: no mesh inside a `noVoxelTile`
- * subtree may carry the tile, and the exterior must still carry it. */
+// The retired exterior checkerboard must not appear on either side of the facade.
 const tileKind=(o:T.Mesh)=>{
  const mats=(Array.isArray(o.material)?o.material:[o.material]) as T.Material[];
  for(const m of mats){
@@ -38,9 +35,14 @@ assert.equal(tiledInterior.length,0,
  `${tiledInterior.length} interior mesh(es) still carry the exterior tile, first: ${tiledInterior[0]?.name??''}`);
 
 const tiledExterior=exterior.filter(o=>tileKind(o)!=='');
-assert.ok(tiledExterior.length>200,
- `only ${tiledExterior.length} exterior meshes carry the tile — the walk may be skipping everything`);
-for(const kind of ['wall','paving'])assert.ok(tiledExterior.some(o=>tileKind(o)===kind),`the exterior ${kind} tile disappeared`);
+assert.equal(tiledExterior.length,0,'Exterior pixels reintroduced on '+tiledExterior[0]?.name);
+const finishes=exterior.flatMap(o=>[o.material].flat()).filter((m):m is T.MeshStandardMaterial=>m instanceof T.MeshStandardMaterial);
+const pavement=finishes.filter(m=>m.userData.groundUV);
+assert.ok(exterior.length>200&&new Set(pavement.map(m=>m.map?.name)).size>=8,'Authored ground finishes missing');
+assert.ok(pavement.every(m=>m.map&&m.map.magFilter===T.LinearFilter&&m.map.generateMipmaps),'Unfiltered ground');
+assert.ok(finishes.some(m=>m.map?.name==='Campus_turf'&&m.normalMap?.name==='Campus_turf_NormalGL'&&m.vertexColors),'Missing shaded lawn');
+assert.ok(finishes.some(m=>m.map?.name==='Branchlets'&&m.alphaTest>0),'Missing cutout trees');
+assert.ok(finishes.some(m=>m.userData.surfaceRole==='glass'&&m.transparent&&!m.depthWrite),'Missing glazing');
 
 // The opt-out must not mean "flat". Interiors get the finish-scale grain instead, and a
 // render with neither is the untextured-CG look this pass exists to remove.
@@ -59,6 +61,6 @@ assert.ok(grainedInterior.length>=60&&grainedPrimitives>200,
  `only ${grainedInterior.length} interior meshes (${grainedPrimitives} primitives) carry the finish grain - interiors read as flat CG`);
 console.log(`PASS ${grainedInterior.length} of ${interior.length} interior meshes (${grainedPrimitives} primitives) carry the finish grain (${[...new Set(grainedInterior.map(grainName))].sort().join(', ')})`);
 
-console.log(`PASS ${interior.length} interior meshes carry no exterior tile; ${tiledExterior.length} of ${exterior.length} exterior meshes still do (${[...new Set(tiledExterior.map(tileKind))].sort().join(', ')})`);
+console.log(`PASS ${interior.length} interior and ${exterior.length} exterior meshes have no checkerboard. Lawn, trees, glass and paving verified.`);
 console.log(`PASS ${exemptRoots.size} interior roots opt out: ${[...exemptRoots].sort().join(', ')}`);
 disposeAsset(site.root);
